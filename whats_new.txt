@@ -1,1 +1,1 @@
-Erste Version von SB Home: Startseite „Heute“ mit Tageslinie und deinen nächsten Terminen aus dem Google Kalender, dazu „Nach Updates suchen“ unter Mehr.
+Neu: die Leseliste unter Mehr. Einmal mit dem Passwort deines Profils anmelden, dann siehst du deine gespeicherten Links nach Status und Kategorie und kannst sie öffnen oder verschieben.
