@@ -1,6 +1,13 @@
 package at.lukas.sbhome.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +47,10 @@ fun SbHomeApp() {
     val updates: UpdateViewModel = viewModel()
     LaunchedEffect(Unit) { updates.beimStart() }
     var bereich by rememberSaveable { mutableStateOf(Bereich.Heute) }
+    // Ein Modul aus „Mehr“, das gerade offen ist (vorerst nur die Leseliste).
+    var leselisteOffen by rememberSaveable { mutableStateOf(false) }
+    val leseliste: LeselisteViewModel = viewModel()
+    BackHandler(enabled = leselisteOffen) { leselisteOffen = false }
 
     SbHomeTheme {
         Scaffold(
@@ -48,8 +59,8 @@ fun SbHomeApp() {
                 NavigationBar(containerColor = Farben.Weiss) {
                     Bereich.entries.forEach { b ->
                         NavigationBarItem(
-                            selected = b == bereich,
-                            onClick = { bereich = b },
+                            selected = b == bereich && !leselisteOffen || b == Bereich.Mehr && leselisteOffen,
+                            onClick = { bereich = b; leselisteOffen = false },
                             icon = { Icon(b.symbol, contentDescription = null) },
                             label = { Text(b.titel, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
@@ -65,12 +76,14 @@ fun SbHomeApp() {
             },
         ) { innen ->
             val m = Modifier.padding(bottom = innen.calculateBottomPadding())
-            when (bereich) {
+            if (leselisteOffen) {
+                LeselisteSeite(m, leseliste, zurueck = { leselisteOffen = false })
+            } else when (bereich) {
                 Bereich.Heute -> HeuteSeite(m)
                 Bereich.Fotos -> Platzhalter(m, "Fotos", "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein.")
                 Bereich.Todo -> Platzhalter(m, "To-do", "Hier kommen deine Listen aus Microsoft To Do hin. Das ist der nächste Schritt.")
                 Bereich.Kalender -> Platzhalter(m, "Kalender", "Die Wochenansicht folgt. Die nächsten Termine stehen schon auf „Heute“.")
-                Bereich.Mehr -> MehrSeite(m, updates)
+                Bereich.Mehr -> MehrSeite(m, updates, oeffneLeseliste = { leselisteOffen = true })
             }
         }
         UpdateDialoge(updates)
@@ -86,10 +99,12 @@ private fun Platzhalter(modifier: Modifier, titel: String, text: String) {
 }
 
 @Composable
-private fun MehrSeite(modifier: Modifier, updates: UpdateViewModel) {
+private fun MehrSeite(modifier: Modifier, updates: UpdateViewModel, oeffneLeseliste: () -> Unit) {
     Column(modifier.fillMaxSize()) {
         Kopf("Mehr")
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Module", style = MaterialTheme.typography.titleLarge)
+            ModulZeile("Leseliste", "Gespeicherte Links sichten und sortieren", Symbole.Buch, Farben.Leseliste, oeffneLeseliste)
             Text("Einstellungen und Updates", style = MaterialTheme.typography.titleLarge)
             UpdateBereich(updates)
         }
@@ -106,5 +121,25 @@ private fun Kopf(titel: String) {
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp),
     ) {
         Text(titel, color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge)
+    }
+}
+
+@Composable
+private fun ModulZeile(titel: String, text: String, symbol: ImageVector, farbe: androidx.compose.ui.graphics.Color, oeffnen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Farben.Nebel)
+            .clickable(onClick = oeffnen)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(symbol, contentDescription = null, tint = farbe, modifier = Modifier.size(28.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titel, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+        }
     }
 }
