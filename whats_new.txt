@@ -1,1 +1,7 @@
-Neu: die Leseliste unter Mehr. Einmal mit dem Passwort deines Profils anmelden, dann siehst du deine gespeicherten Links nach Status und Kategorie und kannst sie öffnen oder verschieben.
+Leseliste, zweiter Schritt:
+- Funktioniert jetzt auch ohne Heimserver. Änderungen bleiben am Handy und gehen später von selbst zum Pi.
+- Teilen aus jeder App: „Teilen → Leseliste“, mit Kategorie und „Wann?“.
+- Lesen in der App, hell oder dunkel, mit Schriftgröße. Im WLAN werden neue Artikel vorab geladen.
+- Notizen: Absatz lange drücken markiert ihn, dazu eigene Gedanken, teilbar als Markdown.
+- Wiedervorlage morgen, in 1 Woche oder 1 Monat, mit Erinnerung um 8 Uhr und Hinweis auf „Heute“.
+- Nur noch vier Reiter, die Kategorie wählst du über eine Liste.

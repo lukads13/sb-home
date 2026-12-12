@@ -3,81 +3,133 @@ package at.lukas.sbhome.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import at.lukas.sbhome.leseliste.Absatz
+import at.lukas.sbhome.leseliste.ArtikelLeser
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.FalschesPasswort
+import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeseKonto
 import at.lukas.sbhome.leseliste.LeseLogik
+import at.lukas.sbhome.leseliste.LesePlaner
+import at.lukas.sbhome.leseliste.LeseSpeicher
+import at.lukas.sbhome.leseliste.Notiz
 import at.lukas.sbhome.leseliste.PocketBaseDienst
 import at.lukas.sbhome.leseliste.Profil
 import at.lukas.sbhome.leseliste.Status
+import at.lukas.sbhome.leseliste.Wann
 import at.lukas.sbhome.leseliste.Zugang
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** Wie der Abgleich mit dem Heimserver gerade steht. */
+sealed interface Abgleich {
+    data object Ruhe : Abgleich
+    data object Laeuft : Abgleich
+    /** Pi nicht erreichbar; alles bleibt am Handy und wird später abgeglichen. */
+    data object Offline : Abgleich
+}
+
+sealed interface ArtikelZustand {
+    data object Laedt : ArtikelZustand
+    data class Da(val absaetze: List<Absatz>) : ArtikelZustand
+    data object Fehler : ArtikelZustand
+}
+
+enum class LeseAnsichtArt { Liste, Notizen }
 
 data class LeseZustand(
-    /** null, solange das gespeicherte Konto noch gelesen wird. */
     val profil: Profil? = null,
     val kontoGeprueft: Boolean = false,
+    val anmeldungLaeuft: Boolean = false,
+    val anmeldeFehler: String? = null,
     val eintraege: List<Eintrag> = emptyList(),
-    val laedt: Boolean = false,
-    val fehler: String? = null,
+    val notizen: Map<String, Notiz> = emptyMap(),
+    val abgleich: Abgleich = Abgleich.Ruhe,
+    val wartend: Int = 0,
     val status: Status = Status.Neu,
     val kategorie: String? = null,
+    val ansicht: LeseAnsichtArt = LeseAnsichtArt.Liste,
+    val offenerEintrag: String? = null,
+    val artikel: ArtikelZustand = ArtikelZustand.Laedt,
+    val dunkel: Boolean = false,
+    val schriftgroesse: Int = 18,
 )
 
 class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     private val konto = LeseKonto(app)
+    private val speicher = LeseSpeicher.von(app)
+    private val abgleicher = LeseAbgleich(app)
     private val dienst = PocketBaseDienst()
-    private var zugang: Zugang? = null
-    private var token: String? = null
+    private val leser = ArtikelLeser()
 
     private val _zustand = MutableStateFlow(LeseZustand())
     val zustand: StateFlow<LeseZustand> = _zustand
 
     init {
         viewModelScope.launch {
-            zugang = konto.lesen()
-            _zustand.update { it.copy(profil = zugang?.profil, kontoGeprueft = true) }
-            if (zugang != null) laden()
+            val zugang = konto.lesen()
+            val dunkel = speicher.meta("lese_dunkel") == "1"
+            val groesse = speicher.meta("lese_groesse")?.toIntOrNull() ?: 18
+            _zustand.update { it.copy(profil = zugang?.profil, kontoGeprueft = true, dunkel = dunkel, schriftgroesse = groesse) }
+            if (zugang != null) {
+                LesePlaner.einrichten(getApplication())
+                abgleichen()
+            }
         }
+        viewModelScope.launch { speicher.stand.collect { neuLesen() } }
+    }
+
+    private suspend fun neuLesen() {
+        val eintraege = speicher.eintraege()
+        val notizen = speicher.notizen()
+        val wartend = eintraege.count { it.offen || it.neu } + notizen.count { it.offen || it.neu }
+        _zustand.update { z -> z.copy(eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend) }
     }
 
     fun anmelden(profil: Profil, passwort: String) {
         viewModelScope.launch {
-            _zustand.update { it.copy(laedt = true, fehler = null) }
+            _zustand.update { it.copy(anmeldungLaeuft = true, anmeldeFehler = null) }
             runCatching { dienst.anmelden(profil.konto, passwort) }
-                .onSuccess { t ->
-                    token = t
-                    zugang = Zugang(profil, passwort).also { konto.speichern(it) }
-                    _zustand.update { it.copy(profil = profil) }
-                    laden()
+                .onSuccess {
+                    konto.speichern(Zugang(profil, passwort))
+                    _zustand.update { it.copy(profil = profil, anmeldungLaeuft = false) }
+                    LesePlaner.einrichten(getApplication())
+                    abgleichen()
                 }
-                .onFailure { e -> _zustand.update { it.copy(laedt = false, fehler = fehlerText(e)) } }
+                .onFailure { e ->
+                    val text = if (e is FalschesPasswort) e.message!! else "Heimserver nicht erreichbar. Für die erste Anmeldung muss Tailscale am Handy an sein."
+                    _zustand.update { it.copy(anmeldungLaeuft = false, anmeldeFehler = text) }
+                }
         }
     }
 
     fun abmelden() {
         viewModelScope.launch {
+            LesePlaner.abmelden(getApplication())
             konto.loeschen()
-            zugang = null
-            token = null
+            speicher.leeren()
             _zustand.value = LeseZustand(kontoGeprueft = true)
         }
     }
 
-    fun laden() {
-        val z = zugang ?: return
+    /** Jetzt abgleichen. Klappt es nicht, plant WorkManager einen neuen Versuch. */
+    fun abgleichen() {
+        if (_zustand.value.abgleich == Abgleich.Laeuft) return
         viewModelScope.launch {
-            _zustand.update { it.copy(laedt = true, fehler = null) }
-            runCatching {
-                // Bei jedem Laden neu anmelden: PocketBase ignoriert abgelaufene Tokens still.
-                val t = dienst.anmelden(z.profil.konto, z.passwort).also { token = it }
-                dienst.alleEintraege(t)
-            }
-                .onSuccess { liste -> _zustand.update { it.copy(laedt = false, eintraege = liste) } }
-                .onFailure { e -> _zustand.update { it.copy(laedt = false, fehler = fehlerText(e)) } }
+            _zustand.update { it.copy(abgleich = Abgleich.Laeuft) }
+            val ok = runCatching { abgleicher.abgleichen() }.isSuccess
+            if (!ok) LesePlaner.bald(getApplication())
+            _zustand.update { it.copy(abgleich = if (ok) Abgleich.Ruhe else Abgleich.Offline) }
+        }
+    }
+
+    private fun gespeichertUndBald(e: Eintrag) {
+        viewModelScope.launch {
+            speicher.eintragAendern(e)
+            LesePlaner.bald(getApplication())
         }
     }
 
@@ -85,19 +137,65 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie) }
 
-    fun statusAendern(eintrag: Eintrag, neu: Status) {
-        val t = token ?: return
-        val vorher = _zustand.value.eintraege
-        _zustand.update { it.copy(eintraege = LeseLogik.mitStatus(vorher, eintrag.id, neu)) }
+    fun ansicht(a: LeseAnsichtArt) = _zustand.update { it.copy(ansicht = a) }
+
+    fun statusAendern(e: Eintrag, neu: Status, wann: Wann? = null) {
+        val tag = if (neu == Status.Wiedervorlage) LeseLogik.pbDatum(LeseLogik.wiedervorlageAm(LocalDate.now(), wann ?: Wann.Woche)) else ""
+        gespeichertUndBald(e.copy(status = neu.text, wiedervorlage = tag))
+    }
+
+    fun kategorieAendern(e: Eintrag, kategorie: String) = gespeichertUndBald(e.copy(kategorie = kategorie))
+
+    // ---------- Leseansicht ----------
+
+    fun lesen(e: Eintrag) {
+        _zustand.update { it.copy(offenerEintrag = e.id, artikel = ArtikelZustand.Laedt) }
         viewModelScope.launch {
-            runCatching { dienst.statusSetzen(t, eintrag.id, neu) }.onFailure { e ->
-                _zustand.update { it.copy(eintraege = vorher, fehler = "Status nicht gespeichert. ${fehlerText(e)}") }
+            val gespeichert = speicher.artikel(e.id)
+            if (gespeichert != null) {
+                _zustand.update { it.copy(artikel = ArtikelZustand.Da(gespeichert)) }
+                return@launch
             }
+            runCatching { leser.holen(e.url) }
+                .onSuccess { a ->
+                    speicher.artikelSpeichern(e.id, a)
+                    if (_zustand.value.offenerEintrag == e.id) _zustand.update { it.copy(artikel = ArtikelZustand.Da(a)) }
+                }
+                .onFailure { if (_zustand.value.offenerEintrag == e.id) _zustand.update { it.copy(artikel = ArtikelZustand.Fehler) } }
         }
     }
 
-    private fun fehlerText(e: Throwable): String = when (e) {
-        is FalschesPasswort -> e.message!!
-        else -> "Heimserver nicht erreichbar. Ist Tailscale am Handy an?"
+    fun lesenSchliessen() = _zustand.update { it.copy(offenerEintrag = null) }
+
+    fun dunkelUmschalten() {
+        val neu = !_zustand.value.dunkel
+        _zustand.update { it.copy(dunkel = neu) }
+        viewModelScope.launch { speicher.metaSetzen("lese_dunkel", if (neu) "1" else "0") }
+    }
+
+    fun schrift(groesse: Int) {
+        val g = groesse.coerceIn(14, 28)
+        _zustand.update { it.copy(schriftgroesse = g) }
+        viewModelScope.launch { speicher.metaSetzen("lese_groesse", g.toString()) }
+    }
+
+    // ---------- Notizen ----------
+
+    /** Absatz als Zitat merken oder wieder entfernen. */
+    fun zitatUmschalten(eintrag: String, text: String) {
+        val alt = _zustand.value.notizen[eintrag]
+        val zitate = alt?.zitate.orEmpty()
+        val neu = if (text in zitate) zitate - text else zitate + text
+        notizSpeichern(eintrag, neu, alt?.gedanke.orEmpty())
+    }
+
+    fun notizSpeichern(eintrag: String, zitate: List<String>, gedanke: String) {
+        val alt = _zustand.value.notizen[eintrag]
+        val n = alt?.copy(zitate = zitate, gedanke = gedanke)
+            ?: Notiz(id = LeseLogik.neueId(), eintrag = eintrag, zitate = zitate, gedanke = gedanke, neu = true)
+        viewModelScope.launch {
+            speicher.notizAendern(n)
+            LesePlaner.bald(getApplication())
+        }
     }
 }
