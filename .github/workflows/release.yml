@@ -1,14 +1,9 @@
 name: Release
 
-# Nach dem Merge auf main: signierte APK bauen und als GitHub Release veröffentlichen.
-# Die App findet dieses Release über "Nach Updates suchen".
+# Nur auf Zuruf (Besitzer sagt „release“, GitHub: Actions → Release → Run workflow):
+# alle Tests, eine signierte APK, Release-Notiz aus den neuen Dateien in neu/.
+# Ein Merge auf main löst keinen Release aus. Die App findet das Release über "Nach Updates suchen".
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'whats_new.txt'
-      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,6 +24,8 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -43,6 +40,21 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Unit-Tests
         run: ./gradlew testReleaseUnitTest
+      - name: Release-Notiz aus neu/ zusammensetzen
+        run: |
+          LETZTER=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -n "$LETZTER" ]; then
+            DATEIEN=$(git diff --no-renames --name-only --diff-filter=A "$LETZTER"..HEAD -- ../neu | grep '\.txt$' || true)
+          else
+            DATEIEN=$(ls ../neu/*.txt 2>/dev/null | sed 's|^\.\./||' || true)
+          fi
+          : > "$RUNNER_TEMP/notiz.txt"
+          for d in $DATEIEN; do
+            cat "$(git rev-parse --show-toplevel)/$d" >> "$RUNNER_TEMP/notiz.txt"
+            echo >> "$RUNNER_TEMP/notiz.txt"
+          done
+          if [ ! -s "$RUNNER_TEMP/notiz.txt" ]; then echo "Kleinere Verbesserungen." > "$RUNNER_TEMP/notiz.txt"; fi
+          cat "$RUNNER_TEMP/notiz.txt"
       - name: Release-APK bauen
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -55,7 +67,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk sb-home.apk
           TAG="v0.1.${VERSION_CODE}"
-          gh release create "$TAG" sb-home.apk --title "SB Home $TAG" --notes-file ../whats_new.txt --target "$GITHUB_SHA"
+          gh release create "$TAG" sb-home.apk --title "SB Home $TAG" --notes-file "$RUNNER_TEMP/notiz.txt" --target "$GITHUB_SHA"
       - name: Schlüssel entfernen
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
