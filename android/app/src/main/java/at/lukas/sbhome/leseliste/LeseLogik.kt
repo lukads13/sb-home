@@ -24,13 +24,11 @@ data class EintragSeite(val page: Int, val totalPages: Int, val items: List<Eint
 data class Anmeldung(val token: String)
 
 /** Die Status in der Reihenfolge der Reiter. */
-enum class Status(val text: String) {
-    Neu("Neu"),
-    Wiedervorlage("Wiedervorlage"),
-    Weiterverwenden("Weiterverwenden"),
-    Nachschlagen("Nachschlagen"),
-    Bewerbung("Bewerbung"),
-    Gelesen("Gelesen"),
+enum class Status(val text: String, val erklaerung: String) {
+    Neu("Neu", "Noch nicht angeschaut. Neu Geteiltes landet hier."),
+    Wiedervorlage("Wiedervorlage", "Später nochmal ansehen, mit Erinnerung am gewählten Tag."),
+    Weiterverwenden("Weiterverwenden", "Gelesen, und du willst etwas daraus machen."),
+    Gelesen("Gelesen", "Erledigt. Bleibt als Archiv."),
 }
 
 /** Die beiden Profile des Haushalts mit ihrem Konto am Heimserver. */

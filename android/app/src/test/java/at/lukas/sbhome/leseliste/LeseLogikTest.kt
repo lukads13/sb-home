@@ -11,10 +11,10 @@ class LeseLogikTest {
     fun seiteAusPocketBaseLesen() {
         val text = """{"page":1,"perPage":500,"totalItems":1,"totalPages":1,"items":[
             {"id":"abc","url":"https://de.wikipedia.org/wiki/Kynismus","titel":"Kynismus – Wikipedia","seite":"de.wikipedia.org",
-             "art":"Artikel","kategorie":"Arbeit & Karriere","status":"Nachschlagen","wiedervorlage":"","gespeichert":"2020-03-27 00:00:00.000Z","extra":1}]}"""
+             "art":"Artikel","kategorie":"Arbeit & Karriere","status":"Weiterverwenden","wiedervorlage":"","gespeichert":"2020-03-27 00:00:00.000Z","extra":1}]}"""
         val seite = LeseLogik.seiteLesen(text)
         assertEquals(1, seite.totalPages)
-        assertEquals("Nachschlagen", seite.items.single().status)
+        assertEquals("Weiterverwenden", seite.items.single().status)
         assertEquals("27.03.2020", LeseLogik.datumText(seite.items.single().gespeichert))
     }
 
@@ -42,7 +42,7 @@ class LeseLogikTest {
         val alle = LeseLogik.anzahlJeStatus(liste, null)
         assertEquals(3, alle[Status.Neu])
         assertEquals(1, alle[Status.Gelesen])
-        assertEquals(0, alle[Status.Bewerbung])
+        assertEquals(0, alle[Status.Wiedervorlage])
         assertEquals(2, LeseLogik.anzahlJeStatus(liste, "Kochen & Brot")[Status.Neu])
     }
 

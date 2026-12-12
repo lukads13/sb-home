@@ -33,7 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -160,21 +160,31 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
     val anzahl = LeseLogik.anzahlJeStatus(z.eintraege, z.kategorie)
     val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie)
 
-    PrimaryScrollableTabRow(
+    PrimaryTabRow(
         selectedTabIndex = z.status.ordinal,
         containerColor = Farben.Weiss,
         contentColor = Farben.Tinte,
-        edgePadding = 12.dp,
     ) {
         Status.entries.forEach { s ->
             Tab(
                 selected = s == z.status,
                 onClick = { vm.reiter(s) },
-                text = { Text("${s.text} ${anzahl[s] ?: 0}", style = MaterialTheme.typography.titleMedium) },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(s.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        Text("${anzahl[s] ?: 0}", style = MaterialTheme.typography.titleMedium)
+                    }
+                },
                 unselectedContentColor = Farben.TextLeise,
             )
         }
     }
+    Text(
+        z.status.erklaerung,
+        style = MaterialTheme.typography.bodySmall,
+        color = Farben.TextLeise,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
+    )
     var auswahlOffen by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
