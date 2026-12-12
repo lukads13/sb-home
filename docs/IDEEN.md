@@ -15,11 +15,15 @@
 Plan: https://claude.ai/artifact/HjrMeMaDpb732kJNBJrirw (von Lukas freigegeben am 12.12.2026).
 Am Pi erledigt: PocketBase-Sammlungen `lese_eintraege` und `lese_notizen`, Hook für Titel und Vorschaubild, Konten je Profil, 540 Einträge importiert.
 Anmeldung: Profil wählen und Passwort einmal eingeben, die App speichert es mit dem Android-Keystore verschlüsselt.
-1. `feat/leseliste-liste` – Modul unter Mehr, Anmeldung, Liste mit Reitern je Status und Filter nach Kategorie, Original öffnen, Status per Menü ändern.
-2. `feat/leseliste-teilen` – „Teilen → SB Home“ aus jeder App, Kategorie-Vorschlag, Auswahl „Wann?“.
-3. `feat/leseliste-lesen` – Leseansicht hell und dunkel mit Schriftgröße (Readability4J), Original als Rückfall.
-4. `feat/leseliste-notizen` – Stellen markieren, Gedanken, Notizen-Seite, teilen als Text oder Markdown.
-5. `feat/leseliste-wiedervorlage` – Erinnerung (WorkManager), Hinweis auf „Heute“, Zwischenspeicher (Room) für „Heimserver nicht erreichbar“.
+1. `feat/leseliste-liste` – gemergt (PR #2, v0.1.2): Modul unter Mehr, Anmeldung, Liste, Status per Menü.
+2. `feat/leseliste-kategorie` – vier Reiter (Neu, Wiedervorlage, Weiterverwenden, Gelesen) mit Erklärung, Kategorie über Auswahlliste von unten.
+3. `feat/leseliste-offline` – Speicher am Handy (eingebautes SQLite, wie in der Foto-App, statt Room), Abgleich mit dem Pi per WorkManager. Änderungen gehen auch ohne Pi; die App erzeugt die PocketBase-Ids selbst, damit neue Einträge offline entstehen können. Wartende Änderungen gewinnen beim Holen, bis sie gesendet sind.
+4. `feat/leseliste-teilen` – „Teilen → Leseliste“ aus jeder App, Kategorie-Vorschlag nach Stichworten, Auswahl „Wann?“ (Neu, morgen, in 1 Woche). Titel und Vorschaubild holt danach der Hook am Pi.
+5. `feat/leseliste-lesen` – Leseansicht hell und dunkel mit Schriftgröße (Readability4J), Original als Rückfall. Im WLAN holt der Abgleich bis zu 30 Artikel aus Neu und Wiedervorlage vorab, damit sie offline lesbar sind.
+6. `feat/leseliste-notizen` – Absatz lange drücken markiert ihn als Zitat, eigene Gedanken, Notizen-Seite, teilen als Markdown.
+7. `feat/leseliste-wiedervorlage` – Wiedervorlage morgen, in 1 Woche oder 1 Monat, Benachrichtigung täglich um 8 Uhr, Hinweis auf „Heute“.
+
+Ideen für später: Vorschaubilder in der Liste (braucht Bildbibliothek), Markieren einzelner Sätze statt ganzer Absätze, „Als To-do“ aus einer Notiz (mit Paket 3).
 
 ### Paket 3: Microsoft To Do
 Anmeldung mit MSAL, Listen und fällige Aufgaben über Microsoft Graph, Abhaken auf „Heute“.
