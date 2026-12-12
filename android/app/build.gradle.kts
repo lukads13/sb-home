@@ -62,6 +62,8 @@ kotlin {
 dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:daten"))
+    implementation(project(":feature:kalender"))
+    implementation(project(":feature:leseliste"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
@@ -75,8 +77,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.androidx.work.runtime)
-    implementation(libs.readability4j)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

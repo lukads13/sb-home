@@ -6,26 +6,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import at.lukas.sbhome.core.ui.ZIEL_MODUL
+import at.lukas.sbhome.core.ui.ZIEL_SEITE
 import at.lukas.sbhome.ui.SbHomeApp
+import at.lukas.sbhome.ui.Ziel
 
 class MainActivity : ComponentActivity() {
-    /** Ziel aus einer Benachrichtigung, zum Beispiel die Leseliste. */
-    private val ziel = mutableStateOf<String?>(null)
+    /** Ziel aus einer Benachrichtigung, zum Beispiel die Wiedervorlage der Leseliste. */
+    private val ziel = mutableStateOf<Ziel?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        ziel.value = intent?.getStringExtra(OEFFNE)
+        ziel.value = zielAus(intent)
         setContent { SbHomeApp(ziel = ziel.value, zielErledigt = { ziel.value = null }) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        ziel.value = intent.getStringExtra(OEFFNE)
+        ziel.value = zielAus(intent)
     }
 
-    companion object {
-        const val OEFFNE = "oeffne"
-        const val LESELISTE = "leseliste"
-    }
+    private fun zielAus(intent: Intent?): Ziel? =
+        intent?.getStringExtra(ZIEL_MODUL)?.let { Ziel(it, intent.getStringExtra(ZIEL_SEITE)) }
 }

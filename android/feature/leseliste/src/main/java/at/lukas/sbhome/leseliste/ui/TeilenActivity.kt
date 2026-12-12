@@ -1,4 +1,4 @@
-package at.lukas.sbhome.ui
+package at.lukas.sbhome.leseliste.ui
 
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.SbHomeTheme

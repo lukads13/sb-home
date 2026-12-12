@@ -21,8 +21,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import at.lukas.sbhome.MainActivity
-import at.lukas.sbhome.R
+import at.lukas.sbhome.core.ui.ZIEL_MODUL
+import at.lukas.sbhome.core.ui.ZIEL_SEITE
+import at.lukas.sbhome.feature.leseliste.R
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -110,8 +111,11 @@ fun erinnern(context: Context, faellig: List<Eintrag>) {
     val oeffnen = PendingIntent.getActivity(
         context,
         1,
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.OEFFNE, MainActivity.LESELISTE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        // Startet die App über ihren Eintrag im Launcher; die Hülle öffnet dann das Modul.
+        (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent())
+            .putExtra(ZIEL_MODUL, LeselisteModul.id)
+            .putExtra(ZIEL_SEITE, LeselisteModul.WIEDERVORLAGE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val titel = if (faellig.size == 1) "1 Eintrag zur Wiedervorlage" else "${faellig.size} Einträge zur Wiedervorlage"

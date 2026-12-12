@@ -1,0 +1,47 @@
+package at.lukas.sbhome.core.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/** Extras im Intent, mit denen eine Benachrichtigung ein Modul und eine Stelle darin öffnet. */
+const val ZIEL_MODUL = "sbhome_ziel_modul"
+const val ZIEL_SEITE = "sbhome_ziel_seite"
+
+/** Wo ein Modul in der Hülle erscheint. */
+enum class Platz { Leiste, Mehr }
+
+/** Eine Karte, die ein Modul auf „Heute“ zeigt. `ziel` geht beim Antippen an die Seite des Moduls. */
+data class HeuteKarte(
+    val modul: String,
+    val farbe: Color,
+    val titel: String,
+    val text: String,
+    val ziel: String? = null,
+)
+
+/**
+ * Schnittstelle zwischen Hülle und Modul. Die Hülle kennt nur diese Schnittstelle und die Liste
+ * der eingebauten Module, keine Seiten oder ViewModels der Module.
+ */
+interface SbModul {
+    /** Fest und kurz, z. B. "leseliste"; auch Ziel von Benachrichtigungen. */
+    val id: String
+    val titel: String
+    /** Eine Zeile für „Mehr“. */
+    val beschreibung: String
+    val symbol: ImageVector
+    val farbe: Color
+    val platz: Platz
+    /** false = gemergt, aber am Handy noch ausgeblendet. */
+    val sichtbar: Boolean get() = true
+
+    /** Die Seite des Moduls. `ziel` kommt von einer Heute-Karte oder Benachrichtigung, sonst null. */
+    @Composable
+    fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit)
+
+    /** Optional: Karten für „Heute“, z. B. fällige Wiedervorlagen. */
+    @Composable
+    fun heuteKarten(): List<HeuteKarte> = emptyList()
+}

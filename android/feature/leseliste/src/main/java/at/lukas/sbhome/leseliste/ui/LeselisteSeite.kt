@@ -1,4 +1,4 @@
-package at.lukas.sbhome.ui
+package at.lukas.sbhome.leseliste.ui
 
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Symbole
@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -80,6 +81,10 @@ import at.lukas.sbhome.leseliste.Wann
 @Composable
 fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Unit) {
     val z by vm.zustand.collectAsStateWithLifecycle()
+    var abmeldenFragen by remember { mutableStateOf(false) }
+    if (abmeldenFragen) {
+        AbmeldenFrage(z.wartend, ja = { abmeldenFragen = false; vm.abmelden() }, nein = { abmeldenFragen = false })
+    }
     val offen = z.offenerEintrag?.let { id -> z.eintraege.firstOrNull { it.id == id } }
     if (offen != null) {
         BackHandler { vm.lesenSchliessen() }
@@ -88,7 +93,7 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
     }
     BackHandler(enabled = z.ansicht == LeseAnsichtArt.Notizen) { vm.ansicht(LeseAnsichtArt.Liste) }
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        LeseKopf(z, zurueck, vm::ansicht)
+        LeseKopf(z, zurueck, vm::ansicht, abmelden = { abmeldenFragen = true })
         AbgleichLeiste(z, vm::abgleichen)
         when {
             !z.kontoGeprueft -> Unit
@@ -100,7 +105,7 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
 }
 
 @Composable
-private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtArt) -> Unit) {
+private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtArt) -> Unit, abmelden: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -117,6 +122,9 @@ private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtA
                 val notizen = z.ansicht == LeseAnsichtArt.Notizen
                 TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
                     Text(if (notizen) "Zur Liste" else "Notizen", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
+                }
+                TextButton(onClick = abmelden) {
+                    Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -135,6 +143,22 @@ private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtA
             }
         }
     }
+}
+
+@Composable
+private fun AbmeldenFrage(wartend: Int, ja: () -> Unit, nein: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = nein,
+        title = { Text("Von der Leseliste abmelden?") },
+        text = {
+            Text(
+                if (wartend > 0) "$wartend Änderungen sind noch nicht beim Heimserver und gehen dabei verloren. Die Liste am Handy wird geleert."
+                else "Die Liste am Handy wird geleert. Am Heimserver bleibt alles erhalten.",
+            )
+        },
+        confirmButton = { TextButton(onClick = ja) { Text("Abmelden") } },
+        dismissButton = { TextButton(onClick = nein) { Text("Abbrechen") } },
+    )
 }
 
 @Composable
