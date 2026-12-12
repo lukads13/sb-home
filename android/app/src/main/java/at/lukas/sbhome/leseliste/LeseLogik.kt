@@ -1,7 +1,10 @@
 package at.lukas.sbhome.leseliste
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import kotlin.random.Random
 
 /** Ein Eintrag der Leseliste, so wie PocketBase ihn liefert. */
 @Serializable
@@ -15,13 +18,50 @@ data class Eintrag(
     val status: String = "Neu",
     val wiedervorlage: String = "",
     val gespeichert: String = "",
+    /** Nur am Handy: noch nie beim Heimserver angelegt. */
+    @Transient val neu: Boolean = false,
+    /** Nur am Handy: Änderung wartet auf den Abgleich. */
+    @Transient val offen: Boolean = false,
+    /** Nur am Handy: Titel kam vom Teilen, der Heimserver soll ihn selbst holen. */
+    @Transient val titelVorlaeufig: Boolean = false,
 )
+
+/** Notiz zu einem Eintrag: markierte Stellen und eigene Gedanken. */
+@Serializable
+data class Notiz(
+    val id: String,
+    val eintrag: String,
+    val zitate: List<String> = emptyList(),
+    val gedanke: String = "",
+    @Transient val neu: Boolean = false,
+    @Transient val offen: Boolean = false,
+)
+
+@Serializable
+data class NotizSeite(val page: Int, val totalPages: Int, val items: List<Notiz>)
+
+/** Ein Absatz der Leseansicht. */
+@Serializable
+data class Absatz(val art: String, val text: String)
+
+/** Auswahl beim Verschieben in die Wiedervorlage. */
+enum class Wann(val text: String, val tage: Long) {
+    Morgen("Morgen", 1),
+    Woche("In 1 Woche", 7),
+    Monat("In 1 Monat", 30),
+}
+
+/** Was der Abgleich am Handy speichern und löschen soll. */
+data class Zusammenfuehrung<T>(val speichern: List<T>, val loeschen: List<String>)
 
 @Serializable
 data class EintragSeite(val page: Int, val totalPages: Int, val items: List<Eintrag>)
 
 @Serializable
-data class Anmeldung(val token: String)
+data class AnmeldeKonto(val id: String)
+
+@Serializable
+data class Anmeldung(val token: String, val record: AnmeldeKonto)
 
 /** Die Status in der Reihenfolge der Reiter. */
 enum class Status(val text: String, val erklaerung: String) {
@@ -53,7 +93,87 @@ object LeseLogik {
 
     fun seiteLesen(text: String): EintragSeite = json.decodeFromString(text)
 
-    fun tokenLesen(text: String): String = json.decodeFromString<Anmeldung>(text).token
+    fun anmeldungLesen(text: String): Anmeldung = json.decodeFromString(text)
+
+    fun notizSeiteLesen(text: String): NotizSeite = json.decodeFromString(text)
+
+    /** PocketBase-Ids: 15 Zeichen aus a-z und 0-9. So kann das Handy offline anlegen. */
+    fun neueId(zufall: Random = Random.Default): String {
+        val zeichen = "abcdefghijklmnopqrstuvwxyz0123456789"
+        return (1..15).map { zeichen[zufall.nextInt(zeichen.length)] }.joinToString("")
+    }
+
+    fun pbDatum(tag: LocalDate): String = "$tag 00:00:00.000Z"
+
+    fun wiedervorlageAm(heute: LocalDate, wann: Wann): LocalDate = heute.plusDays(wann.tage)
+
+    /** Einträge in der Wiedervorlage, deren Tag heute oder früher ist. */
+    fun faellig(liste: List<Eintrag>, heute: LocalDate): List<Eintrag> =
+        liste.filter {
+            it.status == Status.Wiedervorlage.text &&
+                it.wiedervorlage.length >= 10 &&
+                it.wiedervorlage.take(10) <= heute.toString()
+        }
+
+    /**
+     * Server-Stand in den Speicher am Handy übernehmen. Wartende Änderungen am Handy gewinnen,
+     * bis sie abgeglichen sind. Was am Server fehlt und am Handy nicht neu ist, wurde dort gelöscht.
+     */
+    fun eintraegeZusammenfuehren(lokal: List<Eintrag>, server: List<Eintrag>): Zusammenfuehrung<Eintrag> {
+        val lokalNachId = lokal.associateBy { it.id }
+        val serverIds = server.map { it.id }.toSet()
+        val speichern = server.filter { lokalNachId[it.id]?.offen != true }
+        val loeschen = lokal.filter { !it.neu && !it.offen && it.id !in serverIds }.map { it.id }
+        return Zusammenfuehrung(speichern, loeschen)
+    }
+
+    fun notizenZusammenfuehren(lokal: List<Notiz>, server: List<Notiz>): Zusammenfuehrung<Notiz> {
+        val lokalNachId = lokal.associateBy { it.id }
+        val serverIds = server.map { it.id }.toSet()
+        val speichern = server.filter { lokalNachId[it.id]?.offen != true }
+        val loeschen = lokal.filter { !it.neu && !it.offen && it.id !in serverIds }.map { it.id }
+        return Zusammenfuehrung(speichern, loeschen)
+    }
+
+    /** Erste Web-Adresse in einem geteilten Text. */
+    fun urlAusText(text: String): String? =
+        Regex("""https?://[^\s<>"]+""").find(text)?.value?.trimEnd('.', ',', ')', ';')
+
+    fun seiteAusUrl(url: String): String =
+        Regex("""^https?://(?:www\.)?([^/:?#]+)""").find(url)?.groupValues?.get(1) ?: ""
+
+    fun istVideo(url: String): Boolean {
+        val seite = seiteAusUrl(url)
+        return seite.endsWith("youtube.com") || seite == "youtu.be" || seite.endsWith("vimeo.com")
+    }
+
+    private val stichworte = listOf(
+        "Kochen & Brot" to listOf("rezept", "chefkoch", "brot", "backen", "sauerteig", "kochen", "essen", "kuche", "küche", "pasta"),
+        "Fitness & Gesundheit" to listOf("fitness", "training", "laufen", "gesund", "yoga", "workout", "ernährung"),
+        "Reisen & Draußen" to listOf("reise", "wandern", "urlaub", "hotel", "camping", "berg", "travel", "hike"),
+        "Technik & Basteln" to listOf("github", "raspberry", "arduino", "android", "kotlin", "linux", "diy", "3d", "code"),
+        "Arbeit & Karriere" to listOf("karriere", "job", "bewerbung", "linkedin", "leadership", "management", "business"),
+        "Haus & Küche" to listOf("garten", "haus", "wohnung", "möbel", "putzen", "ikea", "renovier"),
+        "Freizeit & Kultur" to listOf("film", "musik", "buch", "theater", "serie", "spiel", "konzert"),
+        "Wissen & Lernen" to listOf("wikipedia", "lernen", "wissen", "kurs", "studie", "science"),
+    )
+
+    /** Kategorie-Vorschlag aus Adresse und Titel, oder null wenn nichts passt. */
+    fun kategorieVorschlag(url: String, titel: String): String? {
+        val text = (url + " " + titel).lowercase()
+        return stichworte.firstOrNull { (_, worte) -> worte.any { it in text } }?.first
+    }
+
+    /** Notiz als Markdown zum Teilen oder Weiterverwenden. */
+    fun alsMarkdown(e: Eintrag, n: Notiz): String = buildString {
+        append("## ").append(anzeigeTitel(e)).append("\n\n")
+        append(e.url).append("\n")
+        if (n.zitate.isNotEmpty()) {
+            append("\n")
+            n.zitate.forEach { append("> ").append(it.replace("\n", " ")).append("\n\n") }
+        }
+        if (n.gedanke.isNotBlank()) append(if (n.zitate.isEmpty()) "\n" else "").append(n.gedanke.trim()).append("\n")
+    }
 
     /** Einträge eines Reiters, optional nur einer Kategorie, neueste zuerst. */
     fun filtern(liste: List<Eintrag>, status: Status, kategorie: String?): List<Eintrag> =
@@ -86,4 +206,13 @@ object LeseLogik {
     /** Liste mit geändertem Status eines Eintrags, für die sofortige Anzeige. */
     fun mitStatus(liste: List<Eintrag>, id: String, status: Status): List<Eintrag> =
         liste.map { if (it.id == id) it.copy(status = status.text) else it }
+
+    /** Absätze für den Speicher am Handy. */
+    fun absaetzeText(absaetze: List<Absatz>): String = json.encodeToString(absaetze)
+
+    fun absaetzeLesen(text: String): List<Absatz> = json.decodeFromString(text)
+
+    fun zitateText(zitate: List<String>): String = json.encodeToString(zitate)
+
+    fun zitateLesen(text: String): List<String> = if (text.isBlank()) emptyList() else json.decodeFromString(text)
 }

@@ -1,0 +1,230 @@
+package at.lukas.sbhome.leseliste
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+
+/**
+ * Speicher der Leseliste am Handy (eingebautes SQLite). Die App liest und schreibt nur hier;
+ * der Abgleich bringt Änderungen später zum Heimserver und holt dessen Stand.
+ */
+class LeseSpeicher private constructor(context: Context) :
+    SQLiteOpenHelper(context, "leseliste.db", null, 1) {
+
+    private val _stand = MutableStateFlow(0)
+
+    /** Zählt bei jeder Änderung hoch, damit Seiten neu lesen. */
+    val stand: StateFlow<Int> = _stand
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE eintraege (
+                id TEXT PRIMARY KEY, url TEXT NOT NULL, titel TEXT NOT NULL, seite TEXT NOT NULL,
+                art TEXT NOT NULL, kategorie TEXT NOT NULL, status TEXT NOT NULL, wiedervorlage TEXT NOT NULL,
+                gespeichert TEXT NOT NULL, neu INTEGER NOT NULL, offen INTEGER NOT NULL, titel_vorlaeufig INTEGER NOT NULL)""",
+        )
+        db.execSQL(
+            """CREATE TABLE notizen (
+                id TEXT PRIMARY KEY, eintrag TEXT NOT NULL UNIQUE, zitate TEXT NOT NULL, gedanke TEXT NOT NULL,
+                neu INTEGER NOT NULL, offen INTEGER NOT NULL)""",
+        )
+        db.execSQL("CREATE TABLE artikel (eintrag TEXT PRIMARY KEY, absaetze TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE meta (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, alt: Int, neu: Int) = Unit
+
+    private fun geaendert() { _stand.value++ }
+
+    // ---------- Einträge ----------
+
+    suspend fun eintraege(): List<Eintrag> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT * FROM eintraege", null).use { c ->
+            buildList { while (c.moveToNext()) add(eintragAus(c)) }
+        }
+    }
+
+    suspend fun eintrag(id: String): Eintrag? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT * FROM eintraege WHERE id = ?", arrayOf(id)).use { c ->
+            if (c.moveToFirst()) eintragAus(c) else null
+        }
+    }
+
+    suspend fun eintragNachUrl(url: String): Eintrag? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT * FROM eintraege WHERE url = ?", arrayOf(url)).use { c ->
+            if (c.moveToFirst()) eintragAus(c) else null
+        }
+    }
+
+    /** Speichert eine Änderung am Handy und merkt sie für den Abgleich vor. */
+    suspend fun eintragAendern(e: Eintrag) = withContext(Dispatchers.IO) {
+        writableDatabase.insertWithOnConflict("eintraege", null, werte(e.copy(offen = true)), SQLiteDatabase.CONFLICT_REPLACE)
+        geaendert()
+    }
+
+    /** Übernimmt den Stand vom Heimserver. */
+    suspend fun eintraegeUebernehmen(z: Zusammenfuehrung<Eintrag>) = withContext(Dispatchers.IO) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            z.speichern.forEach {
+                db.insertWithOnConflict("eintraege", null, werte(it.copy(neu = false, offen = false, titelVorlaeufig = false)), SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            z.loeschen.forEach { db.delete("eintraege", "id = ?", arrayOf(it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        geaendert()
+    }
+
+    /** Nach erfolgreichem Senden: nicht mehr neu und nicht mehr offen, sofern seither unverändert. */
+    suspend fun eintragAbgeglichen(gesendet: Eintrag) = withContext(Dispatchers.IO) {
+        val aktuell = eintragSync(gesendet.id) ?: return@withContext
+        if (aktuell.copy(neu = gesendet.neu, offen = gesendet.offen, titelVorlaeufig = gesendet.titelVorlaeufig) == gesendet) {
+            writableDatabase.insertWithOnConflict("eintraege", null, werte(aktuell.copy(neu = false, offen = false, titelVorlaeufig = false)), SQLiteDatabase.CONFLICT_REPLACE)
+        } else {
+            // Inzwischen wieder geändert: bleibt offen, ist aber am Server angelegt.
+            writableDatabase.insertWithOnConflict("eintraege", null, werte(aktuell.copy(neu = false, offen = true, titelVorlaeufig = false)), SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        geaendert()
+    }
+
+    /** Eintrag gibt es am Server schon mit anderer Id (gleiche Adresse): lokalen Doppelgänger entfernen. */
+    suspend fun eintragErsetzen(alteId: String) = withContext(Dispatchers.IO) {
+        writableDatabase.delete("eintraege", "id = ?", arrayOf(alteId))
+        geaendert()
+    }
+
+    private fun eintragSync(id: String): Eintrag? =
+        readableDatabase.rawQuery("SELECT * FROM eintraege WHERE id = ?", arrayOf(id)).use { c ->
+            if (c.moveToFirst()) eintragAus(c) else null
+        }
+
+    private fun eintragAus(c: Cursor) = Eintrag(
+        id = c.text("id"), url = c.text("url"), titel = c.text("titel"), seite = c.text("seite"),
+        art = c.text("art"), kategorie = c.text("kategorie"), status = c.text("status"),
+        wiedervorlage = c.text("wiedervorlage"), gespeichert = c.text("gespeichert"),
+        neu = c.zahl("neu") == 1, offen = c.zahl("offen") == 1, titelVorlaeufig = c.zahl("titel_vorlaeufig") == 1,
+    )
+
+    private fun werte(e: Eintrag) = ContentValues().apply {
+        put("id", e.id); put("url", e.url); put("titel", e.titel); put("seite", e.seite)
+        put("art", e.art); put("kategorie", e.kategorie); put("status", e.status)
+        put("wiedervorlage", e.wiedervorlage); put("gespeichert", e.gespeichert)
+        put("neu", if (e.neu) 1 else 0); put("offen", if (e.offen) 1 else 0)
+        put("titel_vorlaeufig", if (e.titelVorlaeufig) 1 else 0)
+    }
+
+    // ---------- Notizen ----------
+
+    suspend fun notizen(): List<Notiz> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT * FROM notizen", null).use { c ->
+            buildList { while (c.moveToNext()) add(notizAus(c)) }
+        }
+    }
+
+    suspend fun notizZu(eintrag: String): Notiz? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT * FROM notizen WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
+            if (c.moveToFirst()) notizAus(c) else null
+        }
+    }
+
+    suspend fun notizAendern(n: Notiz) = withContext(Dispatchers.IO) {
+        writableDatabase.insertWithOnConflict("notizen", null, werte(n.copy(offen = true)), SQLiteDatabase.CONFLICT_REPLACE)
+        geaendert()
+    }
+
+    suspend fun notizenUebernehmen(z: Zusammenfuehrung<Notiz>) = withContext(Dispatchers.IO) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            z.speichern.forEach {
+                db.insertWithOnConflict("notizen", null, werte(it.copy(neu = false, offen = false)), SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            z.loeschen.forEach { db.delete("notizen", "id = ?", arrayOf(it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        geaendert()
+    }
+
+    suspend fun notizAbgeglichen(gesendet: Notiz) = withContext(Dispatchers.IO) {
+        val aktuell = readableDatabase.rawQuery("SELECT * FROM notizen WHERE id = ?", arrayOf(gesendet.id)).use { c ->
+            if (c.moveToFirst()) notizAus(c) else null
+        } ?: return@withContext
+        val gleich = aktuell.copy(neu = gesendet.neu, offen = gesendet.offen) == gesendet
+        writableDatabase.insertWithOnConflict("notizen", null, werte(aktuell.copy(neu = false, offen = !gleich)), SQLiteDatabase.CONFLICT_REPLACE)
+        geaendert()
+    }
+
+    private fun notizAus(c: Cursor) = Notiz(
+        id = c.text("id"), eintrag = c.text("eintrag"), zitate = LeseLogik.zitateLesen(c.text("zitate")),
+        gedanke = c.text("gedanke"), neu = c.zahl("neu") == 1, offen = c.zahl("offen") == 1,
+    )
+
+    private fun werte(n: Notiz) = ContentValues().apply {
+        put("id", n.id); put("eintrag", n.eintrag); put("zitate", LeseLogik.zitateText(n.zitate))
+        put("gedanke", n.gedanke); put("neu", if (n.neu) 1 else 0); put("offen", if (n.offen) 1 else 0)
+    }
+
+    // ---------- Artikel für die Leseansicht ----------
+
+    suspend fun artikel(eintrag: String): List<Absatz>? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT absaetze FROM artikel WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
+            if (c.moveToFirst()) runCatching { LeseLogik.absaetzeLesen(c.getString(0)) }.getOrNull() else null
+        }
+    }
+
+    suspend fun artikelSpeichern(eintrag: String, absaetze: List<Absatz>) = withContext(Dispatchers.IO) {
+        val v = ContentValues().apply { put("eintrag", eintrag); put("absaetze", LeseLogik.absaetzeText(absaetze)) }
+        writableDatabase.insertWithOnConflict("artikel", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        Unit
+    }
+
+    suspend fun artikelIds(): Set<String> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT eintrag FROM artikel", null).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        }
+    }
+
+    // ---------- Merkzettel ----------
+
+    suspend fun meta(schluessel: String): String? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT wert FROM meta WHERE schluessel = ?", arrayOf(schluessel)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }
+
+    suspend fun metaSetzen(schluessel: String, wert: String) = withContext(Dispatchers.IO) {
+        val v = ContentValues().apply { put("schluessel", schluessel); put("wert", wert) }
+        writableDatabase.insertWithOnConflict("meta", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        geaendert()
+    }
+
+    /** Beim Abmelden: alles am Handy vergessen. */
+    suspend fun leeren() = withContext(Dispatchers.IO) {
+        val db = writableDatabase
+        listOf("eintraege", "notizen", "artikel", "meta").forEach { db.delete(it, null, null) }
+        geaendert()
+    }
+
+    private fun Cursor.text(spalte: String): String = getString(getColumnIndexOrThrow(spalte)) ?: ""
+    private fun Cursor.zahl(spalte: String): Int = getInt(getColumnIndexOrThrow(spalte))
+
+    companion object {
+        @Volatile private var instanz: LeseSpeicher? = null
+
+        fun von(context: Context): LeseSpeicher =
+            instanz ?: synchronized(this) {
+                instanz ?: LeseSpeicher(context.applicationContext).also { instanz = it }
+            }
+    }
+}
