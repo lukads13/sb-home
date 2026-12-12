@@ -31,6 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import at.lukas.sbhome.MainActivity
+import at.lukas.sbhome.leseliste.LeseLogik
+import at.lukas.sbhome.leseliste.Status
+import java.time.LocalDate
 
 /** Die Bereiche der unteren Leiste. Weitere Module kommen später unter „Mehr“. */
 enum class Bereich(val titel: String, val symbol: ImageVector) {
@@ -43,7 +51,7 @@ enum class Bereich(val titel: String, val symbol: ImageVector) {
 
 /** Wurzel der App: untere Leiste und je Bereich eine Seite. */
 @Composable
-fun SbHomeApp() {
+fun SbHomeApp(ziel: String? = null, zielErledigt: () -> Unit = {}) {
     val updates: UpdateViewModel = viewModel()
     LaunchedEffect(Unit) { updates.beimStart() }
     var bereich by rememberSaveable { mutableStateOf(Bereich.Heute) }
@@ -51,6 +59,15 @@ fun SbHomeApp() {
     var leselisteOffen by rememberSaveable { mutableStateOf(false) }
     val leseliste: LeselisteViewModel = viewModel()
     BackHandler(enabled = leselisteOffen) { leselisteOffen = false }
+    val lese by leseliste.zustand.collectAsStateWithLifecycle()
+    val faellig = LeseLogik.faellig(lese.eintraege, LocalDate.now()).size
+    LaunchedEffect(ziel) {
+        if (ziel == MainActivity.LESELISTE) {
+            leselisteOffen = true
+            leseliste.reiter(Status.Wiedervorlage)
+            zielErledigt()
+        }
+    }
 
     SbHomeTheme {
         Scaffold(
@@ -79,11 +96,22 @@ fun SbHomeApp() {
             if (leselisteOffen) {
                 LeselisteSeite(m, leseliste, zurueck = { leselisteOffen = false })
             } else when (bereich) {
-                Bereich.Heute -> HeuteSeite(m)
+                Bereich.Heute -> HeuteSeite(
+                    m,
+                    leseFaellig = faellig,
+                    oeffneLeseliste = { leseliste.reiter(Status.Wiedervorlage); leselisteOffen = true },
+                )
                 Bereich.Fotos -> Platzhalter(m, "Fotos", "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein.")
                 Bereich.Todo -> Platzhalter(m, "To-do", "Hier kommen deine Listen aus Microsoft To Do hin. Das ist der nächste Schritt.")
                 Bereich.Kalender -> Platzhalter(m, "Kalender", "Die Wochenansicht folgt. Die nächsten Termine stehen schon auf „Heute“.")
-                Bereich.Mehr -> MehrSeite(m, updates, oeffneLeseliste = { leselisteOffen = true })
+                Bereich.Mehr -> MehrSeite(
+                    m,
+                    updates,
+                    leseAngemeldet = lese.profil != null,
+                    leseWartend = lese.wartend,
+                    oeffneLeseliste = { leselisteOffen = true },
+                    leseAbmelden = leseliste::abmelden,
+                )
             }
         }
         UpdateDialoge(updates)
@@ -99,7 +127,15 @@ private fun Platzhalter(modifier: Modifier, titel: String, text: String) {
 }
 
 @Composable
-private fun MehrSeite(modifier: Modifier, updates: UpdateViewModel, oeffneLeseliste: () -> Unit) {
+private fun MehrSeite(
+    modifier: Modifier,
+    updates: UpdateViewModel,
+    leseAngemeldet: Boolean,
+    leseWartend: Int,
+    oeffneLeseliste: () -> Unit,
+    leseAbmelden: () -> Unit,
+) {
+    var fragen by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         Kopf("Mehr")
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,8 +143,12 @@ private fun MehrSeite(modifier: Modifier, updates: UpdateViewModel, oeffneLeseli
             ModulZeile("Leseliste", "Gespeicherte Links sichten und sortieren", Symbole.Buch, Farben.Leseliste, oeffneLeseliste)
             Text("Einstellungen und Updates", style = MaterialTheme.typography.titleLarge)
             UpdateBereich(updates)
+            if (leseAngemeldet) {
+                TextButton(onClick = { fragen = true }) { Text("Von der Leseliste abmelden", color = Farben.TextLeise) }
+            }
         }
     }
+    if (fragen) AbmeldenFrage(leseWartend, ja = { fragen = false; leseAbmelden() }, nein = { fragen = false })
 }
 
 @Composable
@@ -122,6 +162,22 @@ private fun Kopf(titel: String) {
     ) {
         Text(titel, color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge)
     }
+}
+
+@Composable
+private fun AbmeldenFrage(wartend: Int, ja: () -> Unit, nein: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = nein,
+        title = { Text("Von der Leseliste abmelden?") },
+        text = {
+            Text(
+                if (wartend > 0) "$wartend Änderungen sind noch nicht beim Heimserver und gehen dabei verloren. Die Liste am Handy wird geleert."
+                else "Die Liste am Handy wird geleert. Am Heimserver bleibt alles erhalten.",
+            )
+        },
+        confirmButton = { TextButton(onClick = ja) { Text("Abmelden") } },
+        dismissButton = { TextButton(onClick = nein) { Text("Abbrechen") } },
+    )
 }
 
 @Composable

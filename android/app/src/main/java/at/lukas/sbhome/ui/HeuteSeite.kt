@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,7 +53,12 @@ private val datumFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 
 /** Startseite „Heute“: dunkler Kopf mit Tageslinie, darunter „Als Nächstes“. */
 @Composable
-fun HeuteSeite(modifier: Modifier = Modifier, vm: HeuteViewModel = viewModel()) {
+fun HeuteSeite(
+    modifier: Modifier = Modifier,
+    leseFaellig: Int = 0,
+    oeffneLeseliste: () -> Unit = {},
+    vm: HeuteViewModel = viewModel(),
+) {
     val z by vm.zustand.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         vm.neuLaden()
@@ -120,6 +126,17 @@ fun HeuteSeite(modifier: Modifier = Modifier, vm: HeuteViewModel = viewModel()) 
             }
 
             HorizontalDivider(color = Farben.Linie)
+
+            if (leseFaellig > 0) {
+                Box(Modifier.clickable(onClick = oeffneLeseliste)) {
+                    ModulVorschau(
+                        farbe = Farben.Leseliste,
+                        titel = "Leseliste",
+                        text = if (leseFaellig == 1) "1 Eintrag wartet in der Wiedervorlage auf dich." else "$leseFaellig Einträge warten in der Wiedervorlage auf dich.",
+                    )
+                }
+                HorizontalDivider(color = Farben.Linie)
+            }
 
             ModulVorschau(
                 farbe = Farben.Todo,
