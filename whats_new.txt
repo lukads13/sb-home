@@ -1,0 +1,1 @@
+Erste Version von SB Home: Startseite „Heute“ mit Tageslinie und deinen nächsten Terminen aus dem Google Kalender, dazu „Nach Updates suchen“ unter Mehr.

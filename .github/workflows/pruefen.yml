@@ -1,0 +1,29 @@
+name: Prüfen
+
+# Läuft nur bei Pull Requests (nicht bei jedem Push), um CI-Minuten zu sparen.
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Unit-Tests
+        run: ./gradlew testDebugUnitTest
+      - name: Debug-Build
+        run: ./gradlew assembleDebug
