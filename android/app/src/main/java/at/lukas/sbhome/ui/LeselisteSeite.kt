@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
@@ -174,21 +175,26 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
             )
         }
     }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    var auswahlOffen by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        item {
-            FilterChip(selected = z.kategorie == null, onClick = { vm.kategorie(null) }, label = { Text("Alle") }, colors = chipFarben())
+        OutlinedButton(onClick = { auswahlOffen = true }) {
+            Text("Kategorie: ${z.kategorie ?: "Alle"}", color = Farben.Tinte)
+            Icon(Symbole.Runter, contentDescription = null, tint = Farben.Tinte, modifier = Modifier.padding(start = 6.dp).size(18.dp))
         }
-        items(LeseLogik.KATEGORIEN) { k ->
-            FilterChip(
-                selected = z.kategorie == k,
-                onClick = { vm.kategorie(if (z.kategorie == k) null else k) },
-                label = { Text(k) },
-                colors = chipFarben(),
-            )
+        if (z.kategorie != null) {
+            TextButton(onClick = { vm.kategorie(null) }) { Text("Alle zeigen", color = Farben.Leseliste) }
         }
+    }
+    if (auswahlOffen) {
+        KategorieAuswahl(
+            eintraege = z.eintraege.filter { it.status == z.status.text },
+            gewaehlt = z.kategorie,
+            waehlen = { vm.kategorie(it); auswahlOffen = false },
+            schliessen = { auswahlOffen = false },
+        )
     }
     HorizontalDivider(color = Farben.Linie)
     if (sichtbar.isEmpty() && !z.laedt) {
@@ -204,6 +210,40 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
         items(sichtbar, key = { it.id }) { e ->
             EintragZeile(e, vm::statusAendern)
             HorizontalDivider(color = Farben.Linie, modifier = Modifier.padding(start = 20.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KategorieAuswahl(
+    eintraege: List<Eintrag>,
+    gewaehlt: String?,
+    waehlen: (String?) -> Unit,
+    schliessen: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+        Text(
+            "Kategorie wählen",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+        )
+        val zeilen = listOf<String?>(null) + LeseLogik.KATEGORIEN
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(zeilen) { k ->
+                val anzahl = if (k == null) eintraege.size else eintraege.count { it.kategorie == k }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { waehlen(k) }
+                        .background(if (k == gewaehlt) Farben.Auswahl else Farben.Weiss)
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(k ?: "Alle", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("$anzahl", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+                }
+            }
         }
     }
 }
