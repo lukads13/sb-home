@@ -1,4 +1,4 @@
-package at.lukas.sbhome.ui
+package at.lukas.sbhome.core.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import at.lukas.sbhome.R
+import at.lukas.sbhome.core.ui.R
 
 /** Farben aus Entwurf D. Feste Farben statt Material You, damit beide Handys gleich aussehen. */
 object Farben {

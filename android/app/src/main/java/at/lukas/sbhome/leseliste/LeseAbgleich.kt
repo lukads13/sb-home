@@ -1,6 +1,8 @@
 package at.lukas.sbhome.leseliste
 
 import android.content.Context
+import at.lukas.sbhome.core.daten.Gesendet
+import at.lukas.sbhome.core.daten.HeimserverKonto
 import java.time.Instant
 
 /**
@@ -10,7 +12,7 @@ import java.time.Instant
  */
 class LeseAbgleich(context: Context) {
     private val speicher = LeseSpeicher.von(context)
-    private val konto = LeseKonto(context)
+    private val konto = HeimserverKonto(context)
     private val dienst = PocketBaseDienst()
 
     /** Liefert die Zahl der noch wartenden Änderungen; wirft, wenn der Heimserver nicht erreichbar ist. */

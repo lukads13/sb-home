@@ -1,5 +1,8 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.SbHomeTheme
+import at.lukas.sbhome.core.daten.HeimserverKonto
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -41,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.lukas.sbhome.leseliste.Eintrag
-import at.lukas.sbhome.leseliste.LeseKonto
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LesePlaner
 import at.lukas.sbhome.leseliste.LeseSpeicher
@@ -97,7 +99,7 @@ class TeilenActivity : ComponentActivity() {
         var angemeldet by remember { mutableStateOf<Boolean?>(null) }
         var vorhanden by remember { mutableStateOf<Eintrag?>(null) }
         LaunchedEffect(url) {
-            angemeldet = LeseKonto(applicationContext).lesen() != null
+            angemeldet = HeimserverKonto(applicationContext).lesen() != null
             vorhanden = speicher.eintragNachUrl(url)
         }
         when {

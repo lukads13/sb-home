@@ -22,13 +22,6 @@ class LeseLogikTest {
     }
 
     @Test
-    fun anmeldungLesen() {
-        val a = LeseLogik.anmeldungLesen("""{"token":"xyz","record":{"id":"u1","email":"lukas@heimserver.lan"}}""")
-        assertEquals("xyz", a.token)
-        assertEquals("u1", a.record.id)
-    }
-
-    @Test
     fun neueIdPasstZuPocketBase() {
         val id = LeseLogik.neueId(Random(1))
         assertEquals(15, id.length)

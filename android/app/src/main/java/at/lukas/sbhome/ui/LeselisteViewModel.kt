@@ -1,23 +1,23 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.daten.HeimserverKonto
+import at.lukas.sbhome.core.daten.Profil
+import at.lukas.sbhome.core.daten.Zugang
+import at.lukas.sbhome.core.daten.FalschesPasswort
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import at.lukas.sbhome.leseliste.Absatz
 import at.lukas.sbhome.leseliste.ArtikelLeser
 import at.lukas.sbhome.leseliste.Eintrag
-import at.lukas.sbhome.leseliste.FalschesPasswort
 import at.lukas.sbhome.leseliste.LeseAbgleich
-import at.lukas.sbhome.leseliste.LeseKonto
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LesePlaner
 import at.lukas.sbhome.leseliste.LeseSpeicher
 import at.lukas.sbhome.leseliste.Notiz
 import at.lukas.sbhome.leseliste.PocketBaseDienst
-import at.lukas.sbhome.leseliste.Profil
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
-import at.lukas.sbhome.leseliste.Zugang
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -59,7 +59,7 @@ data class LeseZustand(
 )
 
 class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
-    private val konto = LeseKonto(app)
+    private val konto = HeimserverKonto(app)
     private val speicher = LeseSpeicher.von(app)
     private val abgleicher = LeseAbgleich(app)
     private val dienst = PocketBaseDienst()

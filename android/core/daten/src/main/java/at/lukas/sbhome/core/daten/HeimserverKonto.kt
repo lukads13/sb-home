@@ -1,4 +1,4 @@
-package at.lukas.sbhome.leseliste
+package at.lukas.sbhome.core.daten
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -14,17 +14,25 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+// Namen von Speicher und Schlüssel stammen aus der Zeit, als nur die Leseliste den Heimserver nutzte.
+// Sie bleiben, damit nach Updates keine neue Anmeldung nötig ist.
 private val Context.leseEinstellungen by preferencesDataStore(name = "leseliste")
 private val PROFIL = stringPreferencesKey("profil")
 private val PASSWORT = stringPreferencesKey("passwort_verschluesselt")
 
 data class Zugang(val profil: Profil, val passwort: String)
 
+/** Die beiden Profile des Haushalts mit ihrem Konto am Heimserver. */
+enum class Profil(val anzeige: String, val konto: String) {
+    Lukas("Lukas", "lukas@heimserver.lan"),
+    Juliane("Juliane", "juliane@heimserver.lan"),
+}
+
 /**
- * Merkt sich Profil und Passwort für die Leseliste. Das Passwort liegt verschlüsselt
+ * Merkt sich Profil und Passwort für den Heimserver. Das Passwort liegt verschlüsselt
  * mit einem Schlüssel aus dem Android-Keystore, der das Handy nie verlässt.
  */
-class LeseKonto(private val context: Context) {
+class HeimserverKonto(private val context: Context) {
 
     suspend fun lesen(): Zugang? {
         val werte = context.leseEinstellungen.data.first()

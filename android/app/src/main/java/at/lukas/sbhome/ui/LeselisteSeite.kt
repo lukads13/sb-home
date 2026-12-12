@@ -1,5 +1,8 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.core.daten.Profil
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -70,7 +73,6 @@ import at.lukas.sbhome.leseliste.Absatz
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
-import at.lukas.sbhome.leseliste.Profil
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
 

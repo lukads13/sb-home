@@ -1,5 +1,9 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.SbHomeTheme
+import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.core.ui.Kopf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -149,19 +153,6 @@ private fun MehrSeite(
         }
     }
     if (fragen) AbmeldenFrage(leseWartend, ja = { fragen = false; leseAbmelden() }, nein = { fragen = false })
-}
-
-@Composable
-private fun Kopf(titel: String) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Farben.Tinte)
-            .statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp),
-    ) {
-        Text(titel, color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge)
-    }
 }
 
 @Composable

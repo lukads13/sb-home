@@ -1,5 +1,7 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.Atkinson
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts

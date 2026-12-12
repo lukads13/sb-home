@@ -57,24 +57,12 @@ data class Zusammenfuehrung<T>(val speichern: List<T>, val loeschen: List<String
 @Serializable
 data class EintragSeite(val page: Int, val totalPages: Int, val items: List<Eintrag>)
 
-@Serializable
-data class AnmeldeKonto(val id: String)
-
-@Serializable
-data class Anmeldung(val token: String, val record: AnmeldeKonto)
-
 /** Die Status in der Reihenfolge der Reiter. */
 enum class Status(val text: String, val erklaerung: String) {
     Neu("Neu", "Noch nicht angeschaut. Neu Geteiltes landet hier."),
     Wiedervorlage("Wiedervorlage", "Später nochmal ansehen, mit Erinnerung am gewählten Tag."),
     Weiterverwenden("Weiterverwenden", "Gelesen, und du willst etwas daraus machen."),
     Gelesen("Gelesen", "Erledigt. Bleibt als Archiv."),
-}
-
-/** Die beiden Profile des Haushalts mit ihrem Konto am Heimserver. */
-enum class Profil(val anzeige: String, val konto: String) {
-    Lukas("Lukas", "lukas@heimserver.lan"),
-    Juliane("Juliane", "juliane@heimserver.lan"),
 }
 
 object LeseLogik {
@@ -92,8 +80,6 @@ object LeseLogik {
     )
 
     fun seiteLesen(text: String): EintragSeite = json.decodeFromString(text)
-
-    fun anmeldungLesen(text: String): Anmeldung = json.decodeFromString(text)
 
     fun notizSeiteLesen(text: String): NotizSeite = json.decodeFromString(text)
 

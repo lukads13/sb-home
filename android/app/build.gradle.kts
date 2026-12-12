@@ -22,8 +22,6 @@ android {
         versionCode = versionCodeFromCi
         versionName = "0.1.$versionCodeFromCi"
         buildConfigField("String", "UPDATE_REPO", "\"lukads13/sb-home\"")
-        // Heimserver nur über Tailscale erreichbar
-        buildConfigField("String", "POCKETBASE_URL", "\"https://heimserver.tail424033.ts.net:8004\"")
     }
 
     signingConfigs {
@@ -62,6 +60,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:ui"))
+    implementation(project(":core:daten"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
