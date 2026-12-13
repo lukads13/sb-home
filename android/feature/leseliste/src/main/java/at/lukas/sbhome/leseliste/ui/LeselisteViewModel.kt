@@ -1,6 +1,8 @@
 package at.lukas.sbhome.leseliste.ui
 
+import at.lukas.sbhome.core.daten.HeimserverAbgleich
 import at.lukas.sbhome.core.daten.HeimserverKonto
+import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.Zugang
 import at.lukas.sbhome.core.daten.FalschesPasswort
@@ -10,7 +12,9 @@ import androidx.lifecycle.viewModelScope
 import at.lukas.sbhome.leseliste.Absatz
 import at.lukas.sbhome.leseliste.ArtikelLeser
 import at.lukas.sbhome.leseliste.Eintrag
+import at.lukas.sbhome.leseliste.EINTRAEGE
 import at.lukas.sbhome.leseliste.LeseAbgleich
+import at.lukas.sbhome.leseliste.NOTIZEN
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LesePlaner
 import at.lukas.sbhome.leseliste.LeseSpeicher
@@ -61,7 +65,6 @@ data class LeseZustand(
 class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     private val konto = HeimserverKonto(app)
     private val speicher = LeseSpeicher.von(app)
-    private val abgleicher = LeseAbgleich(app)
     private val dienst = PocketBaseDienst()
     private val leser = ArtikelLeser()
 
@@ -109,6 +112,7 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     fun abmelden() {
         viewModelScope.launch {
             LesePlaner.abmelden(getApplication())
+            Warteschlange.von(getApplication()).leeren(listOf(EINTRAEGE, NOTIZEN))
             konto.loeschen()
             speicher.leeren()
             _zustand.value = LeseZustand(kontoGeprueft = true)
@@ -120,16 +124,15 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         if (_zustand.value.abgleich == Abgleich.Laeuft) return
         viewModelScope.launch {
             _zustand.update { it.copy(abgleich = Abgleich.Laeuft) }
-            val ok = runCatching { abgleicher.abgleichen() }.isSuccess
-            if (!ok) LesePlaner.bald(getApplication())
+            val ok = HeimserverAbgleich.abgleichen(getApplication())
+            if (!ok) HeimserverAbgleich.bald(getApplication())
             _zustand.update { it.copy(abgleich = if (ok) Abgleich.Ruhe else Abgleich.Offline) }
         }
     }
 
     private fun gespeichertUndBald(e: Eintrag) {
         viewModelScope.launch {
-            speicher.eintragAendern(e)
-            LesePlaner.bald(getApplication())
+            LeseAbgleich.eintragAendern(getApplication(), e)
         }
     }
 
@@ -194,8 +197,7 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         val n = alt?.copy(zitate = zitate, gedanke = gedanke)
             ?: Notiz(id = LeseLogik.neueId(), eintrag = eintrag, zitate = zitate, gedanke = gedanke, neu = true)
         viewModelScope.launch {
-            speicher.notizAendern(n)
-            LesePlaner.bald(getApplication())
+            LeseAbgleich.notizAendern(getApplication(), n)
         }
     }
 }

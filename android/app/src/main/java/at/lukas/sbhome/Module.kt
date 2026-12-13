@@ -18,6 +18,7 @@ import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.KalenderModul
+import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeselisteModul
 import at.lukas.sbhome.todo.TodoModul
 
@@ -36,7 +37,9 @@ val alleModule: List<SbModul> = listOf(
  * Module mit Daten am Heimserver, die beim gemeinsamen Abgleich mitmachen.
  * Ein Modul mit Offline-Speicher ist hier eine Zeile.
  */
-fun alleAbgleicher(context: Context): List<Abgleicher> = emptyList()
+fun alleAbgleicher(context: Context): List<Abgleicher> = listOf(
+    LeseAbgleich(context),
+)
 
 /** Modul, das es noch nicht gibt: zeigt nur einen Hinweis. */
 private class PlatzhalterModul(

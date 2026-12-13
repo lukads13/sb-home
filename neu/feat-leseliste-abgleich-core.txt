@@ -1,0 +1,1 @@
+Leseliste: Der Abgleich mit dem Heimserver läuft jetzt gemeinsam mit den anderen Modulen. Was du offline änderst, wartet wie bisher am Handy und geht beim nächsten Abgleich hinaus.

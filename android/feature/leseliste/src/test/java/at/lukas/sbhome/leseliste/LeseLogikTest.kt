@@ -43,17 +43,24 @@ class LeseLogikTest {
     }
 
     @Test
-    fun zusammenfuehrenLaesstWartendeAenderungenStehen() {
-        val lokal = listOf(
-            e("a", status = "Gelesen").copy(offen = true), // am Handy geändert, noch nicht gesendet
-            e("b"), // unverändert
-            e("c").copy(neu = true), // am Handy neu
-            e("d"), // am Server gelöscht
-        )
-        val server = listOf(e("a"), e("b", status = "Weiterverwenden"), e("x"))
-        val z = LeseLogik.eintraegeZusammenfuehren(lokal, server)
-        assertEquals(listOf("b", "x"), z.speichern.map { it.id })
-        assertEquals(listOf("d"), z.loeschen)
+    fun felderFuerDieWarteschlange() {
+        val neu = e("a").copy(neu = true, titelVorlaeufig = true, art = "")
+        val f = LeseLogik.eintragFelder(neu, "besitzer1")
+        assertEquals("\"\"", f["titel"].toString())
+        assertEquals("\"Artikel\"", f["art"].toString())
+        assertEquals("\"besitzer1\"", f["besitzer"].toString())
+        assertEquals("\"https://beispiel.at/a\"", f["url"].toString())
+
+        val geaendert = LeseLogik.eintragFelder(e("b", status = "Gelesen"), "besitzer1")
+        assertEquals("\"Tb\"", geaendert["titel"].toString())
+        assertEquals("\"Gelesen\"", geaendert["status"].toString())
+        assertEquals(null, geaendert["besitzer"])
+        assertEquals(null, geaendert["url"])
+
+        val n = LeseLogik.notizFelder(Notiz(id = "n", eintrag = "a", zitate = listOf("x"), gedanke = "g", neu = true), "besitzer1")
+        assertEquals("[\"x\"]", n["zitate"].toString())
+        assertEquals("\"a\"", n["eintrag"].toString())
+        assertEquals(null, LeseLogik.notizFelder(Notiz(id = "n", eintrag = "a"), "b")["eintrag"])
     }
 
     @Test

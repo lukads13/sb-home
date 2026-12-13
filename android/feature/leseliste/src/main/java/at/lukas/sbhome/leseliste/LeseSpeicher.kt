@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import at.lukas.sbhome.core.daten.Zusammenfuehrung
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,28 +85,11 @@ class LeseSpeicher private constructor(context: Context) :
         geaendert()
     }
 
-    /** Nach erfolgreichem Senden: nicht mehr neu und nicht mehr offen, sofern seither unverändert. */
-    suspend fun eintragAbgeglichen(gesendet: Eintrag) = withContext(Dispatchers.IO) {
-        val aktuell = eintragSync(gesendet.id) ?: return@withContext
-        if (aktuell.copy(neu = gesendet.neu, offen = gesendet.offen, titelVorlaeufig = gesendet.titelVorlaeufig) == gesendet) {
-            writableDatabase.insertWithOnConflict("eintraege", null, werte(aktuell.copy(neu = false, offen = false, titelVorlaeufig = false)), SQLiteDatabase.CONFLICT_REPLACE)
-        } else {
-            // Inzwischen wieder geändert: bleibt offen, ist aber am Server angelegt.
-            writableDatabase.insertWithOnConflict("eintraege", null, werte(aktuell.copy(neu = false, offen = true, titelVorlaeufig = false)), SQLiteDatabase.CONFLICT_REPLACE)
-        }
-        geaendert()
-    }
-
-    /** Eintrag gibt es am Server schon mit anderer Id (gleiche Adresse): lokalen Doppelgänger entfernen. */
+    /** Der Server hat den Eintrag abgelehnt (gleiche Adresse unter anderer Id, oder dort gelöscht): am Handy entfernen. */
     suspend fun eintragErsetzen(alteId: String) = withContext(Dispatchers.IO) {
         writableDatabase.delete("eintraege", "id = ?", arrayOf(alteId))
         geaendert()
     }
-
-    private fun eintragSync(id: String): Eintrag? =
-        readableDatabase.rawQuery("SELECT * FROM eintraege WHERE id = ?", arrayOf(id)).use { c ->
-            if (c.moveToFirst()) eintragAus(c) else null
-        }
 
     private fun eintragAus(c: Cursor) = Eintrag(
         id = c.text("id"), url = c.text("url"), titel = c.text("titel"), seite = c.text("seite"),
@@ -156,12 +140,9 @@ class LeseSpeicher private constructor(context: Context) :
         geaendert()
     }
 
-    suspend fun notizAbgeglichen(gesendet: Notiz) = withContext(Dispatchers.IO) {
-        val aktuell = readableDatabase.rawQuery("SELECT * FROM notizen WHERE id = ?", arrayOf(gesendet.id)).use { c ->
-            if (c.moveToFirst()) notizAus(c) else null
-        } ?: return@withContext
-        val gleich = aktuell.copy(neu = gesendet.neu, offen = gesendet.offen) == gesendet
-        writableDatabase.insertWithOnConflict("notizen", null, werte(aktuell.copy(neu = false, offen = !gleich)), SQLiteDatabase.CONFLICT_REPLACE)
+    /** Der Server hat die Notiz abgelehnt: am Handy entfernen, beim Holen kommt sein Stand. */
+    suspend fun notizEntfernen(id: String) = withContext(Dispatchers.IO) {
+        writableDatabase.delete("notizen", "id = ?", arrayOf(id))
         geaendert()
     }
 

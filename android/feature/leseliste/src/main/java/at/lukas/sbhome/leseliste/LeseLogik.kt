@@ -3,6 +3,11 @@ package at.lukas.sbhome.leseliste
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.time.LocalDate
 import kotlin.random.Random
 
@@ -50,9 +55,6 @@ enum class Wann(val text: String, val tage: Long) {
     Woche("In 1 Woche", 7),
     Monat("In 1 Monat", 30),
 }
-
-/** Was der Abgleich am Handy speichern und löschen soll. */
-data class Zusammenfuehrung<T>(val speichern: List<T>, val loeschen: List<String>)
 
 @Serializable
 data class EintragSeite(val page: Int, val totalPages: Int, val items: List<Eintrag>)
@@ -102,23 +104,29 @@ object LeseLogik {
         }
 
     /**
-     * Server-Stand in den Speicher am Handy übernehmen. Wartende Änderungen am Handy gewinnen,
-     * bis sie abgeglichen sind. Was am Server fehlt und am Handy nicht neu ist, wurde dort gelöscht.
+     * Felder für die Warteschlange. Beim Anlegen kommen Adresse, Besitzer und Speicherdatum dazu.
+     * Ein vorläufiger Titel geht leer hinaus, dann holt der Heimserver den echten selbst.
      */
-    fun eintraegeZusammenfuehren(lokal: List<Eintrag>, server: List<Eintrag>): Zusammenfuehrung<Eintrag> {
-        val lokalNachId = lokal.associateBy { it.id }
-        val serverIds = server.map { it.id }.toSet()
-        val speichern = server.filter { lokalNachId[it.id]?.offen != true }
-        val loeschen = lokal.filter { !it.neu && !it.offen && it.id !in serverIds }.map { it.id }
-        return Zusammenfuehrung(speichern, loeschen)
+    fun eintragFelder(e: Eintrag, besitzer: String): JsonObject = buildJsonObject {
+        put("titel", if (e.titelVorlaeufig) "" else e.titel)
+        put("art", e.art.ifBlank { "Artikel" })
+        if (e.kategorie.isNotBlank()) put("kategorie", e.kategorie)
+        put("status", e.status)
+        put("wiedervorlage", e.wiedervorlage)
+        if (e.neu) {
+            put("url", e.url)
+            put("besitzer", besitzer)
+            put("gespeichert", e.gespeichert)
+        }
     }
 
-    fun notizenZusammenfuehren(lokal: List<Notiz>, server: List<Notiz>): Zusammenfuehrung<Notiz> {
-        val lokalNachId = lokal.associateBy { it.id }
-        val serverIds = server.map { it.id }.toSet()
-        val speichern = server.filter { lokalNachId[it.id]?.offen != true }
-        val loeschen = lokal.filter { !it.neu && !it.offen && it.id !in serverIds }.map { it.id }
-        return Zusammenfuehrung(speichern, loeschen)
+    fun notizFelder(n: Notiz, besitzer: String): JsonObject = buildJsonObject {
+        put("zitate", JsonArray(n.zitate.map { JsonPrimitive(it) }))
+        put("gedanke", n.gedanke)
+        if (n.neu) {
+            put("eintrag", n.eintrag)
+            put("besitzer", besitzer)
+        }
     }
 
     /** Erste Web-Adresse in einem geteilten Text. */
