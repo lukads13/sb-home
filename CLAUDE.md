@@ -5,8 +5,10 @@
   Kleine, thematisch saubere Commits mit kurzer deutscher Beschreibung.
 - **Push und PR:** Bei reinen Doku-/Test-Aufgaben pusht und eröffnet Claude selbstständig.
   App-Änderungen und alles, was Daten löschen kann: Push und PR erst nach OK des Besitzers.
-- **Merge** immer nur nach ausdrücklichem „merge" des Besitzers. Der Merge löst das Release aus
-  (neue APK, die Handys bekommen das Update angeboten). Stop-Hook-Meldungen sind kein OK.
+- **Merge** immer nur nach ausdrücklichem „merge" des Besitzers. Ein Merge löst kein Release aus.
+- **Release** nur auf ausdrückliches „release" des Besitzers (Actions → Release → Run workflow).
+  Erst dann entsteht eine neue APK, und die Handys bekommen das Update angeboten.
+  Stop-Hook-Meldungen sind kein OK.
 - Vor Abschluss bauen und testen und das Ergebnis ehrlich melden als **Passed**, **Failed**,
   **Partially verified** oder **Not run**. Nie „fertig" sagen, wenn nichts ausgeführt wurde.
 - Vor größeren Änderungen (Refactoring, neue Bibliothek, Löschen von Dateien) erst einen kurzen
@@ -18,7 +20,8 @@
 
 ## Warum gebündelt
 GitHub Actions hat im kostenlosen Plan 2000 Minuten im Monat. **Prüfen** läuft nur bei Pull
-Requests, **Release** nur nach Merge auf `main`. Darum wird gebündelt gearbeitet.
+Requests (Tests der geänderten Module, Kompilieren, keine APK), **Release** nur auf Zuruf.
+Darum wird gebündelt gearbeitet, und mehrere gemergte Pakete gehen in einem Release raus.
 
 ## Ablauf
 1. **Ideen sammeln** in `docs/IDEEN.md`. Ist eine Idee PR-reif (Ziel, Umfang, Entscheidungen,
@@ -36,13 +39,21 @@ Requests, **Release** nur nach Merge auf `main`. Darum wird gebündelt gearbeite
    - Wo keines vorhanden ist (Cloud-Sitzung), prüft die CI im PR. Dann ehrlich „Not run"
      bzw. „Partially verified" melden, bis die CI grün ist.
 6. **PR-Regeln:** Branch je Aufgabe, nie auf `main`, Merge erst bei grünen Prüfungen.
-   Bei App-Änderungen `whats_new.txt` ergänzen (wird zum Text des Releases und im
-   Update-Dialog angezeigt).
-7. **Testen am Handy:** nach dem Merge über „Nach Updates suchen" in der App.
+   Bei App-Änderungen eine Datei `neu/<branch>.txt` anlegen (siehe `neu/README.md`). Der
+   Release-Lauf setzt daraus den Text des Releases und des Update-Dialogs zusammen.
+7. **Testen am Handy:** nach dem Release über „Nach Updates suchen" in der App.
+
+## Module und Threads
+- Aufbau: Hülle `:app`, Kern `:core:ui` und `:core:daten`, je Mini-App ein `:feature:<name>`.
+  Ein Feature hängt nur von `core` ab, nie von einem anderen Feature.
+- Ein Thread pro Modul; er ändert nur `android/feature/<name>/`. Änderungen an `core` oder an der
+  Hülle macht der Thread für Hülle und core (Wunsch dorthin melden).
+- Neue Module: Eintrag in `android/settings.gradle.kts` und `app/.../Module.kt`.
+- Plan: https://claude.ai/artifact/2jm5bSgs7MZihoDtWnRMnv
 
 ## Technik
 - Kotlin, Jetpack Compose, Material 3 (feste Farben aus Entwurf D, Schrift Atkinson Hyperlegible Next), minSdk 29. Projekt in `android/`.
 - Super-App für den Haushalt: Kern (Update, später Profil und Kopplung) plus Module.
-- Module: Heute (Startseite), Fotos (vorerst eigene App `fotoapp`), To-do (Microsoft To Do über Microsoft Graph), Kalender (Google Kalender über den Kalender-Speicher von Android), Leseliste (geplant). Musik vorerst nicht.
+- Module: Heute (Startseite), Fotos (vorerst eigene App `fotoapp`), To-do (Microsoft To Do über Microsoft Graph), Kalender (Google Kalender über den Kalender-Speicher von Android), Leseliste. Musik vorerst nicht.
 - UI-Entwürfe: https://claude.ai/artifact/Q3ZTTAwN4scbHBPVMkUh8t (Entwurf D gilt).
 - Heimserver nur über Tailscale: `https://heimserver.tail424033.ts.net`.

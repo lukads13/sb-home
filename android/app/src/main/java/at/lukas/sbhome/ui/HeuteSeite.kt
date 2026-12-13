@@ -1,5 +1,8 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.HeuteKarte
+import at.lukas.sbhome.core.ui.Atkinson
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,8 +58,8 @@ private val datumFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 @Composable
 fun HeuteSeite(
     modifier: Modifier = Modifier,
-    leseFaellig: Int = 0,
-    oeffneLeseliste: () -> Unit = {},
+    karten: List<HeuteKarte> = emptyList(),
+    oeffne: (HeuteKarte) -> Unit = {},
     vm: HeuteViewModel = viewModel(),
 ) {
     val z by vm.zustand.collectAsStateWithLifecycle()
@@ -127,13 +130,10 @@ fun HeuteSeite(
 
             HorizontalDivider(color = Farben.Linie)
 
-            if (leseFaellig > 0) {
-                Box(Modifier.clickable(onClick = oeffneLeseliste)) {
-                    ModulVorschau(
-                        farbe = Farben.Leseliste,
-                        titel = "Leseliste",
-                        text = if (leseFaellig == 1) "1 Eintrag wartet in der Wiedervorlage auf dich." else "$leseFaellig Einträge warten in der Wiedervorlage auf dich.",
-                    )
+            // Karten der Module, z. B. fällige Wiedervorlagen der Leseliste
+            karten.forEach { k ->
+                Box(Modifier.clickable { oeffne(k) }) {
+                    ModulVorschau(farbe = k.farbe, titel = k.titel, text = k.text)
                 }
                 HorizontalDivider(color = Farben.Linie)
             }

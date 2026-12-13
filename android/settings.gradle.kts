@@ -14,3 +14,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "sb-home"
 include(":app")
+include(":core:ui")
+include(":core:daten")
+include(":feature:kalender")
+include(":feature:leseliste")

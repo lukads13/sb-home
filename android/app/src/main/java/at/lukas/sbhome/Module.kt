@@ -1,0 +1,50 @@
+package at.lukas.sbhome
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.Kopf
+import at.lukas.sbhome.core.ui.Platz
+import at.lukas.sbhome.core.ui.SbModul
+import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.kalender.KalenderModul
+import at.lukas.sbhome.leseliste.LeselisteModul
+
+/**
+ * Alle eingebauten Module, in der Reihenfolge der Leiste und von „Mehr“.
+ * Ein neues Modul ist hier eine Zeile.
+ */
+val alleModule: List<SbModul> = listOf(
+    PlatzhalterModul("fotos", "Fotos", Symbole.Bild, Farben.Fotos, "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein."),
+    PlatzhalterModul("todo", "To-do", Symbole.Haken, Farben.Todo, "Hier kommen deine Listen aus Microsoft To Do hin. Das ist der nächste Schritt."),
+    KalenderModul,
+    LeselisteModul,
+)
+
+/** Modul, das es noch nicht gibt: zeigt nur einen Hinweis. */
+private class PlatzhalterModul(
+    override val id: String,
+    override val titel: String,
+    override val symbol: ImageVector,
+    override val farbe: Color,
+    private val text: String,
+) : SbModul {
+    override val beschreibung = text
+    override val platz = Platz.Leiste
+
+    @Composable
+    override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {
+        Column(modifier.fillMaxSize()) {
+            Kopf(titel)
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(20.dp))
+        }
+    }
+}
