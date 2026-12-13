@@ -39,13 +39,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
+import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.Profil
+import at.lukas.sbhome.core.daten.anordnen
 
 /** Ein Modul und optional eine Stelle darin, z. B. aus einer Benachrichtigung. */
 data class Ziel(val modul: String, val seite: String? = null)
 
 private const val HEUTE = "heute"
 private const val MEHR = "mehr"
+private const val ANPASSEN = "anpassen"
 
 /** Wurzel der App: untere Leiste aus Heute, den Modulen der Leiste und Mehr. */
 @Composable
@@ -54,10 +60,19 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     LaunchedEffect(Unit) { updates.beimStart() }
     val profile: ProfilViewModel = viewModel()
     val profilStand by profile.stand.collectAsStateWithLifecycle()
+    val auswahl by profile.auswahl.collectAsStateWithLifecycle()
+    // Alle eingebauten Module; was davon zu sehen ist, bestimmt die Auswahl des Profils.
     val module = alleModule.filter { it.sichtbar }
-    val leiste = module.filter { it.platz == Platz.Leiste }
-    // Gewählter Eintrag der Leiste
+    val nachId = module.associateBy { it.id }
+    val anordnung = (auswahl ?: ModulAuswahl()).anordnen(
+        alle = module.map { it.id },
+        vorgabeLeiste = module.filter { it.platz == Platz.Leiste }.map { it.id }.toSet(),
+    )
+    val leiste = anordnung.leiste.mapNotNull(nachId::get)
+    val unterMehr = anordnung.mehr.mapNotNull(nachId::get)
+    // Gewählter Eintrag der Leiste; fällt auf Heute zurück, wenn das Modul die Leiste verlassen hat.
     var bereich by rememberSaveable { mutableStateOf(HEUTE) }
+    val aktuell = if (bereich == HEUTE || bereich == MEHR || leiste.any { it.id == bereich }) bereich else HEUTE
     // Ein Modul aus „Mehr“ oder von einer Heute-Karte, das gerade offen ist, samt Stelle darin
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
     var offenZiel by rememberSaveable { mutableStateOf<String?>(null) }
@@ -83,6 +98,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             }
             is ProfilStand.Gewaehlt -> p.profil
         }
+        if (auswahl == null) return@SbHomeTheme
         Scaffold(
             containerColor = Farben.Weiss,
             bottomBar = {
@@ -92,7 +108,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                         listOf(Triple(MEHR, "Mehr", Symbole.Raster))
                     eintraege.forEach { (id, titel, symbol) ->
                         NavigationBarItem(
-                            selected = if (offen != null) id == MEHR else id == bereich,
+                            selected = if (offen != null) id == MEHR else id == aktuell,
                             onClick = { bereich = id; offen = null; offenZiel = null },
                             icon = { Icon(symbol, contentDescription = null) },
                             label = { Text(titel, style = MaterialTheme.typography.labelMedium) },
@@ -110,13 +126,15 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
         ) { innen ->
             val m = Modifier.padding(bottom = innen.calculateBottomPadding())
             // Karten aller Module für „Heute“; das hält auch ihre ViewModels ab dem Start bereit.
-            val karten = module.flatMap { it.heuteKarten() }
+            // Ausgeblendete Module zeigen keine Karten.
+            val karten = (leiste + unterMehr).flatMap { key(it.id) { it.heuteKarten() } }
             val offenesModul = offen?.let { id -> module.firstOrNull { it.id == id } }
             when {
+                offen == ANPASSEN -> ModuleAnpassenSeite(m, profil, module, anordnung, profile::modulAuswahl) { offen = null }
                 offenesModul != null -> offenesModul.Seite(m, offenZiel) { offen = null; offenZiel = null }
-                bereich == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) })
-                bereich == MEHR -> MehrSeite(m, updates, profil, profile::waehlen, module.filter { it.platz == Platz.Mehr }) { oeffnen(it, null) }
-                else -> leiste.firstOrNull { it.id == bereich }?.Seite(m, offenZiel) { bereich = HEUTE }
+                aktuell == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) })
+                aktuell == MEHR -> MehrSeite(m, updates, profil, profile::waehlen, unterMehr, anpassen = { offen = ANPASSEN }) { oeffnen(it, null) }
+                else -> leiste.firstOrNull { it.id == aktuell }?.Seite(m, offenZiel) { bereich = HEUTE }
             }
         }
         UpdateDialoge(updates)
@@ -130,13 +148,15 @@ private fun MehrSeite(
     profil: Profil,
     profilWaehlen: (Profil) -> Unit,
     module: List<SbModul>,
+    anpassen: () -> Unit,
     oeffnen: (String) -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
         Kopf("Mehr")
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (module.isNotEmpty()) Text("Module", style = MaterialTheme.typography.titleLarge)
             module.forEach { ModulZeile(it.titel, it.beschreibung, it.symbol, it.farbe) { oeffnen(it.id) } }
+            ModulZeile("Module anpassen", "Was du siehst und was in der Leiste steht", Symbole.Raster, Farben.Tinte, anpassen)
             Text("Einstellungen und Updates", style = MaterialTheme.typography.titleLarge)
             ProfilBereich(profil, profilWaehlen)
             UpdateBereich(updates)
