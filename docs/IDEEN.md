@@ -26,5 +26,20 @@ Anmeldung: Profil wählen und Passwort einmal eingeben, die App speichert es mit
 Ideen für später: Vorschaubilder in der Liste (braucht Bildbibliothek), Markieren einzelner Sätze statt ganzer Absätze, „Als To-do“ aus einer Notiz (mit Paket 3).
 
 ### Paket 3: Microsoft To Do
-Anmeldung mit MSAL, Listen und fällige Aufgaben über Microsoft Graph, Abhaken auf „Heute“.
-Voraussetzung: App-Registrierung im Microsoft-Entra-Portal (Client-ID, Weiterleitung mit Signatur-Hash).
+Modul `:feature:todo`, eigener Thread. Anmeldung mit OAuth 2.0 und PKCE im Chrome-Tab (statt MSAL,
+von Lukas entschieden am 13.12.2026), Listen und fällige Aufgaben über Microsoft Graph.
+Voraussetzung: App-Registrierung im Microsoft-Entra-Portal („Nur persönliche Microsoft-Konten“,
+Plattform „Mobile und Desktop“, Umleitung `at.lukas.sbhome://todo`, Graph delegiert `Tasks.ReadWrite`
+und `offline_access`). Seit Juni 2024 braucht das ein eigenes Verzeichnis (Tenant), z. B. über ein
+kostenloses Azure-Konto. Die Client-ID kommt nach `android/feature/todo/build.gradle.kts`.
+1. `feat/todo` – Modul in der Leiste: Anmeldung, Reiter „Fällig“ über alle Listen und je Liste,
+   Abhaken mit „Rückgängig“, neue Aufgabe (unter „Fällig“ mit heute als Datum), Karte auf „Heute“.
+   Bleibt ausgeblendet, solange die Client-ID fehlt. Mit der Client-ID kommt `neu/feat-todo.txt` dazu.
+
+Wünsche an Hülle und core:
+- Abhaken direkt auf „Heute“: `HeuteKarte` bräuchte Zeilen mit Aktion (z. B. `aktionen: List<KartenZeile>`).
+  Bis dahin öffnet die Karte den Reiter „Fällig“.
+
+Ideen für später: Erinnerungen und Wiederholungen anzeigen, Teilaufgaben (checklistItems),
+Aufgabe aus einer Leseliste-Notiz, Abgleich im Hintergrund mit Speicher am Handy (offline),
+Haushaltsliste gemeinsam mit Juliane (geteilte Liste in To Do).
