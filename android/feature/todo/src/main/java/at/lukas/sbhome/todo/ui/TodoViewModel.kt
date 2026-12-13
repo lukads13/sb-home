@@ -3,148 +3,145 @@ package at.lukas.sbhome.todo.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import at.lukas.sbhome.core.daten.FalschesPasswort
+import at.lukas.sbhome.core.daten.HeimserverAbgleich
+import at.lukas.sbhome.core.daten.HeimserverKonto
+import at.lukas.sbhome.core.daten.HeimserverZustand
+import at.lukas.sbhome.core.daten.PocketBase
+import at.lukas.sbhome.core.daten.Profil
+import at.lukas.sbhome.core.daten.ProfilSpeicher
+import at.lukas.sbhome.core.daten.Warteschlange
+import at.lukas.sbhome.core.daten.Zugang
 import at.lukas.sbhome.todo.Aufgabe
-import at.lukas.sbhome.todo.AnmeldungAbgelaufen
-import at.lukas.sbhome.todo.GraphDienst
-import at.lukas.sbhome.todo.MicrosoftKonto
-import at.lukas.sbhome.todo.TodoListe
+import at.lukas.sbhome.todo.Liste
+import at.lukas.sbhome.todo.TodoAenderungen
 import at.lukas.sbhome.todo.TodoLogik
+import at.lukas.sbhome.todo.TodoSpeicher
+import at.lukas.sbhome.todo.TodoStand
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import java.time.Instant
 
-/** Auswahl oben: alles Fällige über alle Listen, oder eine bestimmte Liste. */
-sealed interface Auswahl {
-    data object Faellig : Auswahl
-    data class Liste(val id: String) : Auswahl
-}
-
-data class TodoZustand(
-    val eingerichtet: Boolean = true,
-    val geprueft: Boolean = false,
+/** Was die Seite neben dem Stand am Handy braucht. */
+data class TodoAnsicht(
+    val kontoGeprueft: Boolean = false,
     val angemeldet: Boolean = false,
-    val laedt: Boolean = false,
-    val fehler: String? = null,
-    val listen: List<TodoListe> = emptyList(),
-    val aufgaben: List<Aufgabe> = emptyList(),
-    val auswahl: Auswahl = Auswahl.Faellig,
+    val profil: Profil? = null,
+    val anmeldungLaeuft: Boolean = false,
+    val anmeldeFehler: String? = null,
+    val offeneListe: String? = null,
+    val ich: String? = null,
     /** Gerade abgehakt, für „Rückgängig“. */
     val zuletztErledigt: Aufgabe? = null,
 )
 
-class TodoViewModel(app: Application) : AndroidViewModel(app) {
-    private val konto = MicrosoftKonto.von(app)
-    private val dienst = GraphDienst(konto)
+data class TodoZustand(
+    val ansicht: TodoAnsicht,
+    val stand: TodoStand,
+    val heimserver: HeimserverZustand,
+    val wartend: Int,
+)
 
-    private val _zustand = MutableStateFlow(TodoZustand(eingerichtet = konto.eingerichtet))
-    val zustand: StateFlow<TodoZustand> = _zustand
+class TodoViewModel(app: Application) : AndroidViewModel(app) {
+    private val speicher = TodoSpeicher.von(app)
+    private val aenderungen = TodoAenderungen(app)
+    private val konto = HeimserverKonto(app)
+
+    private val ansicht = MutableStateFlow(TodoAnsicht())
+
+    val zustand: StateFlow<TodoZustand> = combine(
+        ansicht, speicher.stand, HeimserverAbgleich.zustand, Warteschlange.von(app).anzahl,
+    ) { a, s, h, w -> TodoZustand(a, s, h, w) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TodoZustand(TodoAnsicht(), TodoStand(), HeimserverZustand.Ruhe, 0))
 
     init {
         viewModelScope.launch {
-            val an = konto.eingerichtet && konto.angemeldet()
-            _zustand.update { it.copy(geprueft = true, angemeldet = an) }
-            if (an) laden()
-        }
-        viewModelScope.launch {
-            MicrosoftKonto.rueckmeldung.filterNotNull().collect { r ->
-                MicrosoftKonto.rueckmeldung.value = null
-                einloesen(r)
-            }
+            speicher.laden()
+            val zugang = konto.lesen()
+            val profil = zugang?.profil ?: ProfilSpeicher(app).profil.first()
+            ansicht.update { it.copy(kontoGeprueft = true, angemeldet = zugang != null, profil = profil, ich = speicher.meta(TodoSpeicher.ICH)) }
+            if (zugang != null) abgleichen()
         }
     }
 
-    /** Adresse für den Chrome-Tab. */
-    suspend fun anmeldeAdresse(): String = konto.anmeldeAdresse()
-
-    private suspend fun einloesen(r: TodoLogik.Rueckmeldung) {
-        if (r.code == null) {
-            _zustand.update { it.copy(fehler = r.fehler?.let { f -> "Anmeldung abgebrochen: $f" } ?: "Anmeldung abgebrochen.") }
-            return
+    fun abgleichen() {
+        viewModelScope.launch {
+            HeimserverAbgleich.abgleichen(getApplication())
+            ansicht.update { it.copy(ich = speicher.meta(TodoSpeicher.ICH)) }
         }
-        _zustand.update { it.copy(laedt = true, fehler = null) }
-        runCatching { konto.codeEinloesen(r.code, r.state) }
-            .onSuccess {
-                _zustand.update { it.copy(angemeldet = true) }
-                laden()
-            }
-            .onFailure { e -> _zustand.update { it.copy(laedt = false, fehler = e.message ?: "Anmeldung fehlgeschlagen.") } }
     }
 
-    fun laden() {
+    fun profilWaehlen(p: Profil) = ansicht.update { it.copy(profil = p) }
+
+    /** Einmal mit dem Passwort des Profils anmelden; gilt dann für alle Module mit Heimserver. */
+    fun anmelden(passwort: String) {
+        val profil = ansicht.value.profil ?: return
         viewModelScope.launch {
-            _zustand.update { it.copy(laedt = true, fehler = null) }
-            runCatching { dienst.alles() }
-                .onSuccess { (listen, aufgaben) ->
-                    _zustand.update { z ->
-                        // Ist die gewählte Liste weg (in To Do gelöscht), zurück auf „Fällig“.
-                        val auswahl = when (val a = z.auswahl) {
-                            is Auswahl.Liste -> if (listen.any { it.id == a.id }) a else Auswahl.Faellig
-                            Auswahl.Faellig -> a
-                        }
-                        z.copy(laedt = false, listen = listen, aufgaben = aufgaben, auswahl = auswahl)
-                    }
+            ansicht.update { it.copy(anmeldungLaeuft = true, anmeldeFehler = null) }
+            runCatching { PocketBase().anmelden(profil.konto, passwort) }
+                .onSuccess { a ->
+                    konto.speichern(Zugang(profil, passwort))
+                    speicher.metaSetzen(TodoSpeicher.ICH, a.record.id)
+                    HeimserverAbgleich.einrichten(getApplication())
+                    ansicht.update { it.copy(angemeldet = true, anmeldungLaeuft = false, ich = a.record.id) }
+                    abgleichen()
                 }
-                .onFailure(::fehlschlag)
+                .onFailure { e ->
+                    val text = if (e is FalschesPasswort) e.message!! else "Heimserver nicht erreichbar. Für die erste Anmeldung muss Tailscale am Handy an sein."
+                    ansicht.update { it.copy(anmeldungLaeuft = false, anmeldeFehler = text) }
+                }
         }
     }
 
-    fun waehlen(auswahl: Auswahl) = _zustand.update { it.copy(auswahl = auswahl) }
+    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, zuletztErledigt = null) }
 
-    /** Abhaken: sofort aus der Liste, dann an Microsoft. Klappt es nicht, kommt sie zurück. */
-    fun abhaken(a: Aufgabe) {
-        _zustand.update { z -> z.copy(aufgaben = z.aufgaben - a, zuletztErledigt = a) }
+    fun listeAnlegen(name: String, geteilt: Boolean) {
+        if (name.isBlank()) return
         viewModelScope.launch {
-            runCatching { dienst.erledigt(a, true) }.onFailure { e ->
-                _zustand.update { z -> z.copy(aufgaben = z.aufgaben + a, zuletztErledigt = null) }
-                fehlschlag(e)
-            }
+            val l = aenderungen.listeAnlegen(name, geteilt, TodoLogik.naechsteReihenfolge(zustand.value.stand.listen))
+            listeOeffnen(l.id)
         }
+    }
+
+    fun listeAendern(l: Liste) {
+        if (l.name.isBlank()) return
+        viewModelScope.launch { aenderungen.listeAendern(l.copy(name = l.name.trim())) }
+    }
+
+    fun listeLoeschen(l: Liste) {
+        viewModelScope.launch {
+            aenderungen.listeLoeschen(l, zustand.value.stand.aufgaben.filter { it.liste == l.id }.map { it.id })
+            listeOeffnen(null)
+        }
+    }
+
+    fun aufgabeAnlegen(titel: String) {
+        val liste = ansicht.value.offeneListe ?: return
+        if (titel.isBlank()) return
+        viewModelScope.launch { aenderungen.aufgabeAnlegen(liste, titel) }
+    }
+
+    fun abhaken(a: Aufgabe) {
+        val erledigt = !a.erledigt
+        ansicht.update { it.copy(zuletztErledigt = if (erledigt) a else null) }
+        viewModelScope.launch { aenderungen.aufgabeAendern(TodoLogik.abhaken(a, erledigt, Instant.now())) }
     }
 
     fun rueckgaengig() {
-        val a = _zustand.value.zuletztErledigt ?: return
-        _zustand.update { z -> z.copy(aufgaben = z.aufgaben + a, zuletztErledigt = null) }
-        viewModelScope.launch {
-            runCatching { dienst.erledigt(a, false) }.onFailure { e ->
-                _zustand.update { z -> z.copy(aufgaben = z.aufgaben - a) }
-                fehlschlag(e)
-            }
-        }
+        val a = ansicht.value.zuletztErledigt ?: return
+        ansicht.update { it.copy(zuletztErledigt = null) }
+        viewModelScope.launch { aenderungen.aufgabeAendern(a) }
     }
 
-    fun hinweisWeg() = _zustand.update { it.copy(zuletztErledigt = null) }
+    fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null) }
 
-    /** Neue Aufgabe in der gewählten Liste; unter „Fällig“ in der Standardliste mit heute als Datum. */
-    fun anlegen(titel: String) {
-        if (titel.isBlank()) return
-        val z = _zustand.value
-        val (liste, faellig) = when (val a = z.auswahl) {
-            is Auswahl.Liste -> a.id to null
-            Auswahl.Faellig -> (z.listen.firstOrNull { it.standard } ?: z.listen.firstOrNull())?.id to LocalDate.now()
-        }
-        if (liste == null) return
-        viewModelScope.launch {
-            runCatching { dienst.anlegen(liste, titel, faellig) }
-                .onSuccess { neu -> _zustand.update { it.copy(aufgaben = it.aufgaben + neu) } }
-                .onFailure(::fehlschlag)
-        }
-    }
-
-    fun abmelden() {
-        viewModelScope.launch {
-            konto.abmelden()
-            _zustand.value = TodoZustand(eingerichtet = konto.eingerichtet, geprueft = true)
-        }
-    }
-
-    private fun fehlschlag(e: Throwable) {
-        if (e is AnmeldungAbgelaufen) {
-            _zustand.value = TodoZustand(eingerichtet = konto.eingerichtet, geprueft = true, fehler = "Die Anmeldung bei Microsoft ist abgelaufen. Bitte melde dich neu an.")
-        } else {
-            _zustand.update { it.copy(laedt = false, fehler = "Microsoft To Do ist gerade nicht erreichbar. Prüfe die Internetverbindung.") }
-        }
+    fun aufgabeLoeschen(a: Aufgabe) {
+        viewModelScope.launch { aenderungen.aufgabeLoeschen(a) }
     }
 }

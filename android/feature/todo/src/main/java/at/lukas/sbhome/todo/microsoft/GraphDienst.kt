@@ -1,4 +1,4 @@
-package at.lukas.sbhome.todo
+package at.lukas.sbhome.todo.microsoft
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -20,31 +20,31 @@ class GraphDienst(private val konto: MicrosoftKonto, private val zone: ZoneId = 
     private val http = OkHttpClient()
     private val jsonTyp = "application/json".toMediaType()
 
-    suspend fun listen(): List<TodoListe> =
-        seiten("${TodoLogik.GRAPH}/me/todo/lists", TodoLogik::listenLesen)
+    suspend fun listen(): List<MsListe> =
+        seiten("${MicrosoftLogik.GRAPH}/me/todo/lists", MicrosoftLogik::listenLesen)
 
-    suspend fun offeneAufgaben(liste: String): List<Aufgabe> {
-        val url = "${TodoLogik.GRAPH}/me/todo/lists/$liste/tasks".toHttpUrl().newBuilder()
+    suspend fun offeneAufgaben(liste: String): List<MsAufgabe> {
+        val url = "${MicrosoftLogik.GRAPH}/me/todo/lists/$liste/tasks".toHttpUrl().newBuilder()
             .addQueryParameter("\$filter", "status ne 'completed'")
             .addQueryParameter("\$top", "100")
             .build().toString()
-        return seiten(url) { TodoLogik.aufgabenLesen(it, liste, zone) }
+        return seiten(url) { MicrosoftLogik.aufgabenLesen(it, liste, zone) }
     }
 
     /** Alle Listen mit ihren offenen Aufgaben, die Listen gleichzeitig geholt. */
-    suspend fun alles(): Pair<List<TodoListe>, List<Aufgabe>> = coroutineScope {
+    suspend fun alles(): Pair<List<MsListe>, List<MsAufgabe>> = coroutineScope {
         val listen = listen()
         val aufgaben = listen.map { l -> async { offeneAufgaben(l.id) } }.awaitAll().flatten()
         listen to aufgaben
     }
 
-    suspend fun erledigt(a: Aufgabe, erledigt: Boolean) {
-        senden("PATCH", "${TodoLogik.GRAPH}/me/todo/lists/${a.liste}/tasks/${a.id}", TodoLogik.statusAenderung(erledigt).toRequestBody(jsonTyp))
+    suspend fun erledigt(a: MsAufgabe, erledigt: Boolean) {
+        senden("PATCH", "${MicrosoftLogik.GRAPH}/me/todo/lists/${a.liste}/tasks/${a.id}", MicrosoftLogik.statusAenderung(erledigt).toRequestBody(jsonTyp))
     }
 
-    suspend fun anlegen(liste: String, titel: String, faellig: LocalDate?): Aufgabe {
-        val text = senden("POST", "${TodoLogik.GRAPH}/me/todo/lists/$liste/tasks", TodoLogik.neueAufgabe(titel, faellig, zone).toRequestBody(jsonTyp))
-        return TodoLogik.aufgabenLesen("{\"value\":[$text]}", liste, zone).first()
+    suspend fun anlegen(liste: String, titel: String, faellig: LocalDate?): MsAufgabe {
+        val text = senden("POST", "${MicrosoftLogik.GRAPH}/me/todo/lists/$liste/tasks", MicrosoftLogik.neueAufgabe(titel, faellig, zone).toRequestBody(jsonTyp))
+        return MicrosoftLogik.aufgabenLesen("{\"value\":[$text]}", liste, zone).first()
     }
 
     private suspend fun <T> seiten(start: String, lesen: (String) -> List<T>): List<T> {
@@ -53,7 +53,7 @@ class GraphDienst(private val konto: MicrosoftKonto, private val zone: ZoneId = 
         while (url != null) {
             val text = senden("GET", url, null)
             alle += lesen(text)
-            url = TodoLogik.naechsteSeite(text)
+            url = MicrosoftLogik.naechsteSeite(text)
         }
         return alle
     }

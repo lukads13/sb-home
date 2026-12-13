@@ -20,6 +20,7 @@ import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.KalenderModul
 import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeselisteModul
+import at.lukas.sbhome.todo.TodoAbgleicher
 import at.lukas.sbhome.todo.TodoModul
 
 /**
@@ -39,6 +40,7 @@ val alleModule: List<SbModul> = listOf(
  */
 fun alleAbgleicher(context: Context): List<Abgleicher> = listOf(
     LeseAbgleich(context),
+    TodoAbgleicher(context),
 )
 
 /** Modul, das es noch nicht gibt: zeigt nur einen Hinweis. */

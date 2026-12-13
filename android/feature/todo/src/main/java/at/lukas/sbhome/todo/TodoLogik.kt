@@ -1,172 +1,52 @@
 package at.lukas.sbhome.todo
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.longOrNull
-import java.net.URLEncoder
-import java.security.MessageDigest
-import java.security.SecureRandom
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.util.Base64
-
-/** Eine Liste aus Microsoft To Do. */
-data class TodoListe(val id: String, val name: String, val standard: Boolean)
-
-/** Eine offene Aufgabe. `liste` ist die Id der Liste, `faellig` das Datum in der Zeitzone des Handys. */
-data class Aufgabe(
-    val id: String,
-    val liste: String,
-    val titel: String,
-    val faellig: LocalDate?,
-    val wichtig: Boolean,
-)
-
-/** Zugangsdaten von Microsoft. `ablauf` in Millisekunden seit 1970. */
-data class Token(val zugang: String, val erneuern: String?, val ablauf: Long)
-
-/** Microsoft hat die Anmeldung abgelehnt (abgelaufen oder widerrufen); neu anmelden nötig. */
-class AnmeldungAbgelaufen : Exception("Die Anmeldung bei Microsoft ist abgelaufen.")
 
 /** Reine Logik ohne Android, damit sie in Unit-Tests läuft. */
 object TodoLogik {
-    const val ANMELDE_BASIS = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
-    const val GRAPH = "https://graph.microsoft.com/v1.0"
-    const val WEITERLEITUNG = "at.lukas.sbhome://todo"
-    const val RECHTE = "Tasks.ReadWrite offline_access"
 
-    private val json = Json { ignoreUnknownKeys = true }
-    private val zufall = SecureRandom()
+    /** Listen der Übersicht: eigene (nur für mich) und geteilte. */
+    data class Uebersicht(val meine: List<Liste>, val geteilt: List<Liste>)
 
-    /** Zufälliger Code-Verifier für PKCE (43 Zeichen, RFC 7636). */
-    fun verifier(): String = zufallsText(32)
-
-    /** Zufälliger state gegen untergeschobene Antworten. */
-    fun state(): String = zufallsText(16)
-
-    /** S256-Challenge zum Verifier. */
-    fun challenge(verifier: String): String =
-        b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
-
-    fun anmeldeAdresse(clientId: String, challenge: String, state: String): String {
-        val teile = linkedMapOf(
-            "client_id" to clientId,
-            "response_type" to "code",
-            "redirect_uri" to WEITERLEITUNG,
-            "response_mode" to "query",
-            "scope" to RECHTE,
-            "state" to state,
-            "code_challenge" to challenge,
-            "code_challenge_method" to "S256",
-            "prompt" to "select_account",
-        )
-        return "$ANMELDE_BASIS/authorize?" + teile.entries.joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+    fun uebersicht(listen: List<Liste>): Uebersicht {
+        val sortiert = listen.sortedWith(compareBy<Liste> { it.reihenfolge }.thenBy { it.name.lowercase() })
+        return Uebersicht(meine = sortiert.filter { !it.geteilt }, geteilt = sortiert.filter { it.geteilt })
     }
 
-    /** Liest die Token-Antwort. `jetzt` in Millisekunden; eine Minute Puffer vor dem Ablauf. */
-    fun tokenLesen(text: String, jetzt: Long, altesErneuern: String? = null): Token {
-        val o = json.parseToJsonElement(text).jsonObject
-        val zugang = o.text("access_token") ?: error("Kein access_token in der Antwort")
-        val sekunden = (o["expires_in"] as? JsonPrimitive)?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() } ?: 3600
-        return Token(zugang, o.text("refresh_token") ?: altesErneuern, jetzt + (sekunden - 60) * 1000)
-    }
+    /** Offene Aufgaben einer Liste: mit Datum zuerst (früheste oben), dann in der Reihenfolge des Anlegens. */
+    fun offen(aufgaben: List<Aufgabe>, liste: String): List<Aufgabe> =
+        aufgaben.filter { it.liste == liste && !it.erledigt }
+            .sortedWith(compareBy<Aufgabe> { it.faellig == null }.thenBy { it.faellig }.thenBy { it.erstelltAm })
 
-    /** true, wenn Microsoft den Refresh-Token nicht mehr annimmt. */
-    fun istAbgelaufen(fehlerText: String): Boolean =
-        runCatching { json.parseToJsonElement(fehlerText).jsonObject.text("error") }.getOrNull() in setOf("invalid_grant", "interaction_required")
+    /** Erledigte Aufgaben einer Liste, zuletzt erledigte oben. */
+    fun erledigt(aufgaben: List<Aufgabe>, liste: String): List<Aufgabe> =
+        aufgaben.filter { it.liste == liste && it.erledigt }
+            .sortedByDescending { it.erledigtAm ?: Instant.EPOCH }
 
-    fun listenLesen(text: String): List<TodoListe> =
-        werte(text).mapNotNull { o ->
-            val id = o.text("id") ?: return@mapNotNull null
-            TodoListe(id, o.text("displayName") ?: "Liste", o.text("wellknownListName") == "defaultList")
-        }
+    fun anzahlOffen(aufgaben: List<Aufgabe>, liste: String): Int = aufgaben.count { it.liste == liste && !it.erledigt }
 
-    fun aufgabenLesen(text: String, liste: String, zone: ZoneId): List<Aufgabe> =
-        werte(text).mapNotNull { o ->
-            val id = o.text("id") ?: return@mapNotNull null
-            if (o.text("status") == "completed") return@mapNotNull null
-            Aufgabe(
-                id = id,
-                liste = liste,
-                titel = o.text("title")?.trim().orEmpty().ifEmpty { "(ohne Titel)" },
-                faellig = (o["dueDateTime"] as? JsonObject)?.let { datum(it, zone) },
-                wichtig = o.text("importance") == "high",
-            )
-        }
+    /** Abhaken oder wieder öffnen. (Wiederkehrende Aufgaben kommen mit dem Paket „Wiederholen“.) */
+    fun abhaken(a: Aufgabe, erledigt: Boolean, jetzt: Instant): Aufgabe =
+        a.copy(erledigt = erledigt, erledigtAm = if (erledigt) jetzt else null)
 
-    /** Adresse der nächsten Seite, falls Graph die Antwort aufgeteilt hat. */
-    fun naechsteSeite(text: String): String? =
-        json.parseToJsonElement(text).jsonObject.text("@odata.nextLink")
+    /** Neue Liste ganz unten in ihrem Bereich. */
+    fun naechsteReihenfolge(listen: List<Liste>): Int = (listen.maxOfOrNull { it.reihenfolge } ?: -1) + 1
 
-    /**
-     * Graph liefert das Fälligkeitsdatum als Uhrzeit mit Zeitzone, meist Mitternacht beim Besitzer
-     * umgerechnet nach UTC. In die Zone des Handys umgerechnet ergibt das wieder den richtigen Tag.
-     */
-    fun datum(due: JsonObject, zone: ZoneId): LocalDate? {
-        val zeit = due.text("dateTime")?.take(19)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-        val quelle = due.text("timeZone")?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC
-        return zeit.atZone(quelle).withZoneSameInstant(zone).toLocalDate()
-    }
+    /** Darf dieses Profil das Teilen der Liste ändern? Nur, wer sie angelegt hat (oder wenn der Besitzer noch unbekannt ist). */
+    fun darfTeilenAendern(l: Liste, ich: String?): Boolean = l.besitzer.isEmpty() || l.besitzer == ich
 
-    /** Heute fällig oder überfällig, die ältesten zuerst, wichtige vor anderen am selben Tag. */
-    fun faellig(aufgaben: List<Aufgabe>, heute: LocalDate): List<Aufgabe> =
-        aufgaben.filter { it.faellig != null && !it.faellig.isAfter(heute) }
-            .sortedWith(compareBy<Aufgabe> { it.faellig }.thenBy { !it.wichtig }.thenBy { it.titel.lowercase() })
-
-    /** Reihenfolge in einer Liste: mit Datum zuerst (früheste oben), dann wichtige, dann der Rest. */
-    fun sortiert(aufgaben: List<Aufgabe>): List<Aufgabe> =
-        aufgaben.sortedWith(
-            compareBy<Aufgabe> { it.faellig == null }.thenBy { it.faellig }.thenBy { !it.wichtig }.thenBy { it.titel.lowercase() },
-        )
-
-    /** Text neben einer Aufgabe, z. B. „Heute“, „Gestern“, „seit 3 Tagen“, „Mo., 15.12.“. */
+    /** Text neben einer Aufgabe, z. B. „Heute“, „Morgen“, „Seit 3 Tagen“, „Mo., 21.12.“. */
     fun faelligText(datum: LocalDate, heute: LocalDate): String {
         val tage = datum.toEpochDay() - heute.toEpochDay()
         return when {
             tage == 0L -> "Heute"
             tage == 1L -> "Morgen"
             tage == -1L -> "Gestern"
-            tage < -1L -> "seit ${-tage} Tagen"
-            else -> "%s, %02d.%02d.".format(WOCHENTAGE[datum.dayOfWeek.value - 1], datum.dayOfMonth, datum.monthValue)
+            tage < -1L -> "Seit ${-tage} Tagen"
+            else -> "%s, %d.%d.".format(WOCHENTAGE[datum.dayOfWeek.value - 1], datum.dayOfMonth, datum.monthValue)
         }
     }
-
-    /** JSON für eine neue Aufgabe, auf Wunsch heute fällig. */
-    fun neueAufgabe(titel: String, faellig: LocalDate?, zone: ZoneId): String {
-        val teile = mutableMapOf<String, kotlinx.serialization.json.JsonElement>("title" to JsonPrimitive(titel.trim()))
-        if (faellig != null) {
-            teile["dueDateTime"] = JsonObject(
-                mapOf("dateTime" to JsonPrimitive("${faellig}T00:00:00"), "timeZone" to JsonPrimitive(zone.id)),
-            )
-        }
-        return JsonObject(teile).toString()
-    }
-
-    fun statusAenderung(erledigt: Boolean): String =
-        JsonObject(mapOf("status" to JsonPrimitive(if (erledigt) "completed" else "notStarted"))).toString()
-
-    /** Liest code und state aus der Weiterleitung; `fehler` ist die Meldung von Microsoft. */
-    data class Rueckmeldung(val code: String?, val state: String?, val fehler: String?)
-
-    fun rueckmeldung(query: Map<String, String?>): Rueckmeldung =
-        Rueckmeldung(query["code"], query["state"], query["error_description"] ?: query["error"])
 
     private val WOCHENTAGE = listOf("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So.")
-
-    private fun werte(text: String): List<JsonObject> =
-        json.parseToJsonElement(text).jsonObject["value"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-
-    private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
-
-    private fun zufallsText(bytes: Int): String = b64url(ByteArray(bytes).also { zufall.nextBytes(it) })
-
-    private fun b64url(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
-
-    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 }

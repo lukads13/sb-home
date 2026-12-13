@@ -6,7 +6,7 @@
     <application>
         <!-- Rückkehr aus der Microsoft-Anmeldung im Chrome-Tab: at.lukas.sbhome://todo?code=… -->
         <activity
-            android:name="at.lukas.sbhome.todo.ui.AnmeldeActivity"
+            android:name="at.lukas.sbhome.todo.microsoft.AnmeldeActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"

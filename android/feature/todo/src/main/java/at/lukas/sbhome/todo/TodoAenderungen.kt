@@ -1,0 +1,68 @@
+package at.lukas.sbhome.todo
+
+import android.content.Context
+import at.lukas.sbhome.core.daten.AbgleichLogik
+import at.lukas.sbhome.core.daten.Art
+import at.lukas.sbhome.core.daten.HeimserverAbgleich
+import java.time.Instant
+
+/**
+ * Alle Änderungen am To-do laufen hier durch: zuerst in den Speicher am Handy (sofort sichtbar,
+ * auch offline), dann in die Warteschlange für den Heimserver.
+ */
+class TodoAenderungen(private val context: Context) {
+    private val speicher = TodoSpeicher.von(context)
+
+    suspend fun listeAnlegen(name: String, geteilt: Boolean, reihenfolge: Int): Liste {
+        val l = Liste(AbgleichLogik.neueId(), name.trim(), speicher.meta(TodoSpeicher.ICH).orEmpty(), geteilt, reihenfolge)
+        val felder = TodoJson.felder(l)
+        speicher.uebernehmen(Sammlung.LISTEN, listOf(TodoJson.mitId(l.id, felder)), emptyList())
+        HeimserverAbgleich.aendern(context, Sammlung.LISTEN, l.id, Art.Anlegen, felder)
+        return l
+    }
+
+    suspend fun listeAendern(neu: Liste) {
+        val alt = speicher.roh(Sammlung.LISTEN, neu.id) ?: return
+        val felder = TodoJson.felder(neu)
+        val diff = TodoJson.unterschied(alt, felder)
+        if (diff.isEmpty()) return
+        speicher.uebernehmen(Sammlung.LISTEN, listOf(TodoJson.mitId(neu.id, JsonMerge.ueber(alt, felder))), emptyList())
+        HeimserverAbgleich.aendern(context, Sammlung.LISTEN, neu.id, Art.Aendern, diff)
+    }
+
+    /** Löscht die Liste mit ihren Aufgaben. Am Heimserver löscht PocketBase die Aufgaben mit. */
+    suspend fun listeLoeschen(l: Liste, aufgabenIds: Collection<String>) {
+        speicher.uebernehmen(Sammlung.AUFGABEN, emptyList(), aufgabenIds)
+        speicher.uebernehmen(Sammlung.LISTEN, emptyList(), listOf(l.id))
+        HeimserverAbgleich.aendern(context, Sammlung.LISTEN, l.id, Art.Loeschen)
+    }
+
+    suspend fun aufgabeAnlegen(liste: String, titel: String, jetzt: Instant = Instant.now()): Aufgabe {
+        val a = Aufgabe(id = AbgleichLogik.neueId(), liste = liste, titel = titel.trim(), erstelltAm = jetzt)
+        val felder = TodoJson.felder(a)
+        speicher.uebernehmen(Sammlung.AUFGABEN, listOf(TodoJson.mitId(a.id, felder)), emptyList())
+        HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, a.id, Art.Anlegen, felder)
+        return a
+    }
+
+    /** Speichert die geänderte Aufgabe und schickt nur die geänderten Felder. */
+    suspend fun aufgabeAendern(neu: Aufgabe) {
+        val alt = speicher.roh(Sammlung.AUFGABEN, neu.id) ?: return
+        val felder = TodoJson.felder(neu)
+        val diff = TodoJson.unterschied(alt, felder)
+        if (diff.isEmpty()) return
+        speicher.uebernehmen(Sammlung.AUFGABEN, listOf(TodoJson.mitId(neu.id, JsonMerge.ueber(alt, felder))), emptyList())
+        HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, neu.id, Art.Aendern, diff)
+    }
+
+    suspend fun aufgabeLoeschen(a: Aufgabe) {
+        speicher.uebernehmen(Sammlung.AUFGABEN, emptyList(), listOf(a.id))
+        HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, a.id, Art.Loeschen)
+    }
+}
+
+/** Legt neue Felder über einen gespeicherten Datensatz; Felder, die nur der Server kennt, bleiben. */
+object JsonMerge {
+    fun ueber(alt: kotlinx.serialization.json.JsonObject, neu: kotlinx.serialization.json.JsonObject) =
+        kotlinx.serialization.json.JsonObject(alt + neu)
+}

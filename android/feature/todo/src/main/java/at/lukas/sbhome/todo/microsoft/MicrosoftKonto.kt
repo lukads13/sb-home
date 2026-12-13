@@ -1,4 +1,4 @@
-package at.lukas.sbhome.todo
+package at.lukas.sbhome.todo.microsoft
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -44,13 +44,13 @@ class MicrosoftKonto private constructor(private val context: Context) {
 
     /** Adresse für den Chrome-Tab. Verifier und state bleiben gespeichert, bis die Antwort kommt. */
     suspend fun anmeldeAdresse(): String {
-        val verifier = TodoLogik.verifier()
-        val state = TodoLogik.state()
+        val verifier = MicrosoftLogik.verifier()
+        val state = MicrosoftLogik.state()
         context.todoEinstellungen.edit {
             it[VERIFIER] = verifier
             it[STATE] = state
         }
-        return TodoLogik.anmeldeAdresse(CLIENT_ID, TodoLogik.challenge(verifier), state)
+        return MicrosoftLogik.anmeldeAdresse(CLIENT_ID, MicrosoftLogik.challenge(verifier), state)
     }
 
     /** Tauscht den Code aus der Weiterleitung gegen Tokens. */
@@ -62,9 +62,9 @@ class MicrosoftKonto private constructor(private val context: Context) {
             .add("client_id", CLIENT_ID)
             .add("grant_type", "authorization_code")
             .add("code", code)
-            .add("redirect_uri", TodoLogik.WEITERLEITUNG)
+            .add("redirect_uri", MicrosoftLogik.WEITERLEITUNG)
             .add("code_verifier", verifier)
-            .add("scope", TodoLogik.RECHTE)
+            .add("scope", MicrosoftLogik.RECHTE)
             .build()
         val neu = tokenHolen(form, null)
         speichern(neu)
@@ -84,7 +84,7 @@ class MicrosoftKonto private constructor(private val context: Context) {
             .add("client_id", CLIENT_ID)
             .add("grant_type", "refresh_token")
             .add("refresh_token", erneuern)
-            .add("scope", TodoLogik.RECHTE)
+            .add("scope", MicrosoftLogik.RECHTE)
             .build()
         val neu = try {
             tokenHolen(form, erneuern)
@@ -102,14 +102,14 @@ class MicrosoftKonto private constructor(private val context: Context) {
     }
 
     private suspend fun tokenHolen(form: FormBody, altesErneuern: String?): Token = withContext(Dispatchers.IO) {
-        val anfrage = Request.Builder().url("${TodoLogik.ANMELDE_BASIS}/token").post(form).build()
+        val anfrage = Request.Builder().url("${MicrosoftLogik.ANMELDE_BASIS}/token").post(form).build()
         http.newCall(anfrage).execute().use { antwort ->
             val text = antwort.body.string()
             if (!antwort.isSuccessful) {
-                if (TodoLogik.istAbgelaufen(text)) throw AnmeldungAbgelaufen()
+                if (MicrosoftLogik.istAbgelaufen(text)) throw AnmeldungAbgelaufen()
                 throw IOException("Microsoft-Anmeldung fehlgeschlagen (${antwort.code})")
             }
-            TodoLogik.tokenLesen(text, System.currentTimeMillis(), altesErneuern)
+            MicrosoftLogik.tokenLesen(text, System.currentTimeMillis(), altesErneuern)
         }
     }
 
@@ -160,6 +160,6 @@ class MicrosoftKonto private constructor(private val context: Context) {
             einzig ?: synchronized(this) { einzig ?: MicrosoftKonto(context.applicationContext).also { einzig = it } }
 
         /** Code aus der Weiterleitung, bis das ViewModel ihn einlöst. */
-        val rueckmeldung = MutableStateFlow<TodoLogik.Rueckmeldung?>(null)
+        val rueckmeldung = MutableStateFlow<MicrosoftLogik.Rueckmeldung?>(null)
     }
 }
