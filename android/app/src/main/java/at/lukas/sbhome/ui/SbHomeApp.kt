@@ -37,7 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.lukas.sbhome.core.daten.Profil
 
 /** Ein Modul und optional eine Stelle darin, z. B. aus einer Benachrichtigung. */
 data class Ziel(val modul: String, val seite: String? = null)
@@ -50,6 +52,8 @@ private const val MEHR = "mehr"
 fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     val updates: UpdateViewModel = viewModel()
     LaunchedEffect(Unit) { updates.beimStart() }
+    val profile: ProfilViewModel = viewModel()
+    val profilStand by profile.stand.collectAsStateWithLifecycle()
     val module = alleModule.filter { it.sichtbar }
     val leiste = module.filter { it.platz == Platz.Leiste }
     // Gewählter Eintrag der Leiste
@@ -71,6 +75,14 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     }
 
     SbHomeTheme {
+        val profil = when (val p = profilStand) {
+            ProfilStand.Laedt -> return@SbHomeTheme
+            ProfilStand.Offen -> {
+                ProfilFrage(profile::waehlen)
+                return@SbHomeTheme
+            }
+            is ProfilStand.Gewaehlt -> p.profil
+        }
         Scaffold(
             containerColor = Farben.Weiss,
             bottomBar = {
@@ -103,7 +115,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             when {
                 offenesModul != null -> offenesModul.Seite(m, offenZiel) { offen = null; offenZiel = null }
                 bereich == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) })
-                bereich == MEHR -> MehrSeite(m, updates, module.filter { it.platz == Platz.Mehr }) { oeffnen(it, null) }
+                bereich == MEHR -> MehrSeite(m, updates, profil, profile::waehlen, module.filter { it.platz == Platz.Mehr }) { oeffnen(it, null) }
                 else -> leiste.firstOrNull { it.id == bereich }?.Seite(m, offenZiel) { bereich = HEUTE }
             }
         }
@@ -112,13 +124,21 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
 }
 
 @Composable
-private fun MehrSeite(modifier: Modifier, updates: UpdateViewModel, module: List<SbModul>, oeffnen: (String) -> Unit) {
+private fun MehrSeite(
+    modifier: Modifier,
+    updates: UpdateViewModel,
+    profil: Profil,
+    profilWaehlen: (Profil) -> Unit,
+    module: List<SbModul>,
+    oeffnen: (String) -> Unit,
+) {
     Column(modifier.fillMaxSize()) {
         Kopf("Mehr")
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (module.isNotEmpty()) Text("Module", style = MaterialTheme.typography.titleLarge)
             module.forEach { ModulZeile(it.titel, it.beschreibung, it.symbol, it.farbe) { oeffnen(it.id) } }
             Text("Einstellungen und Updates", style = MaterialTheme.typography.titleLarge)
+            ProfilBereich(profil, profilWaehlen)
             UpdateBereich(updates)
         }
     }

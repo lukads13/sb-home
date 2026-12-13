@@ -16,8 +16,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 // Namen von Speicher und Schlüssel stammen aus der Zeit, als nur die Leseliste den Heimserver nutzte.
 // Sie bleiben, damit nach Updates keine neue Anmeldung nötig ist.
-private val Context.leseEinstellungen by preferencesDataStore(name = "leseliste")
-private val PROFIL = stringPreferencesKey("profil")
+internal val Context.leseEinstellungen by preferencesDataStore(name = "leseliste")
+internal val PROFIL = stringPreferencesKey("profil")
 private val PASSWORT = stringPreferencesKey("passwort_verschluesselt")
 
 data class Zugang(val profil: Profil, val passwort: String)
