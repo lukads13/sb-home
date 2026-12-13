@@ -28,11 +28,14 @@ class ProfilSpeicher(private val context: Context) {
 
     /**
      * Setzt das Profil. Gehört die Heimserver-Anmeldung zu einem anderen Profil, wird sie gelöscht,
-     * weil sie das Konto der anderen Person ist.
+     * weil sie das Konto der anderen Person ist, und mit ihr die wartenden Änderungen.
      */
     suspend fun setzen(neu: Profil) {
         val angemeldet = profilAus(context.leseEinstellungen.data.first()[PROFIL])
-        if (anmeldungLoeschen(angemeldet, neu)) HeimserverKonto(context).loeschen()
+        if (anmeldungLoeschen(angemeldet, neu)) {
+            HeimserverKonto(context).loeschen()
+            HeimserverAbgleich.abmelden(context)
+        }
         context.sbhomeEinstellungen.edit { it[PROFIL] = neu.name }
     }
 

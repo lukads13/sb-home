@@ -42,7 +42,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import at.lukas.sbhome.core.daten.HeimserverAbgleich
+import at.lukas.sbhome.core.daten.HeimserverZustand
 import at.lukas.sbhome.core.daten.ModulAuswahl
+import at.lukas.sbhome.core.daten.Warteschlange
+import at.lukas.sbhome.core.ui.HeimserverLeiste
+import kotlinx.coroutines.launch
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.anordnen
 
@@ -61,6 +68,12 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     val profile: ProfilViewModel = viewModel()
     val profilStand by profile.stand.collectAsStateWithLifecycle()
     val auswahl by profile.auswahl.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val heimserver by HeimserverAbgleich.zustand.collectAsStateWithLifecycle()
+    val wartend by Warteschlange.von(context).anzahl.collectAsStateWithLifecycle()
+    // Wartet noch etwas vom letzten Mal, gleich beim Start versuchen.
+    LaunchedEffect(Unit) { if (Warteschlange.von(context).anzahl.value > 0) HeimserverAbgleich.abgleichen(context) }
     // Alle eingebauten Module; was davon zu sehen ist, bestimmt die Auswahl des Profils.
     val module = alleModule.filter { it.sichtbar }
     val nachId = module.associateBy { it.id }
@@ -132,8 +145,19 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             when {
                 offen == ANPASSEN -> ModuleAnpassenSeite(m, profil, module, anordnung, profile::modulAuswahl) { offen = null }
                 offenesModul != null -> offenesModul.Seite(m, offenZiel) { offen = null; offenZiel = null }
-                aktuell == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) })
-                aktuell == MEHR -> MehrSeite(m, updates, profil, profile::waehlen, unterMehr, anpassen = { offen = ANPASSEN }) { oeffnen(it, null) }
+                aktuell == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) }, hinweis = {
+                    // Auf „Heute“ nur der Hinweis, wenn etwas wartet; den Ladebalken zeigen die Module.
+                    if (heimserver == HeimserverZustand.NichtErreichbar && wartend > 0) {
+                        HeimserverLeiste(
+                            laeuft = false,
+                            nichtErreichbar = true,
+                            wartend = wartend,
+                            nochmal = { scope.launch { HeimserverAbgleich.abgleichen(context) } },
+                            modifier = Modifier.clip(RoundedCornerShape(14.dp)),
+                        )
+                    }
+                })
+                aktuell == MEHR -> MehrSeite(m, updates, profil, wartend, profile::waehlen, unterMehr, anpassen = { offen = ANPASSEN }) { oeffnen(it, null) }
                 else -> leiste.firstOrNull { it.id == aktuell }?.Seite(m, offenZiel) { bereich = HEUTE }
             }
         }
@@ -146,6 +170,7 @@ private fun MehrSeite(
     modifier: Modifier,
     updates: UpdateViewModel,
     profil: Profil,
+    wartend: Int,
     profilWaehlen: (Profil) -> Unit,
     module: List<SbModul>,
     anpassen: () -> Unit,
@@ -158,7 +183,7 @@ private fun MehrSeite(
             module.forEach { ModulZeile(it.titel, it.beschreibung, it.symbol, it.farbe) { oeffnen(it.id) } }
             ModulZeile("Module anpassen", "Was du siehst und was in der Leiste steht", Symbole.Raster, Farben.Tinte, anpassen)
             Text("Einstellungen und Updates", style = MaterialTheme.typography.titleLarge)
-            ProfilBereich(profil, profilWaehlen)
+            ProfilBereich(profil, wartend, profilWaehlen)
             UpdateBereich(updates)
         }
     }
