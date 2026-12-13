@@ -1,7 +1,6 @@
 # Ideen und Push-Backlog
 
 ## Ideen (noch nicht PR-reif)
-- Profile Lukas und Juliane (fest pro Handy), Module je Profil ein- und ausblenden, bis zu 3 in der Leiste (Entwurf D3).
 - Zustand „Heimserver nicht erreichbar“ (Entwurf D2), sobald ein Modul den Pi braucht.
 - Foto-App als Modul übernehmen.
 - Kalender: Termine anlegen, Wochenansicht.
@@ -43,3 +42,9 @@ Wünsche an Hülle und core:
 Ideen für später: Erinnerungen und Wiederholungen anzeigen, Teilaufgaben (checklistItems),
 Aufgabe aus einer Leseliste-Notiz, Abgleich im Hintergrund mit Speicher am Handy (offline),
 Haushaltsliste gemeinsam mit Juliane (geteilte Liste in To Do).
+
+### Paket Hülle 1: Profile und Module je Profil
+Plan: https://claude.ai/artifact/Th8DrqHeRUzXVoJjYEx5Ff (von Lukas freigegeben am 13.12.2026).
+1. `feat/profil` – Profil fest pro Handy (Frage beim ersten Start, Übernahme aus der Heimserver-Anmeldung), Anzeige und Wechsel unter Mehr. Beim Wechsel wird die Heimserver-Anmeldung gelöscht.
+2. `feat/module-anpassen` – Mehr → „Module anpassen“ (Entwurf D3): je Profil ein- und ausblenden, bis zu 3 in der Leiste mit Reihenfolge. Gespeichert am Handy. Ausgeblendete Module zeigen keine Heute-Karten; ihre Benachrichtigungen laufen vorerst weiter.
+Danach (Leseliste-Thread): Profil bei der Anmeldung vorauswählen statt neu fragen.
