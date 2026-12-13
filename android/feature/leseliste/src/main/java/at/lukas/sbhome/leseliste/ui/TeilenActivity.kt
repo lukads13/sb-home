@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
-import at.lukas.sbhome.leseliste.LesePlaner
+import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeseSpeicher
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
@@ -145,7 +145,8 @@ class TeilenActivity : ComponentActivity() {
                 onClick = {
                     scope.launch {
                         val heute = LocalDate.now()
-                        speicher.eintragAendern(
+                        LeseAbgleich.eintragAendern(
+                            applicationContext,
                             Eintrag(
                                 id = LeseLogik.neueId(),
                                 url = url,
@@ -160,7 +161,6 @@ class TeilenActivity : ComponentActivity() {
                                 titelVorlaeufig = true,
                             ),
                         )
-                        LesePlaner.bald(applicationContext)
                         Toast.makeText(applicationContext, "In der Leseliste gespeichert", Toast.LENGTH_SHORT).show()
                         fertig()
                     }
