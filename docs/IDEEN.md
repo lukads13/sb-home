@@ -48,3 +48,9 @@ Plan: https://claude.ai/artifact/Th8DrqHeRUzXVoJjYEx5Ff (von Lukas freigegeben a
 1. `feat/profil` – Profil fest pro Handy (Frage beim ersten Start, Übernahme aus der Heimserver-Anmeldung), Anzeige und Wechsel unter Mehr. Beim Wechsel wird die Heimserver-Anmeldung gelöscht.
 2. `feat/module-anpassen` – Mehr → „Module anpassen“ (Entwurf D3): je Profil ein- und ausblenden, bis zu 3 in der Leiste mit Reihenfolge. Gespeichert am Handy. Ausgeblendete Module zeigen keine Heute-Karten; ihre Benachrichtigungen laufen vorerst weiter.
 Danach (Leseliste-Thread): Profil bei der Anmeldung vorauswählen statt neu fragen.
+
+### Paket Hülle 2: Offline-Abgleich allgemein in core
+Plan: https://claude.ai/artifact/4UxWnrxz2ER8Pt8JAMHMiB (Lukas: Offline-Abgleich allgemein, 13.12.2026).
+1. `feat/heimserver-abgleich` – `core:daten`: Warteschlange (Anlegen, Ändern, Löschen, zusammengefasst je Datensatz), `HeimserverAbgleich` (eine Anmeldung, Warteschlange senden, dann holt jedes Modul über `Abgleicher`), gemeinsamer WorkManager-Auftrag, `AbgleichLogik.neueId()`, Zustand des Heimservers. `core:ui`: `HeimserverLeiste` (Entwurf D2). Hülle: Module melden sich in `alleAbgleicher` an, Hinweis auf „Heute“, Profilwechsel leert die Warteschlange.
+2. `feat/leseliste-abgleich-core` (Leseliste-Thread) – Leseliste zieht auf core um, alte Aufträge `lese_abgleich` und `lese_abgleich_regel` werden einmalig beendet, wartende Zeilen gehen in die Warteschlange.
+3. To-do auf PocketBase baut direkt darauf auf.

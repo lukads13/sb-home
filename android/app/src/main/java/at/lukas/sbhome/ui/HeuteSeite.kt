@@ -60,6 +60,8 @@ fun HeuteSeite(
     modifier: Modifier = Modifier,
     karten: List<HeuteKarte> = emptyList(),
     oeffne: (HeuteKarte) -> Unit = {},
+    /** Oben auf der weißen Fläche, z. B. „Heimserver nicht erreichbar“ (Entwurf D2). */
+    hinweis: @Composable () -> Unit = {},
     vm: HeuteViewModel = viewModel(),
 ) {
     val z by vm.zustand.collectAsStateWithLifecycle()
@@ -109,6 +111,7 @@ fun HeuteSeite(
                 .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
+            hinweis()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Als Nächstes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 6.dp))
                 when {

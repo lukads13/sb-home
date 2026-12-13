@@ -101,4 +101,20 @@ class PocketBase(private val basis: String = BuildConfig.POCKETBASE_URL) {
                 }
             }
         }
+
+    /** Löscht einen Datensatz. Gibt es ihn nicht mehr, ist das auch erledigt. */
+    suspend fun loeschen(token: String, sammlung: String, id: String): Gesendet = withContext(Dispatchers.IO) {
+        val anfrage = Request.Builder()
+            .url("$basis/api/collections/$sammlung/records/$id")
+            .header("Authorization", token)
+            .delete()
+            .build()
+        client.newCall(anfrage).execute().use { antwort ->
+            when {
+                antwort.isSuccessful -> Gesendet.Ok
+                antwort.code == 404 -> Gesendet.NichtMehrDa
+                else -> throw IOException("Heimserver antwortet mit ${antwort.code}")
+            }
+        }
+    }
 }

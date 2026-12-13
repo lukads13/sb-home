@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import at.lukas.sbhome.core.daten.Abgleicher
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Platz
@@ -29,6 +31,12 @@ val alleModule: List<SbModul> = listOf(
     KalenderModul,
     LeselisteModul,
 )
+
+/**
+ * Module mit Daten am Heimserver, die beim gemeinsamen Abgleich mitmachen.
+ * Ein Modul mit Offline-Speicher ist hier eine Zeile.
+ */
+fun alleAbgleicher(context: Context): List<Abgleicher> = emptyList()
 
 /** Modul, das es noch nicht gibt: zeigt nur einen Hinweis. */
 private class PlatzhalterModul(

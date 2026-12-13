@@ -55,7 +55,7 @@ fun ProfilFrage(waehlen: (Profil) -> Unit) {
 
 /** Zeile unter Mehr: aktuelles Profil und Wechsel mit Rückfrage. */
 @Composable
-fun ProfilBereich(profil: Profil, waehlen: (Profil) -> Unit) {
+fun ProfilBereich(profil: Profil, wartend: Int, waehlen: (Profil) -> Unit) {
     var neu by rememberSaveable { mutableStateOf<Profil?>(null) }
     Row(
         Modifier.fillMaxWidth(),
@@ -72,7 +72,12 @@ fun ProfilBereich(profil: Profil, waehlen: (Profil) -> Unit) {
             onDismissRequest = { neu = null },
             title = { Text("Profil wechseln?") },
             text = {
-                Text("Dieses Handy gehört dann ${p.anzeige}. Die Anmeldung am Heimserver wird gelöscht, weil sie zum Konto von ${profil.anzeige} gehört.")
+                val verlust = when (wartend) {
+                    0 -> ""
+                    1 -> " 1 Änderung ist noch nicht beim Heimserver und geht verloren."
+                    else -> " $wartend Änderungen sind noch nicht beim Heimserver und gehen verloren."
+                }
+                Text("Dieses Handy gehört dann ${p.anzeige}. Die Anmeldung am Heimserver wird gelöscht, weil sie zum Konto von ${profil.anzeige} gehört.$verlust")
             },
             confirmButton = { TextButton(onClick = { waehlen(p); neu = null }) { Text("Wechseln") } },
             dismissButton = { TextButton(onClick = { neu = null }) { Text("Abbrechen") } },
