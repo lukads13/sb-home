@@ -1,238 +1,357 @@
 package at.lukas.sbhome.todo.ui
 
-import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import at.lukas.sbhome.core.daten.HeimserverZustand
+import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
+import at.lukas.sbhome.todo.Liste
 import at.lukas.sbhome.todo.TodoLogik
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Das Modul To-do: Anmeldung bei Microsoft beim ersten Mal, danach Fälliges und Listen. */
+/** Das Modul To-do: Anmeldung beim ersten Mal, dann Listenübersicht und Listen. */
 @Composable
 fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
     val z by vm.zustand.collectAsStateWithLifecycle()
-    val heute = LocalDate.now()
-    val faellig = TodoLogik.faellig(z.aufgaben, heute)
+    val a = z.ansicht
+    val offen = a.offeneListe?.let { id -> z.stand.listen.firstOrNull { it.id == id } }
+    BackHandler(enabled = a.offeneListe != null) { vm.listeOeffnen(null) }
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
-        TodoKopf(z, faellig.size, zurueck, vm::laden, vm::abmelden)
-        if (z.laedt) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Farben.Todo)
-        z.fehler?.let { Hinweis(it) }
         when {
-            !z.eingerichtet -> NichtEingerichtet()
-            !z.geprueft -> Unit
-            !z.angemeldet -> Anmeldung(vm)
-            else -> Listen(z, faellig, heute, vm)
+            !a.kontoGeprueft -> Kopf("To-do", null, zurueck)
+            !a.angemeldet -> {
+                Kopf("To-do", null, zurueck)
+                Anmeldung(a, vm)
+            }
+            offen != null -> ListeSeite(z, offen, vm)
+            else -> Uebersicht(z, vm, zurueck)
         }
     }
 }
 
 @Composable
-private fun TodoKopf(z: TodoZustand, faellig: Int, zurueck: () -> Unit, laden: () -> Unit, abmelden: () -> Unit) {
+private fun Kopf(titel: String, unter: String?, zurueck: () -> Unit, rechts: @Composable () -> Unit = {}) {
     Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Farben.Tinte)
-            .statusBarsPadding()
+        Modifier.fillMaxWidth().background(Farben.Tinte).statusBarsPadding()
             .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = zurueck) { Icon(Symbole.Zurueck, contentDescription = "Zurück", tint = Farben.Weiss) }
             Spacer(Modifier.weight(1f))
-            if (z.angemeldet) {
-                TextButton(onClick = laden) { Text("Aktualisieren", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
-                TextButton(onClick = abmelden) { Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge) }
-            }
+            rechts()
         }
         Column(Modifier.padding(horizontal = 12.dp)) {
-            Text("To-do", color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge)
-            if (z.angemeldet && z.listen.isNotEmpty()) {
-                Text(
-                    when (faellig) {
-                        0 -> "Heute ist nichts fällig"
-                        1 -> "1 Aufgabe fällig"
-                        else -> "$faellig Aufgaben fällig"
-                    },
-                    color = Farben.TinteGedaempft,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            Text(titel, color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (unter != null) Text(unter, color = Farben.TinteGedaempft, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
 @Composable
-private fun Hinweis(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = Farben.Tinte,
-        modifier = Modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp),
+private fun Leiste(z: TodoZustand, vm: TodoViewModel) {
+    HeimserverLeiste(
+        laeuft = z.heimserver == HeimserverZustand.Laeuft,
+        nichtErreichbar = z.heimserver == HeimserverZustand.NichtErreichbar,
+        wartend = z.wartend,
+        nochmal = vm::abgleichen,
+        farbe = Farben.Todo,
     )
 }
 
 @Composable
-private fun NichtEingerichtet() {
-    Text(
-        "Noch nicht eingerichtet. Für Microsoft To Do braucht die App eine Registrierung bei Microsoft. Sobald sie da ist, kommt sie mit einem Update.",
-        style = MaterialTheme.typography.bodyLarge,
-        color = Farben.TextLeise,
-        modifier = Modifier.padding(20.dp),
-    )
-}
-
-@Composable
-private fun Anmeldung(vm: TodoViewModel) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+private fun Anmeldung(a: TodoAnsicht, vm: TodoViewModel) {
+    var passwort by remember { mutableStateOf("") }
+    a.anmeldeFehler?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, modifier = Modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp))
+    }
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Mit Microsoft To Do verbinden", style = MaterialTheme.typography.titleLarge)
+        Text("Mit dem Heimserver verbinden", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Melde dich einmal mit deinem Microsoft-Konto an. Danach siehst du hier deine Listen und was fällig ist, und kannst Aufgaben abhaken.",
+            "Deine Listen liegen am Heimserver und als Kopie am Handy, damit sie auch ohne Netz gehen. Gib das Passwort deines Profils einmal ein.",
             style = MaterialTheme.typography.bodyLarge,
             color = Farben.TextLeise,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Profil.entries.forEach { p ->
+                FilterChip(selected = a.profil == p, onClick = { vm.profilWaehlen(p) }, label = { Text(p.anzeige) })
+            }
+        }
+        OutlinedTextField(
+            value = passwort,
+            onValueChange = { passwort = it },
+            label = { Text("Passwort") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { vm.anmelden(passwort) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(
-            onClick = {
-                scope.launch {
-                    val adresse = vm.anmeldeAdresse()
-                    CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(adresse))
-                }
-            },
+            onClick = { vm.anmelden(passwort) },
+            enabled = a.profil != null && passwort.isNotEmpty() && !a.anmeldungLaeuft,
             colors = ButtonDefaults.buttonColors(containerColor = Farben.Todo),
-        ) { Text("Mit Microsoft anmelden") }
+        ) { Text(if (a.anmeldungLaeuft) "Verbinde …" else "Verbinden") }
     }
 }
 
 @Composable
-private fun Listen(z: TodoZustand, faellig: List<Aufgabe>, heute: LocalDate, vm: TodoViewModel) {
-    val namen = z.listen.associate { it.id to it.name }
-    val auswahl = z.auswahl
-    val gezeigt = when (auswahl) {
-        Auswahl.Faellig -> faellig
-        is Auswahl.Liste -> TodoLogik.sortiert(z.aufgaben.filter { it.liste == auswahl.id })
-    }
-    Column(Modifier.fillMaxSize()) {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { Chip("Fällig (${faellig.size})", auswahl == Auswahl.Faellig) { vm.waehlen(Auswahl.Faellig) } }
-            items(z.listen, key = { it.id }) { l ->
-                val offen = z.aufgaben.count { it.liste == l.id }
-                Chip("${l.name} ($offen)", auswahl == Auswahl.Liste(l.id)) { vm.waehlen(Auswahl.Liste(l.id)) }
+private fun Uebersicht(z: TodoZustand, vm: TodoViewModel, zurueck: () -> Unit) {
+    var neu by rememberSaveable { mutableStateOf(false) }
+    if (neu) NeueListeDialog(partner(z.ansicht.profil), fertig = { name, geteilt -> neu = false; vm.listeAnlegen(name, geteilt) }, abbrechen = { neu = false })
+    val u = TodoLogik.uebersicht(z.stand.listen)
+    val offenGesamt = z.stand.aufgaben.count { !it.erledigt }
+    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck)
+    Leiste(z, vm)
+    LazyColumn(Modifier.fillMaxSize()) {
+        item { Abschnitt("Meine Listen", "nur für dich") }
+        if (u.meine.isEmpty()) item { Leer("Noch keine eigene Liste.") }
+        items(u.meine, key = { it.id }) { l -> ListenZeile(l, TodoLogik.anzahlOffen(z.stand.aufgaben, l.id)) { vm.listeOeffnen(l.id) } }
+        item { Abschnitt("Geteilt", "mit ${partner(z.ansicht.profil)}") }
+        if (u.geteilt.isEmpty()) item { Leer("Noch keine geteilte Liste.") }
+        items(u.geteilt, key = { it.id }) { l -> ListenZeile(l, TodoLogik.anzahlOffen(z.stand.aufgaben, l.id)) { vm.listeOeffnen(l.id) } }
+        item {
+            TextButton(onClick = { neu = true }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
+                Text("+ Neue Liste", color = Farben.Todo, style = MaterialTheme.typography.titleMedium)
             }
         }
-        HorizontalDivider(color = Farben.Linie)
-        Box(Modifier.weight(1f)) {
-            if (gezeigt.isEmpty() && !z.laedt) {
-                Text(
-                    if (auswahl == Auswahl.Faellig) "Nichts fällig. Schönen Tag!" else "Keine offenen Aufgaben in dieser Liste.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Farben.TextLeise,
-                    modifier = Modifier.padding(20.dp),
-                )
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(gezeigt, key = { it.liste + "/" + it.id }) { a ->
-                    AufgabeZeile(a, heute, listenName = if (auswahl == Auswahl.Faellig) namen[a.liste] else null) { vm.abhaken(a) }
-                    HorizontalDivider(color = Farben.Linie)
+    }
+}
+
+private fun partner(ich: Profil?): String = Profil.entries.firstOrNull { it != ich }?.anzeige ?: "dem Haushalt"
+
+@Composable
+private fun Abschnitt(titel: String, hinweis: String) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
+        Text(titel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+        Text(hinweis, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+    }
+}
+
+@Composable
+private fun Leer(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun ListenZeile(l: Liste, offen: Int, oeffnen: () -> Unit) {
+    val farbe = if (l.geteilt) Farben.Leseliste else Farben.Todo
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Öffnen", onClick = oeffnen).heightIn(min = 56.dp).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).background(farbe.copy(alpha = 0.12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(Symbole.Haken, contentDescription = null, tint = farbe, modifier = Modifier.size(20.dp))
+        }
+        Text(l.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("$offen", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+    }
+}
+
+@Composable
+private fun NeueListeDialog(partner: String, fertig: (String, Boolean) -> Unit, abbrechen: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var geteilt by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = abbrechen,
+        title = { Text("Neue Liste") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mit $partner teilen", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = geteilt, onCheckedChange = { geteilt = it }, colors = SwitchDefaults.colors(checkedTrackColor = Farben.Todo))
                 }
             }
-        }
-        z.zuletztErledigt?.let { ErledigtLeiste(it, vm::rueckgaengig, vm::hinweisWeg) }
-        NeueAufgabe(if (auswahl == Auswahl.Faellig) "Neue Aufgabe für heute" else "Neue Aufgabe", vm::anlegen)
-    }
-}
-
-@Composable
-private fun Chip(text: String, gewaehlt: Boolean, klick: () -> Unit) {
-    FilterChip(
-        selected = gewaehlt,
-        onClick = klick,
-        label = { Text(text, maxLines = 1) },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Todo, selectedLabelColor = Farben.Weiss),
+        },
+        confirmButton = { TextButton(onClick = { fertig(name, geteilt) }, enabled = name.isNotBlank()) { Text("Anlegen") } },
+        dismissButton = { TextButton(onClick = abbrechen) { Text("Abbrechen") } },
     )
 }
 
 @Composable
-private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, listenName: String?, abhaken: () -> Unit) {
+private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) {
+    val heute = LocalDate.now()
+    val offen = TodoLogik.offen(z.stand.aufgaben, l.id)
+    val erledigt = TodoLogik.erledigt(z.stand.aufgaben, l.id)
+    var menue by remember { mutableStateOf(false) }
+    var umbenennen by rememberSaveable { mutableStateOf(false) }
+    var loeschen by rememberSaveable { mutableStateOf(false) }
+    var zeigeErledigt by rememberSaveable { mutableStateOf(false) }
+    var aufgabeLoeschen by remember { mutableStateOf<Aufgabe?>(null) }
+    val partner = partner(z.ansicht.profil)
+    val darfTeilen = TodoLogik.darfTeilenAendern(l, z.ansicht.ich)
+
+    if (umbenennen) NameDialog(l.name, fertig = { umbenennen = false; vm.listeAendern(l.copy(name = it)) }, abbrechen = { umbenennen = false })
+    if (loeschen) {
+        AlertDialog(
+            onDismissRequest = { loeschen = false },
+            title = { Text("„${l.name}“ löschen?") },
+            text = { Text(if (l.geteilt) "Die Liste und ihre Aufgaben verschwinden auch bei $partner." else "Die Liste und ihre Aufgaben verschwinden.") },
+            confirmButton = { TextButton(onClick = { loeschen = false; vm.listeLoeschen(l) }) { Text("Löschen") } },
+            dismissButton = { TextButton(onClick = { loeschen = false }) { Text("Abbrechen") } },
+        )
+    }
+    aufgabeLoeschen?.let { a ->
+        AlertDialog(
+            onDismissRequest = { aufgabeLoeschen = null },
+            title = { Text("Aufgabe löschen?") },
+            text = { Text("„${a.titel}“ verschwindet aus der Liste.") },
+            confirmButton = { TextButton(onClick = { aufgabeLoeschen = null; vm.aufgabeLoeschen(a) }) { Text("Löschen") } },
+            dismissButton = { TextButton(onClick = { aufgabeLoeschen = null }) { Text("Abbrechen") } },
+        )
+    }
+
+    Kopf(l.name, if (l.geteilt) "Geteilt mit $partner · ${offen.size} offen" else "Nur für dich · ${offen.size} offen", { vm.listeOeffnen(null) }) {
+        Box {
+            TextButton(onClick = { menue = true }) { Text("Liste", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
+            DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
+                DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen = true })
+                if (darfTeilen) {
+                    DropdownMenuItem(
+                        text = { Text(if (l.geteilt) "Nicht mehr teilen" else "Mit $partner teilen") },
+                        onClick = { menue = false; vm.listeAendern(l.copy(geteilt = !l.geteilt)) },
+                    )
+                }
+                DropdownMenuItem(text = { Text("Liste löschen") }, onClick = { menue = false; loeschen = true })
+            }
+        }
+    }
+    Leiste(z, vm)
+    Box(Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (offen.isEmpty()) item { Leer("Alles erledigt. Neue Aufgaben kommen unten dazu.") }
+            items(offen, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
+            if (erledigt.isNotEmpty()) {
+                item {
+                    TextButton(onClick = { zeigeErledigt = !zeigeErledigt }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        Text((if (zeigeErledigt) "▾ " else "▸ ") + "Erledigt (${erledigt.size})", color = Farben.TextLeise, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+                if (zeigeErledigt) items(erledigt, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
+            }
+        }
+    }
+    z.ansicht.zuletztErledigt?.let { ErledigtLeiste(it, vm::rueckgaengig, vm::hinweisWeg) }
+    NeueAufgabe(vm::aufgabeAnlegen)
+}
+
+@Composable
+private fun NameDialog(start: String, fertig: (String) -> Unit, abbrechen: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(start) }
+    AlertDialog(
+        onDismissRequest = abbrechen,
+        title = { Text("Liste umbenennen") },
+        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { fertig(name) }, enabled = name.isNotBlank()) { Text("Speichern") } },
+        dismissButton = { TextButton(onClick = abbrechen) { Text("Abbrechen") } },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, abhaken: () -> Unit, loeschen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = loeschen, onLongClickLabel = "Löschen")
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(28.dp)
-                .border(2.dp, Farben.Todo, CircleShape)
-                .clickable(onClickLabel = "Erledigt", onClick = abhaken),
-        )
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(a.titel, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val teile = listOfNotNull(
-                a.faellig?.let { TodoLogik.faelligText(it, heute) },
-                listenName,
+        IconButton(onClick = abhaken) {
+            Box(
+                Modifier.size(26.dp).border(2.dp, Farben.Todo, CircleShape).background(if (a.erledigt) Farben.Todo else Farben.Weiss, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (a.erledigt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+            Text(
+                a.titel,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (a.erledigt) Farben.TextLeise else Farben.Tinte,
+                textDecoration = if (a.erledigt) TextDecoration.LineThrough else null,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (teile.isNotEmpty()) {
-                val ueberfaellig = a.faellig?.isBefore(heute) == true
+            if (!a.erledigt && a.faellig != null) {
+                val ueberfaellig = a.faellig.isBefore(heute)
                 Text(
-                    teile.joinToString(" · "),
+                    TodoLogik.faelligText(a.faellig, heute),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (ueberfaellig) Farben.Kalender else Farben.TextLeise,
+                    color = when {
+                        ueberfaellig -> Farben.Kalender
+                        a.faellig == heute -> Farben.Todo
+                        else -> Farben.TextLeise
+                    },
                 )
             }
         }
-        if (a.wichtig) Text("★", color = Farben.Todo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+        a.zustaendig?.let { name ->
+            Box(Modifier.size(26.dp).background(if (name == Profil.Juliane.anzeige) Farben.Leseliste else Farben.Fotos, CircleShape), contentAlignment = Alignment.Center) {
+                Text(name.take(1), color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        if (a.wichtig) Text("★", color = Farben.Kalender, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
     }
+    HorizontalDivider(color = Farben.Linie)
 }
 
 @Composable
@@ -241,17 +360,14 @@ private fun ErledigtLeiste(a: Aufgabe, rueckgaengig: () -> Unit, weg: () -> Unit
         delay(5000)
         weg()
     }
-    Row(
-        Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 20.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("„${a.titel}“ erledigt", color = Farben.Weiss, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.TodoHell) }
     }
 }
 
 @Composable
-private fun NeueAufgabe(platzhalter: String, anlegen: (String) -> Unit) {
+private fun NeueAufgabe(anlegen: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val senden = {
         anlegen(text)
@@ -265,16 +381,12 @@ private fun NeueAufgabe(platzhalter: String, anlegen: (String) -> Unit) {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
-            placeholder = { Text(platzhalter) },
+            placeholder = { Text("Aufgabe hinzufügen") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { senden() }),
             modifier = Modifier.weight(1f),
         )
-        Button(
-            onClick = senden,
-            enabled = text.isNotBlank(),
-            colors = ButtonDefaults.buttonColors(containerColor = Farben.Todo),
-        ) { Text("Dazu") }
+        Button(onClick = senden, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Farben.Todo)) { Text("Dazu") }
     }
 }

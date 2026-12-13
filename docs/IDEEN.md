@@ -24,24 +24,25 @@ Anmeldung: Profil wählen und Passwort einmal eingeben, die App speichert es mit
 
 Ideen für später: Vorschaubilder in der Liste (braucht Bildbibliothek), Markieren einzelner Sätze statt ganzer Absätze, „Als To-do“ aus einer Notiz (mit Paket 3).
 
-### Paket 3: Microsoft To Do
-Modul `:feature:todo`, eigener Thread. Anmeldung mit OAuth 2.0 und PKCE im Chrome-Tab (statt MSAL,
-von Lukas entschieden am 13.12.2026), Listen und fällige Aufgaben über Microsoft Graph.
-Voraussetzung: App-Registrierung im Microsoft-Entra-Portal („Nur persönliche Microsoft-Konten“,
-Plattform „Mobile und Desktop“, Umleitung `at.lukas.sbhome://todo`, Graph delegiert `Tasks.ReadWrite`
-und `offline_access`). Seit Juni 2024 braucht das ein eigenes Verzeichnis (Tenant), z. B. über ein
-kostenloses Azure-Konto. Die Client-ID kommt nach `android/feature/todo/build.gradle.kts`.
-1. `feat/todo` – Modul in der Leiste: Anmeldung, Reiter „Fällig“ über alle Listen und je Liste,
-   Abhaken mit „Rückgängig“, neue Aufgabe (unter „Fällig“ mit heute als Datum), Karte auf „Heute“.
-   Bleibt ausgeblendet, solange die Client-ID fehlt. Mit der Client-ID kommt `neu/feat-todo.txt` dazu.
+### Paket 3: To-do am Heimserver
+Eigene To-do am Pi statt Microsoft To Do (Entra geht vorerst nicht). Mockup:
+https://claude.ai/artifact/Gtc5cMoCf2bmpmqsKii2Z5, Plan: https://claude.ai/artifact/DMaLRukv1vVYoz8w2dLMfj
+(von Lukas am 13.12.2026 beantwortet). Offline über den Abgleich in core:daten. Gesendet werden nur
+geänderte Felder, so gewinnt pro Feld die letzte Änderung am Pi. Sammlungen und Hook für den Pi liegen in
+`server/pocketbase/`.
+1. `feat/todo-listen` – Speicher am Handy, Abgleich, Übersicht „Meine Listen“ und „Geteilt“, Liste anlegen,
+   umbenennen, teilen, löschen, Aufgaben anlegen, abhaken mit „Rückgängig“, löschen (lange drücken).
+2. `feat/todo-detail` – Detailseite: Schritte, Beschreibung, Fällig, Wichtig, Zuständig.
+3. `feat/todo-wiederholen` – Wiederholung „nach Plan“ oder „ab Erledigen“, erledigte Kopie beim Abhaken.
+4. `feat/todo-mein-tag` – Mein Tag, Wichtig, Geplant, Mein Tag auf „Heute“ (Sammlung `todo_mein_tag`).
+5. `feat/todo-erinnerung` – Erinnerungen mit „Erledigt“-Knopf.
+
+Die Microsoft-Anbindung (PR 7) liegt ausgeblendet im Paket `todo.microsoft`. Eher nicht gebraucht, aber offen.
 
 Wünsche an Hülle und core:
 - Abhaken direkt auf „Heute“: `HeuteKarte` bräuchte Zeilen mit Aktion (z. B. `aktionen: List<KartenZeile>`).
-  Bis dahin öffnet die Karte den Reiter „Fällig“.
-
-Ideen für später: Erinnerungen und Wiederholungen anzeigen, Teilaufgaben (checklistItems),
-Aufgabe aus einer Leseliste-Notiz, Abgleich im Hintergrund mit Speicher am Handy (offline),
-Haushaltsliste gemeinsam mit Juliane (geteilte Liste in To Do).
+- Eine gemeinsame Anmeldung am Heimserver in core (Passwort einmal für alle Module). To-do und Leseliste
+  haben bisher je eine eigene Anmeldeseite.
 
 ### Paket Hülle 1: Profile und Module je Profil
 Plan: https://claude.ai/artifact/Th8DrqHeRUzXVoJjYEx5Ff (von Lukas freigegeben am 13.12.2026).

@@ -1,11 +1,9 @@
-package at.lukas.sbhome.todo.ui
+package at.lukas.sbhome.todo.microsoft
 
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import at.lukas.sbhome.core.ui.ZIEL_MODUL
-import at.lukas.sbhome.todo.MicrosoftKonto
-import at.lukas.sbhome.todo.TodoLogik
 import at.lukas.sbhome.todo.TodoModul
 
 /**
@@ -18,7 +16,7 @@ class AnmeldeActivity : Activity() {
         val daten = intent?.data
         if (daten != null) {
             val werte = daten.queryParameterNames.associateWith { daten.getQueryParameter(it) }
-            MicrosoftKonto.rueckmeldung.value = TodoLogik.rueckmeldung(werte)
+            MicrosoftKonto.rueckmeldung.value = MicrosoftLogik.rueckmeldung(werte)
         }
         packageManager.getLaunchIntentForPackage(packageName)?.let { app ->
             app.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

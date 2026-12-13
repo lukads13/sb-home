@@ -2,119 +2,73 @@ package at.lukas.sbhome.todo
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 class TodoLogikTest {
-    private val wien = ZoneId.of("Europe/Vienna")
-    private val heute = LocalDate.of(2026, 12, 13)
-
-    @Test
-    fun challengeIstSha256AlsBase64Url() {
-        // Gegengerechnet mit Python: urlsafe_b64encode(sha256(verifier)) ohne „=“
-        assertEquals(
-            "_1e7_OHsrxGdpwzaECTFu6a705nwto-7UWHHmm2MvHA",
-            TodoLogik.challenge("dBjftJeZ4CVP-1B5jWj6rVrGcnTj2nJ2"),
+    private val heute = LocalDate.of(2026, 12, 15)
+    private val t0 = Instant.parse("2026-12-01T08:00:00Z")
+    private fun a(id: String, faellig: LocalDate? = null, erledigt: Boolean = false, minuten: Long = 0, am: Long? = null) =
+        Aufgabe(
+            id = id, liste = "l1", titel = id, faellig = faellig, erledigt = erledigt,
+            erledigtAm = am?.let { t0.plusSeconds(it) }, erstelltAm = t0.plusSeconds(minuten * 60),
         )
-    }
 
     @Test
-    fun verifierHatGueltigeLaengeUndIstZufaellig() {
-        val a = TodoLogik.verifier()
-        assertTrue(a.length in 43..128)
-        assertTrue(a.all { it.isLetterOrDigit() || it == '-' || it == '_' })
-        assertNotEquals(a, TodoLogik.verifier())
-    }
-
-    @Test
-    fun anmeldeAdresseEnthaeltAllesNoetige() {
-        val url = TodoLogik.anmeldeAdresse("abc-123", "CH", "ST")
-        assertTrue(url.startsWith("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?"))
-        assertTrue(url.contains("client_id=abc-123"))
-        assertTrue(url.contains("redirect_uri=at.lukas.sbhome%3A%2F%2Ftodo"))
-        assertTrue(url.contains("scope=Tasks.ReadWrite%20offline_access"))
-        assertTrue(url.contains("code_challenge=CH&code_challenge_method=S256"))
-        assertTrue(url.contains("state=ST"))
-    }
-
-    @Test
-    fun tokenMitPufferVorAblauf() {
-        val t = TodoLogik.tokenLesen("""{"access_token":"A","refresh_token":"R","expires_in":3600}""", jetzt = 1_000)
-        assertEquals("A", t.zugang)
-        assertEquals("R", t.erneuern)
-        assertEquals(1_000 + 3_540_000L, t.ablauf)
-    }
-
-    @Test
-    fun tokenOhneNeuenRefreshTokenBehaeltDenAlten() {
-        val t = TodoLogik.tokenLesen("""{"access_token":"A","expires_in":"60"}""", jetzt = 0, altesErneuern = "ALT")
-        assertEquals("ALT", t.erneuern)
-        assertEquals(0L, t.ablauf)
-    }
-
-    @Test
-    fun abgelaufeneAnmeldungErkennen() {
-        assertTrue(TodoLogik.istAbgelaufen("""{"error":"invalid_grant","error_description":"AADSTS70008"}"""))
-        assertFalse(TodoLogik.istAbgelaufen("""{"error":"temporarily_unavailable"}"""))
-        assertFalse(TodoLogik.istAbgelaufen("<html>Fehler</html>"))
-    }
-
-    @Test
-    fun listenLesen() {
-        val listen = TodoLogik.listenLesen(
-            """{"value":[
-              {"id":"L1","displayName":"Aufgaben","wellknownListName":"defaultList"},
-              {"id":"L2","displayName":"Haushalt","wellknownListName":"none"}]}""",
+    fun uebersichtTrenntUndSortiert() {
+        val u = TodoLogik.uebersicht(
+            listOf(
+                Liste("1", "Haushalt", "u1", true, 1),
+                Liste("2", "Arbeit", "u1", false, 2),
+                Liste("3", "Aufgaben", "u1", false, 0),
+                Liste("4", "Einkauf", "u2", true, 0),
+            ),
         )
-        assertEquals(listOf(TodoListe("L1", "Aufgaben", true), TodoListe("L2", "Haushalt", false)), listen)
+        assertEquals(listOf("3", "2"), u.meine.map { it.id })
+        assertEquals(listOf("4", "1"), u.geteilt.map { it.id })
     }
 
     @Test
-    fun aufgabenLesenMitDatumUndWichtigkeit() {
-        val a = TodoLogik.aufgabenLesen(
-            """{"value":[
-              {"id":"T1","title":" Müll raus ","status":"notStarted","importance":"high",
-               "dueDateTime":{"dateTime":"2026-12-12T23:00:00.0000000","timeZone":"UTC"}},
-              {"id":"T2","title":"Fertig","status":"completed"},
-              {"id":"T3","title":"","status":"inProgress","importance":"normal"}]}""",
-            liste = "L2",
-            zone = wien,
+    fun offenMitDatumZuerstDannNachAnlegen() {
+        val liste = listOf(
+            a("ohne1", minuten = 1),
+            a("morgen", heute.plusDays(1)),
+            a("fertig", erledigt = true),
+            a("alt", heute.minusDays(2)),
+            a("ohne0", minuten = 0),
+            a("andere").copy(liste = "l2"),
         )
-        assertEquals(2, a.size)
-        assertEquals(Aufgabe("T1", "L2", "Müll raus", heute, wichtig = true), a[0])
-        assertEquals("(ohne Titel)", a[1].titel)
-        assertNull(a[1].faellig)
+        assertEquals(listOf("alt", "morgen", "ohne0", "ohne1"), TodoLogik.offen(liste, "l1").map { it.id })
+        assertEquals(4, TodoLogik.anzahlOffen(liste, "l1"))
     }
 
     @Test
-    fun datumMitMitternachtInUtcBleibtDerselbeTag() {
-        val due = kotlinx.serialization.json.Json.parseToJsonElement(
-            """{"dateTime":"2026-12-13T00:00:00.0000000","timeZone":"UTC"}""",
-        ) as kotlinx.serialization.json.JsonObject
-        assertEquals(heute, TodoLogik.datum(due, wien))
+    fun erledigtZuletztOben() {
+        val liste = listOf(a("x", erledigt = true, am = 10), a("y", erledigt = true, am = 50), a("z"))
+        assertEquals(listOf("y", "x"), TodoLogik.erledigt(liste, "l1").map { it.id })
     }
 
     @Test
-    fun naechsteSeite() {
-        assertEquals("https://x/next", TodoLogik.naechsteSeite("""{"value":[],"@odata.nextLink":"https://x/next"}"""))
-        assertNull(TodoLogik.naechsteSeite("""{"value":[]}"""))
+    fun abhakenUndWiederOeffnen() {
+        val jetzt = Instant.parse("2026-12-15T18:00:00Z")
+        val fertig = TodoLogik.abhaken(a("x"), true, jetzt)
+        assertTrue(fertig.erledigt)
+        assertEquals(jetzt, fertig.erledigtAm)
+        val offen = TodoLogik.abhaken(fertig, false, jetzt)
+        assertFalse(offen.erledigt)
+        assertNull(offen.erledigtAm)
     }
 
     @Test
-    fun faelligFiltertUndSortiert() {
-        val a = listOf(
-            Aufgabe("1", "L", "morgen", heute.plusDays(1), false),
-            Aufgabe("2", "L", "heute b", heute, false),
-            Aufgabe("3", "L", "heute a wichtig", heute, true),
-            Aufgabe("4", "L", "alt", heute.minusDays(3), false),
-            Aufgabe("5", "L", "ohne", null, true),
-        )
-        assertEquals(listOf("4", "3", "2"), TodoLogik.faellig(a, heute).map { it.id })
-        assertEquals(listOf("4", "3", "2", "1", "5"), TodoLogik.sortiert(a).map { it.id })
+    fun reihenfolgeUndTeilen() {
+        assertEquals(0, TodoLogik.naechsteReihenfolge(emptyList()))
+        assertEquals(4, TodoLogik.naechsteReihenfolge(listOf(Liste("1", "a", "u", false, 3))))
+        assertTrue(TodoLogik.darfTeilenAendern(Liste("1", "a", "u1", true), "u1"))
+        assertFalse(TodoLogik.darfTeilenAendern(Liste("1", "a", "u1", true), "u2"))
+        assertTrue(TodoLogik.darfTeilenAendern(Liste("1", "a", "", true), null))
     }
 
     @Test
@@ -122,24 +76,7 @@ class TodoLogikTest {
         assertEquals("Heute", TodoLogik.faelligText(heute, heute))
         assertEquals("Morgen", TodoLogik.faelligText(heute.plusDays(1), heute))
         assertEquals("Gestern", TodoLogik.faelligText(heute.minusDays(1), heute))
-        assertEquals("seit 4 Tagen", TodoLogik.faelligText(heute.minusDays(4), heute))
-        assertEquals("Di., 15.12.", TodoLogik.faelligText(heute.plusDays(2), heute))
-    }
-
-    @Test
-    fun neueAufgabeUndStatus() {
-        assertEquals("""{"title":"Brot"}""", TodoLogik.neueAufgabe(" Brot ", null, wien))
-        assertEquals(
-            """{"title":"Brot","dueDateTime":{"dateTime":"2026-12-13T00:00:00","timeZone":"Europe/Vienna"}}""",
-            TodoLogik.neueAufgabe("Brot", heute, wien),
-        )
-        assertEquals("""{"status":"completed"}""", TodoLogik.statusAenderung(true))
-        assertEquals("""{"status":"notStarted"}""", TodoLogik.statusAenderung(false))
-    }
-
-    @Test
-    fun rueckmeldungLesen() {
-        assertEquals(TodoLogik.Rueckmeldung("C", "S", null), TodoLogik.rueckmeldung(mapOf("code" to "C", "state" to "S")))
-        assertEquals("Abgebrochen", TodoLogik.rueckmeldung(mapOf("error" to "access_denied", "error_description" to "Abgebrochen")).fehler)
+        assertEquals("Seit 3 Tagen", TodoLogik.faelligText(heute.minusDays(3), heute))
+        assertEquals("Sa., 19.12.", TodoLogik.faelligText(heute.plusDays(4), heute))
     }
 }
