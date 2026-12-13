@@ -27,7 +27,7 @@ Ideen für später: Vorschaubilder in der Liste (braucht Bildbibliothek), Markie
 
 ### Paket 3: Microsoft To Do
 Modul `:feature:todo`, eigener Thread. Anmeldung mit OAuth 2.0 und PKCE im Chrome-Tab (statt MSAL,
-Entscheidung von Lukas steht aus), Listen und fällige Aufgaben über Microsoft Graph.
+von Lukas entschieden am 13.12.2026), Listen und fällige Aufgaben über Microsoft Graph.
 Voraussetzung: App-Registrierung im Microsoft-Entra-Portal („Nur persönliche Microsoft-Konten“,
 Plattform „Mobile und Desktop“, Umleitung `at.lukas.sbhome://todo`, Graph delegiert `Tasks.ReadWrite`
 und `offline_access`). Seit Juni 2024 braucht das ein eigenes Verzeichnis (Tenant), z. B. über ein
