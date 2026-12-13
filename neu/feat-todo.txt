@@ -1,2 +1,0 @@
-Neu: To-do mit Microsoft To Do. Einmal anmelden, dann siehst du alles Fällige und deine Listen, kannst abhaken und Aufgaben anlegen.
-Auf „Heute“ zeigt eine Karte, was heute fällig ist.

@@ -27,6 +27,8 @@ object TodoModul : SbModul {
     override val symbol = Symbole.Haken
     override val farbe = Farben.Todo
     override val platz = Platz.Leiste
+    /** Ausgeblendet, bis die Client-ID der Microsoft-Registrierung eingetragen ist. */
+    override val sichtbar: Boolean get() = MicrosoftKonto.CLIENT_ID.isNotBlank()
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {

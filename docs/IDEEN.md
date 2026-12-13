@@ -34,6 +34,7 @@ und `offline_access`). Seit Juni 2024 braucht das ein eigenes Verzeichnis (Tenan
 kostenloses Azure-Konto. Die Client-ID kommt nach `android/feature/todo/build.gradle.kts`.
 1. `feat/todo` – Modul in der Leiste: Anmeldung, Reiter „Fällig“ über alle Listen und je Liste,
    Abhaken mit „Rückgängig“, neue Aufgabe (unter „Fällig“ mit heute als Datum), Karte auf „Heute“.
+   Bleibt ausgeblendet, solange die Client-ID fehlt. Mit der Client-ID kommt `neu/feat-todo.txt` dazu.
 
 Wünsche an Hülle und core:
 - Abhaken direkt auf „Heute“: `HeuteKarte` bräuchte Zeilen mit Aktion (z. B. `aktionen: List<KartenZeile>`).
