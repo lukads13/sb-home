@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":core:daten"))
     implementation(project(":feature:kalender"))
     implementation(project(":feature:leseliste"))
+    implementation(project(":feature:todo"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

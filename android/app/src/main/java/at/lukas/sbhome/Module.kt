@@ -17,6 +17,7 @@ import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.KalenderModul
 import at.lukas.sbhome.leseliste.LeselisteModul
+import at.lukas.sbhome.todo.TodoModul
 
 /**
  * Alle eingebauten Module, in der Reihenfolge der Leiste und von „Mehr“.
@@ -24,7 +25,7 @@ import at.lukas.sbhome.leseliste.LeselisteModul
  */
 val alleModule: List<SbModul> = listOf(
     PlatzhalterModul("fotos", "Fotos", Symbole.Bild, Farben.Fotos, "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein."),
-    PlatzhalterModul("todo", "To-do", Symbole.Haken, Farben.Todo, "Hier kommen deine Listen aus Microsoft To Do hin. Das ist der nächste Schritt."),
+    TodoModul,
     KalenderModul,
     LeselisteModul,
 )

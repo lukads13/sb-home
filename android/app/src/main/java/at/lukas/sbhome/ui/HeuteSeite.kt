@@ -137,12 +137,6 @@ fun HeuteSeite(
                 }
                 HorizontalDivider(color = Farben.Linie)
             }
-
-            ModulVorschau(
-                farbe = Farben.Todo,
-                titel = "To-do",
-                text = "Microsoft To Do wird im nächsten Schritt verbunden. Dann stehen deine fälligen Aufgaben hier zum Abhaken.",
-            )
         }
     }
 }
