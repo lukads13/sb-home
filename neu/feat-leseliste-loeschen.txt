@@ -1,0 +1,1 @@
+Leseliste: Einträge lassen sich löschen. Lange drücken oder „⋯“, dann „Löschen“. Der Eintrag verschwindet am Handy und beim nächsten Abgleich auch am Heimserver.

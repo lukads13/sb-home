@@ -91,6 +91,23 @@ class LeseSpeicher private constructor(context: Context) :
         geaendert()
     }
 
+    /** Löscht einen Eintrag am Handy samt Notiz und gespeichertem Artikel. Gibt die Id der Notiz zurück, falls es eine gab. */
+    suspend fun eintragLoeschen(id: String): String? = withContext(Dispatchers.IO) {
+        val db = writableDatabase
+        val notiz = db.rawQuery("SELECT id FROM notizen WHERE eintrag = ?", arrayOf(id)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        db.beginTransaction()
+        try {
+            db.delete("notizen", "eintrag = ?", arrayOf(id))
+            db.delete("artikel", "eintrag = ?", arrayOf(id))
+            db.delete("eintraege", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        geaendert()
+        notiz
+    }
+
     private fun eintragAus(c: Cursor) = Eintrag(
         id = c.text("id"), url = c.text("url"), titel = c.text("titel"), seite = c.text("seite"),
         art = c.text("art"), kategorie = c.text("kategorie"), status = c.text("status"),

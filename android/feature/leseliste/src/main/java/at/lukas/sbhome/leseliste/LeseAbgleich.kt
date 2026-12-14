@@ -94,6 +94,13 @@ class LeseAbgleich(context: Context) : Abgleicher {
             else HeimserverAbgleich.aendern(context, EINTRAEGE, e.id, if (e.neu) Art.Anlegen else Art.Aendern, LeseLogik.eintragFelder(e, besitzer))
         }
 
+        /** Löscht einen Eintrag am Handy und, beim nächsten Abgleich, am Heimserver (erst die Notiz, dann den Eintrag). */
+        suspend fun eintragLoeschen(context: Context, e: Eintrag) {
+            val notiz = LeseSpeicher.von(context).eintragLoeschen(e.id)
+            if (notiz != null) HeimserverAbgleich.aendern(context, NOTIZEN, notiz, Art.Loeschen)
+            HeimserverAbgleich.aendern(context, EINTRAEGE, e.id, Art.Loeschen)
+        }
+
         suspend fun notizAendern(context: Context, n: Notiz) {
             val speicher = LeseSpeicher.von(context)
             speicher.notizAendern(n)
