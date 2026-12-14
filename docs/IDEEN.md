@@ -5,6 +5,8 @@
 - Foto-App als Modul übernehmen.
 - Kalender: Termine anlegen, Wochenansicht.
 - Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück.
+- Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
+- Leseliste (Wunsch 14.12.): Mehrfachauswahl, um mehrere Einträge auf einmal abzuhaken, Status oder Kategorie zu ändern oder zu löschen.
 
 ## Push-Backlog
 
