@@ -1,0 +1,1 @@
+Neu: Wiederkehrende Aufgaben im To-do. Täglich, wochentags, wöchentlich an bestimmten Tagen, monatlich oder jährlich, wahlweise nach Plan oder ab dem Abhaken. Beim Abhaken rückt die Aufgabe auf den nächsten Termin.

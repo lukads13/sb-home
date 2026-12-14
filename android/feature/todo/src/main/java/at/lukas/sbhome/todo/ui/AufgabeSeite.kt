@@ -56,6 +56,8 @@ import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
 import at.lukas.sbhome.todo.TodoLogik
+import at.lukas.sbhome.todo.WiederholLogik
+import at.lukas.sbhome.todo.Wiederholung
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -67,7 +69,24 @@ import java.time.ZoneOffset
 internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: TodoViewModel) {
     val heute = LocalDate.now()
     var loeschen by rememberSaveable { mutableStateOf(false) }
+    var wiederholen by rememberSaveable(a.id) { mutableStateOf(false) }
     val aendern: ((Aufgabe) -> Aufgabe) -> Unit = { vm.aufgabeAendern(a.id, it) }
+
+    if (wiederholen) {
+        WiederholenSeite(
+            a,
+            speichern = { w ->
+                aendern {
+                    it.copy(
+                        wiederholung = w?.json(),
+                        faellig = if (w != null && it.faellig == null) WiederholLogik.startTermin(w, heute) else it.faellig,
+                    )
+                }
+            },
+            zurueck = { wiederholen = false },
+        )
+        return
+    }
 
     if (loeschen) {
         AlertDialog(
@@ -95,6 +114,12 @@ internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: 
         Schritte(a, aendern)
         Trenner()
         Faellig(a, heute, aendern)
+        Eigenschaft(
+            titel = "Wiederholen",
+            wert = Wiederholung.aus(a.wiederholung)?.let { WiederholLogik.text(it) } ?: "Nicht wiederholen",
+            onClick = { wiederholen = true },
+            links = { Text("↻", style = MaterialTheme.typography.titleLarge, color = Farben.Tinte) },
+        )
         if (l.geteilt || a.zustaendig != null) Zustaendig(a, aendern)
         Trenner()
         Beschreibung(a, vm)

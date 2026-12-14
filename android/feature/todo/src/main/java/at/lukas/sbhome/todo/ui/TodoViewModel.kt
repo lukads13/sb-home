@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 
 /** Was die Seite neben dem Stand am Handy braucht. */
 data class TodoAnsicht(
@@ -41,6 +42,8 @@ data class TodoAnsicht(
     val ich: String? = null,
     /** Gerade abgehakt, für „Rückgängig“. */
     val zuletztErledigt: Aufgabe? = null,
+    /** Erledigte Kopie, falls die zuletzt abgehakte Aufgabe wiederkehrend war. */
+    val zuletztKopie: String? = null,
 )
 
 data class TodoZustand(
@@ -138,18 +141,29 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun abhaken(a: Aufgabe) {
         val erledigt = !a.erledigt
-        ansicht.update { it.copy(zuletztErledigt = if (erledigt) a else null) }
-        val jetzt = Instant.now()
-        aufgabeAendern(a.id) { TodoLogik.abhaken(it, erledigt, jetzt) }
+        ansicht.update { it.copy(zuletztErledigt = if (erledigt) a else null, zuletztKopie = null) }
+        viewModelScope.launch {
+            val kopie = aenderungen.abhaken(a.id, Instant.now(), LocalDate.now())
+            if (kopie != null) ansicht.update { if (it.zuletztErledigt?.id == a.id) it.copy(zuletztKopie = kopie) else it }
+        }
     }
 
+    /** Macht das letzte Abhaken rückgängig; bei wiederkehrenden Aufgaben verschwindet die Kopie, und Termin und Schritte kommen zurück. */
     fun rueckgaengig() {
         val a = ansicht.value.zuletztErledigt ?: return
-        ansicht.update { it.copy(zuletztErledigt = null) }
-        aufgabeAendern(a.id) { it.copy(erledigt = a.erledigt, erledigtAm = a.erledigtAm) }
+        val kopie = ansicht.value.zuletztKopie
+        ansicht.update { it.copy(zuletztErledigt = null, zuletztKopie = null) }
+        viewModelScope.launch {
+            if (kopie != null) {
+                aenderungen.aufgabeLoeschen(kopie)
+                aenderungen.aufgabeAendern(a.id) { it.copy(faellig = a.faellig, schritte = a.schritte, erledigt = false, erledigtAm = null) }
+            } else {
+                aenderungen.aufgabeAendern(a.id) { it.copy(erledigt = a.erledigt, erledigtAm = a.erledigtAm) }
+            }
+        }
     }
 
-    fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null) }
+    fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null, zuletztKopie = null) }
 
     fun aufgabeLoeschen(a: Aufgabe) {
         if (ansicht.value.offeneAufgabe == a.id) aufgabeOeffnen(null)

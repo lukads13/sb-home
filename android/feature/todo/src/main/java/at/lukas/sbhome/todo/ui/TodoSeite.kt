@@ -321,7 +321,7 @@ private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, oeffnen: () -> Unit, abha
             if (!a.erledigt && a.faellig != null) {
                 val ueberfaellig = a.faellig.isBefore(heute)
                 Text(
-                    TodoLogik.faelligText(a.faellig, heute),
+                    TodoLogik.faelligText(a.faellig, heute) + if (a.wiederholung != null) "  ↻" else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = when {
                         ueberfaellig -> Farben.Kalender
