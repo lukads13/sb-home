@@ -1,29 +1,39 @@
 package at.lukas.sbhome.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** Text der Leiste aus Entwurf D2, je nach Zahl wartender Änderungen. */
+/** Kurzer Text des Offline-Streifens, je nach Zahl wartender Änderungen. */
 fun nichtErreichbarText(wartend: Int): String = when (wartend) {
-    0 -> "Heimserver nicht erreichbar. Du arbeitest mit dem Stand am Handy."
-    1 -> "Heimserver nicht erreichbar. 1 Änderung wird später abgeglichen."
-    else -> "Heimserver nicht erreichbar. $wartend Änderungen werden später abgeglichen."
+    0 -> "Offline · du arbeitest am Handy"
+    1 -> "Offline · 1 Änderung wartet"
+    else -> "Offline · $wartend Änderungen warten"
 }
 
 /**
- * Leiste für den Abgleich mit dem Heimserver (Entwurf D2): ein Ladebalken, solange er läuft,
- * und ein gelber Hinweis mit „Nochmal“, wenn der Pi nicht erreichbar war. Sonst nichts.
+ * Abgleich mit dem Heimserver (Entwurf D2), bewusst unauffällig: ein dünner Ladebalken, solange er
+ * läuft, und ein schmaler Streifen „Offline“, wenn der Pi nicht erreichbar war. Antippen versucht es
+ * nochmal. Sonst nichts.
  */
 @Composable
 fun HeimserverLeiste(
@@ -35,13 +45,24 @@ fun HeimserverLeiste(
     farbe: Color = Farben.Tinte,
 ) {
     when {
-        laeuft -> LinearProgressIndicator(modifier.fillMaxWidth(), color = farbe)
+        laeuft -> LinearProgressIndicator(modifier.fillMaxWidth().height(2.dp), color = farbe, trackColor = Color.Transparent)
         nichtErreichbar -> Row(
-            modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp),
+            modifier
+                .fillMaxWidth()
+                .background(Farben.Warnung.copy(alpha = 0.45f))
+                .clickable(onClickLabel = "Nochmal versuchen", role = Role.Button, onClick = nochmal)
+                .padding(horizontal = 20.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(nichtErreichbarText(wartend), style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, modifier = Modifier.weight(1f))
-            TextButton(onClick = nochmal) { Text("Nochmal", color = Farben.Tinte) }
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Farben.TextLeise))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                nichtErreichbarText(wartend),
+                style = MaterialTheme.typography.labelSmall,
+                color = Farben.Tinte,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

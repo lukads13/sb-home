@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +47,7 @@ fun ModuleAnpassenSeite(
 ) {
     val nachId = module.associateBy { it.id }
     Column(modifier.fillMaxSize()) {
-        Kopf("Module anpassen")
+        Kopf("Module anpassen", zurueck = fertig)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -71,7 +70,6 @@ fun ModuleAnpassenSeite(
             anordnung.mehr.forEach { id -> nachId[id]?.let { AnpassenZeile(it, anordnung, aendern) } }
             if (anordnung.aus.isNotEmpty()) Text("Ausgeblendet", style = MaterialTheme.typography.titleLarge)
             anordnung.aus.forEach { id -> nachId[id]?.let { AnpassenZeile(it, anordnung, aendern) } }
-            TextButton(onClick = fertig) { Text("Fertig") }
         }
     }
 }
