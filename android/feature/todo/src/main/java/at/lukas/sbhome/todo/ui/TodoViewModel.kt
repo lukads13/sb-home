@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 
 /** Was die Seite neben dem Stand am Handy braucht. */
 data class TodoAnsicht(
@@ -36,9 +37,13 @@ data class TodoAnsicht(
     val anmeldungLaeuft: Boolean = false,
     val anmeldeFehler: String? = null,
     val offeneListe: String? = null,
+    /** Aufgabe, deren Detailseite offen ist. */
+    val offeneAufgabe: String? = null,
     val ich: String? = null,
     /** Gerade abgehakt, für „Rückgängig“. */
     val zuletztErledigt: Aufgabe? = null,
+    /** Erledigte Kopie, falls die zuletzt abgehakte Aufgabe wiederkehrend war. */
+    val zuletztKopie: String? = null,
 )
 
 data class TodoZustand(
@@ -99,7 +104,14 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, zuletztErledigt = null) }
+    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, offeneAufgabe = null, zuletztErledigt = null) }
+
+    fun aufgabeOeffnen(id: String?) = ansicht.update { it.copy(offeneAufgabe = id, zuletztErledigt = null) }
+
+    /** Änderung aus der Detailseite; geht immer vom gespeicherten Stand aus. */
+    fun aufgabeAendern(id: String, aendern: (Aufgabe) -> Aufgabe) {
+        viewModelScope.launch { aenderungen.aufgabeAendern(id, aendern) }
+    }
 
     fun listeAnlegen(name: String, geteilt: Boolean) {
         if (name.isBlank()) return
@@ -129,19 +141,32 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun abhaken(a: Aufgabe) {
         val erledigt = !a.erledigt
-        ansicht.update { it.copy(zuletztErledigt = if (erledigt) a else null) }
-        viewModelScope.launch { aenderungen.aufgabeAendern(TodoLogik.abhaken(a, erledigt, Instant.now())) }
+        ansicht.update { it.copy(zuletztErledigt = if (erledigt) a else null, zuletztKopie = null) }
+        viewModelScope.launch {
+            val kopie = aenderungen.abhaken(a.id, Instant.now(), LocalDate.now())
+            if (kopie != null) ansicht.update { if (it.zuletztErledigt?.id == a.id) it.copy(zuletztKopie = kopie) else it }
+        }
     }
 
+    /** Macht das letzte Abhaken rückgängig; bei wiederkehrenden Aufgaben verschwindet die Kopie, und Termin und Schritte kommen zurück. */
     fun rueckgaengig() {
         val a = ansicht.value.zuletztErledigt ?: return
-        ansicht.update { it.copy(zuletztErledigt = null) }
-        viewModelScope.launch { aenderungen.aufgabeAendern(a) }
+        val kopie = ansicht.value.zuletztKopie
+        ansicht.update { it.copy(zuletztErledigt = null, zuletztKopie = null) }
+        viewModelScope.launch {
+            if (kopie != null) {
+                aenderungen.aufgabeLoeschen(kopie)
+                aenderungen.aufgabeAendern(a.id) { it.copy(faellig = a.faellig, schritte = a.schritte, erledigt = false, erledigtAm = null) }
+            } else {
+                aenderungen.aufgabeAendern(a.id) { it.copy(erledigt = a.erledigt, erledigtAm = a.erledigtAm) }
+            }
+        }
     }
 
-    fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null) }
+    fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null, zuletztKopie = null) }
 
     fun aufgabeLoeschen(a: Aufgabe) {
+        if (ansicht.value.offeneAufgabe == a.id) aufgabeOeffnen(null)
         viewModelScope.launch { aenderungen.aufgabeLoeschen(a) }
     }
 }

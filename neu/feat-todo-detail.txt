@@ -1,0 +1,1 @@
+Neu: Detailseite im To-do. Aufgabe antippen, dann Schritte abhaken, Fälligkeit, Stern, Zuständig und Beschreibung setzen, auch ohne Netz.

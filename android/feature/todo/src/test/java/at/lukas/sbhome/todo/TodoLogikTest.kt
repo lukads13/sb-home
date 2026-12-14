@@ -79,4 +79,40 @@ class TodoLogikTest {
         assertEquals("Seit 3 Tagen", TodoLogik.faelligText(heute.minusDays(3), heute))
         assertEquals("Sa., 19.12.", TodoLogik.faelligText(heute.plusDays(4), heute))
     }
+
+    @Test
+    fun schritte() {
+        var x = TodoLogik.schrittDazu(a("x"), "  Restmüll ")
+        x = TodoLogik.schrittDazu(x, "   ")
+        x = TodoLogik.schrittDazu(x, "Papier")
+        assertEquals(listOf("Restmüll", "Papier"), x.schritte.map { it.text })
+        assertEquals("0 von 2", TodoLogik.schrittStand(x.schritte))
+        x = TodoLogik.schrittUmschalten(x, 1)
+        assertEquals("1 von 2", TodoLogik.schrittStand(x.schritte))
+        assertTrue(x.schritte[1].erledigt)
+        x = TodoLogik.schrittWeg(x, 0)
+        assertEquals(listOf(Schritt("Papier", true)), x.schritte)
+        assertEquals("", TodoLogik.schrittStand(emptyList()))
+    }
+
+    @Test
+    fun schnellwahlUndLangtext() {
+        // heute ist Dienstag, 15.12.2026
+        val w = TodoLogik.schnellwahl(heute)
+        assertEquals(listOf(heute, heute.plusDays(1), LocalDate.of(2026, 12, 21)), w.map { it.datum })
+        // Am Sonntag ist „nächste Woche“ der Montag danach
+        assertEquals(LocalDate.of(2026, 12, 21), TodoLogik.schnellwahl(LocalDate.of(2026, 12, 20))[2].datum)
+        assertEquals("Heute, Di., 15.12.", TodoLogik.faelligLang(heute, heute))
+        assertEquals("Sa., 19.12.", TodoLogik.faelligLang(heute.plusDays(4), heute))
+        assertEquals("Seit 3 Tagen, Sa., 12.12.", TodoLogik.faelligLang(heute.minusDays(3), heute))
+    }
+
+    @Test
+    fun erstelltText() {
+        val wien = java.time.ZoneId.of("Europe/Vienna")
+        assertEquals("Erstellt am 2. Dezember", TodoLogik.erstelltText(Instant.parse("2026-12-02T10:00:00Z"), wien, heute))
+        // kurz vor Mitternacht UTC ist in Wien schon der nächste Tag, und ein anderes Jahr zeigt das Jahr
+        assertEquals("Erstellt am 1. Januar 2025", TodoLogik.erstelltText(Instant.parse("2024-12-31T23:30:00Z"), wien, heute))
+        assertNull(TodoLogik.erstelltText(Instant.EPOCH, wien, heute))
+    }
 }

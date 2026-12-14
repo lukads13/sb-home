@@ -4,7 +4,10 @@ import android.content.Context
 import at.lukas.sbhome.core.daten.AbgleichLogik
 import at.lukas.sbhome.core.daten.Art
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * Alle Änderungen am To-do laufen hier durch: zuerst in den Speicher am Handy (sofort sichtbar,
@@ -12,6 +15,7 @@ import java.time.Instant
  */
 class TodoAenderungen(private val context: Context) {
     private val speicher = TodoSpeicher.von(context)
+    private val sperre = Mutex()
 
     suspend fun listeAnlegen(name: String, geteilt: Boolean, reihenfolge: Int): Liste {
         val l = Liste(AbgleichLogik.neueId(), name.trim(), speicher.meta(TodoSpeicher.ICH).orEmpty(), geteilt, reihenfolge)
@@ -39,10 +43,31 @@ class TodoAenderungen(private val context: Context) {
 
     suspend fun aufgabeAnlegen(liste: String, titel: String, jetzt: Instant = Instant.now()): Aufgabe {
         val a = Aufgabe(id = AbgleichLogik.neueId(), liste = liste, titel = titel.trim(), erstelltAm = jetzt)
+        anlegen(a)
+        return a
+    }
+
+    private suspend fun anlegen(a: Aufgabe) {
         val felder = TodoJson.felder(a)
         speicher.uebernehmen(Sammlung.AUFGABEN, listOf(TodoJson.mitId(a.id, felder)), emptyList())
         HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, a.id, Art.Anlegen, felder)
-        return a
+    }
+
+    /**
+     * Hakt eine Aufgabe ab. Bei einer wiederkehrenden entsteht eine erledigte Kopie, und die Aufgabe
+     * rückt auf den nächsten Termin. Gibt die Id der Kopie zurück (für „Rückgängig“), sonst null.
+     */
+    suspend fun abhaken(id: String, jetzt: Instant, heute: LocalDate): String? = sperre.withLock {
+        val alt = speicher.roh(Sammlung.AUFGABEN, id)?.let { TodoJson.aufgabe(TodoJson.mitId(id, it)) } ?: return@withLock null
+        val w = Wiederholung.aus(alt.wiederholung)
+        if (w == null || alt.erledigt) {
+            aufgabeAendern(TodoLogik.abhaken(alt, !alt.erledigt, jetzt))
+            return@withLock null
+        }
+        val r = WiederholLogik.abhaken(alt, w, AbgleichLogik.neueId(), jetzt, heute)
+        anlegen(r.kopie)
+        aufgabeAendern(r.naechste)
+        r.kopie.id
     }
 
     /** Speichert die geänderte Aufgabe und schickt nur die geänderten Felder. */
@@ -55,9 +80,20 @@ class TodoAenderungen(private val context: Context) {
         HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, neu.id, Art.Aendern, diff)
     }
 
-    suspend fun aufgabeLoeschen(a: Aufgabe) {
-        speicher.uebernehmen(Sammlung.AUFGABEN, emptyList(), listOf(a.id))
-        HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, a.id, Art.Loeschen)
+    /**
+     * Ändert die Aufgabe ausgehend vom gespeicherten Stand. So überschreibt eine verzögert
+     * gespeicherte Beschreibung nicht den Stern, der inzwischen gesetzt wurde.
+     */
+    suspend fun aufgabeAendern(id: String, aendern: (Aufgabe) -> Aufgabe): Unit = sperre.withLock {
+        val alt = speicher.roh(Sammlung.AUFGABEN, id)?.let { TodoJson.aufgabe(TodoJson.mitId(id, it)) } ?: return@withLock
+        aufgabeAendern(aendern(alt))
+    }
+
+    suspend fun aufgabeLoeschen(a: Aufgabe) = aufgabeLoeschen(a.id)
+
+    suspend fun aufgabeLoeschen(id: String) {
+        speicher.uebernehmen(Sammlung.AUFGABEN, emptyList(), listOf(id))
+        HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, id, Art.Loeschen)
     }
 }
 
