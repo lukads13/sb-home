@@ -149,6 +149,11 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun kategorieAendern(e: Eintrag, kategorie: String) = gespeichertUndBald(e.copy(kategorie = kategorie))
 
+    fun loeschen(e: Eintrag) {
+        if (_zustand.value.offenerEintrag == e.id) lesenSchliessen()
+        viewModelScope.launch { LeseAbgleich.eintragLoeschen(getApplication(), e) }
+    }
+
     // ---------- Leseansicht ----------
 
     fun lesen(e: Eintrag) {

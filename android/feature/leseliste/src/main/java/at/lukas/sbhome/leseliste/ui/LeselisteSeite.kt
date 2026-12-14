@@ -124,6 +124,17 @@ private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtA
 }
 
 @Composable
+private fun LoeschenFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = nein,
+        title = { Text("Eintrag löschen?") },
+        text = { Text("„${LeseLogik.anzeigeTitel(e)}“ verschwindet aus der Leseliste, am Handy und am Heimserver, mit seiner Notiz.") },
+        confirmButton = { TextButton(onClick = ja) { Text("Löschen") } },
+        dismissButton = { TextButton(onClick = nein) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
 private fun AbmeldenFrage(wartend: Int, ja: () -> Unit, nein: () -> Unit) {
     AlertDialog(
         onDismissRequest = nein,
@@ -206,6 +217,10 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
     val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie)
     val erlaubnis = rememberErinnerungsErlaubnis()
     var kategorieFuer by remember { mutableStateOf<Eintrag?>(null) }
+    var loeschenFuer by remember { mutableStateOf<Eintrag?>(null) }
+    loeschenFuer?.let { e ->
+        LoeschenFrage(e, ja = { loeschenFuer = null; vm.loeschen(e) }, nein = { loeschenFuer = null })
+    }
 
     PrimaryTabRow(selectedTabIndex = z.status.ordinal, containerColor = Farben.Weiss, contentColor = Farben.Tinte) {
         Status.entries.forEach { s ->
@@ -282,6 +297,7 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
                     vm.statusAendern(e, s, wann)
                 },
                 kategorieAendern = { kategorieFuer = e },
+                loeschen = { loeschenFuer = e },
             )
             HorizontalDivider(color = Farben.Linie, modifier = Modifier.padding(start = 20.dp))
         }
@@ -337,6 +353,7 @@ private fun EintragZeile(
     lesen: () -> Unit,
     status: (Status, Wann?) -> Unit,
     kategorieAendern: () -> Unit,
+    loeschen: () -> Unit,
 ) {
     val uri = LocalUriHandler.current
     var menu by remember { mutableStateOf(false) }
@@ -384,6 +401,8 @@ private fun EintragZeile(
             }
             if (e.status != Status.Weiterverwenden.text) DropdownMenuItem(text = { Text("Nach „Weiterverwenden“") }, onClick = { menu = false; status(Status.Weiterverwenden, null) })
             if (e.status != Status.Gelesen.text) DropdownMenuItem(text = { Text("Nach „Gelesen“") }, onClick = { menu = false; status(Status.Gelesen, null) })
+            HorizontalDivider(color = Farben.Linie)
+            DropdownMenuItem(text = { Text("Löschen") }, onClick = { menu = false; loeschen() })
         }
     }
 }
