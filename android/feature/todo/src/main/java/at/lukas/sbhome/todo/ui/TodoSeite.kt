@@ -74,7 +74,10 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
     val z by vm.zustand.collectAsStateWithLifecycle()
     val a = z.ansicht
     val offen = a.offeneListe?.let { id -> z.stand.listen.firstOrNull { it.id == id } }
-    BackHandler(enabled = a.offeneListe != null) { vm.listeOeffnen(null) }
+    val aufgabe = a.offeneAufgabe?.let { id -> z.stand.aufgaben.firstOrNull { it.id == id } }
+    BackHandler(enabled = a.offeneListe != null) {
+        if (a.offeneAufgabe != null) vm.aufgabeOeffnen(null) else vm.listeOeffnen(null)
+    }
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
         when {
             !a.kontoGeprueft -> Kopf("To-do", null, zurueck)
@@ -82,6 +85,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
                 Kopf("To-do", null, zurueck)
                 Anmeldung(a, vm)
             }
+            offen != null && aufgabe != null -> AufgabeSeite(z, aufgabe, offen, vm)
             offen != null -> ListeSeite(z, offen, vm)
             else -> Uebersicht(z, vm, zurueck)
         }
@@ -89,7 +93,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
 }
 
 @Composable
-private fun Kopf(titel: String, unter: String?, zurueck: () -> Unit, rechts: @Composable () -> Unit = {}) {
+internal fun Kopf(titel: String, unter: String?, zurueck: () -> Unit, rechts: @Composable () -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().background(Farben.Tinte).statusBarsPadding()
             .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
@@ -107,7 +111,7 @@ private fun Kopf(titel: String, unter: String?, zurueck: () -> Unit, rechts: @Co
 }
 
 @Composable
-private fun Leiste(z: TodoZustand, vm: TodoViewModel) {
+internal fun Leiste(z: TodoZustand, vm: TodoViewModel) {
     HeimserverLeiste(
         laeuft = z.heimserver == HeimserverZustand.Laeuft,
         nichtErreichbar = z.heimserver == HeimserverZustand.NichtErreichbar,
@@ -279,14 +283,14 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (offen.isEmpty()) item { Leer("Alles erledigt. Neue Aufgaben kommen unten dazu.") }
-            items(offen, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
+            items(offen, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.aufgabeOeffnen(a.id) }, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
             if (erledigt.isNotEmpty()) {
                 item {
                     TextButton(onClick = { zeigeErledigt = !zeigeErledigt }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                         Text((if (zeigeErledigt) "▾ " else "▸ ") + "Erledigt (${erledigt.size})", color = Farben.TextLeise, style = MaterialTheme.typography.titleSmall)
                     }
                 }
-                if (zeigeErledigt) items(erledigt, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
+                if (zeigeErledigt) items(erledigt, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.aufgabeOeffnen(a.id) }, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
             }
         }
     }
@@ -308,9 +312,9 @@ private fun NameDialog(start: String, fertig: (String) -> Unit, abbrechen: () ->
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, abhaken: () -> Unit, loeschen: () -> Unit) {
+private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, oeffnen: () -> Unit, abhaken: () -> Unit, loeschen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = loeschen, onLongClickLabel = "Löschen")
+        Modifier.fillMaxWidth().combinedClickable(onClick = oeffnen, onClickLabel = "Details", onLongClick = loeschen, onLongClickLabel = "Löschen")
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -344,11 +348,10 @@ private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, abhaken: () -> Unit, loes
                 )
             }
         }
-        a.zustaendig?.let { name ->
-            Box(Modifier.size(26.dp).background(if (name == Profil.Juliane.anzeige) Farben.Leseliste else Farben.Fotos, CircleShape), contentAlignment = Alignment.Center) {
-                Text(name.take(1), color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
-            }
+        if (a.schritte.isNotEmpty()) {
+            Text(TodoLogik.schrittStand(a.schritte), style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(end = 8.dp))
         }
+        a.zustaendig?.let { Avatar(it) }
         if (a.wichtig) Text("★", color = Farben.Kalender, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
     }
     HorizontalDivider(color = Farben.Linie)

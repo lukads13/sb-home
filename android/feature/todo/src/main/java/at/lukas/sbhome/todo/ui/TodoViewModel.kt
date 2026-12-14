@@ -36,6 +36,8 @@ data class TodoAnsicht(
     val anmeldungLaeuft: Boolean = false,
     val anmeldeFehler: String? = null,
     val offeneListe: String? = null,
+    /** Aufgabe, deren Detailseite offen ist. */
+    val offeneAufgabe: String? = null,
     val ich: String? = null,
     /** Gerade abgehakt, für „Rückgängig“. */
     val zuletztErledigt: Aufgabe? = null,
@@ -99,7 +101,14 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, zuletztErledigt = null) }
+    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, offeneAufgabe = null, zuletztErledigt = null) }
+
+    fun aufgabeOeffnen(id: String?) = ansicht.update { it.copy(offeneAufgabe = id, zuletztErledigt = null) }
+
+    /** Änderung aus der Detailseite; geht immer vom gespeicherten Stand aus. */
+    fun aufgabeAendern(id: String, aendern: (Aufgabe) -> Aufgabe) {
+        viewModelScope.launch { aenderungen.aufgabeAendern(id, aendern) }
+    }
 
     fun listeAnlegen(name: String, geteilt: Boolean) {
         if (name.isBlank()) return
@@ -130,18 +139,20 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
     fun abhaken(a: Aufgabe) {
         val erledigt = !a.erledigt
         ansicht.update { it.copy(zuletztErledigt = if (erledigt) a else null) }
-        viewModelScope.launch { aenderungen.aufgabeAendern(TodoLogik.abhaken(a, erledigt, Instant.now())) }
+        val jetzt = Instant.now()
+        aufgabeAendern(a.id) { TodoLogik.abhaken(it, erledigt, jetzt) }
     }
 
     fun rueckgaengig() {
         val a = ansicht.value.zuletztErledigt ?: return
         ansicht.update { it.copy(zuletztErledigt = null) }
-        viewModelScope.launch { aenderungen.aufgabeAendern(a) }
+        aufgabeAendern(a.id) { it.copy(erledigt = a.erledigt, erledigtAm = a.erledigtAm) }
     }
 
     fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null) }
 
     fun aufgabeLoeschen(a: Aufgabe) {
+        if (ansicht.value.offeneAufgabe == a.id) aufgabeOeffnen(null)
         viewModelScope.launch { aenderungen.aufgabeLoeschen(a) }
     }
 }

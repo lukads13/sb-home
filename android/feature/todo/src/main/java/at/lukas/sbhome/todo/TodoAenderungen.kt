@@ -4,6 +4,8 @@ import android.content.Context
 import at.lukas.sbhome.core.daten.AbgleichLogik
 import at.lukas.sbhome.core.daten.Art
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 
 /**
@@ -12,6 +14,7 @@ import java.time.Instant
  */
 class TodoAenderungen(private val context: Context) {
     private val speicher = TodoSpeicher.von(context)
+    private val sperre = Mutex()
 
     suspend fun listeAnlegen(name: String, geteilt: Boolean, reihenfolge: Int): Liste {
         val l = Liste(AbgleichLogik.neueId(), name.trim(), speicher.meta(TodoSpeicher.ICH).orEmpty(), geteilt, reihenfolge)
@@ -53,6 +56,15 @@ class TodoAenderungen(private val context: Context) {
         if (diff.isEmpty()) return
         speicher.uebernehmen(Sammlung.AUFGABEN, listOf(TodoJson.mitId(neu.id, JsonMerge.ueber(alt, felder))), emptyList())
         HeimserverAbgleich.aendern(context, Sammlung.AUFGABEN, neu.id, Art.Aendern, diff)
+    }
+
+    /**
+     * Ändert die Aufgabe ausgehend vom gespeicherten Stand. So überschreibt eine verzögert
+     * gespeicherte Beschreibung nicht den Stern, der inzwischen gesetzt wurde.
+     */
+    suspend fun aufgabeAendern(id: String, aendern: (Aufgabe) -> Aufgabe): Unit = sperre.withLock {
+        val alt = speicher.roh(Sammlung.AUFGABEN, id)?.let { TodoJson.aufgabe(TodoJson.mitId(id, it)) } ?: return@withLock
+        aufgabeAendern(aendern(alt))
     }
 
     suspend fun aufgabeLoeschen(a: Aufgabe) {
