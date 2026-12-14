@@ -61,6 +61,7 @@ import at.lukas.sbhome.core.daten.HeimserverZustand
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeimserverLeiste
+import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
@@ -88,24 +89,6 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             offen != null && aufgabe != null -> AufgabeSeite(z, aufgabe, offen, vm)
             offen != null -> ListeSeite(z, offen, vm)
             else -> Uebersicht(z, vm, zurueck)
-        }
-    }
-}
-
-@Composable
-internal fun Kopf(titel: String, unter: String?, zurueck: () -> Unit, rechts: @Composable () -> Unit = {}) {
-    Column(
-        Modifier.fillMaxWidth().background(Farben.Tinte).statusBarsPadding()
-            .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = zurueck) { Icon(Symbole.Zurueck, contentDescription = "Zurück", tint = Farben.Weiss) }
-            Spacer(Modifier.weight(1f))
-            rechts()
-        }
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            Text(titel, color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (unter != null) Text(unter, color = Farben.TinteGedaempft, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste

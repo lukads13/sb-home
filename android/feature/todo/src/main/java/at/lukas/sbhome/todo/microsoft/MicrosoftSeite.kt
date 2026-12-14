@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Symbole
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -76,34 +77,17 @@ fun MicrosoftSeite(modifier: Modifier, vm: MicrosoftViewModel, zurueck: () -> Un
 
 @Composable
 private fun TodoKopf(z: MicrosoftZustand, faellig: Int, zurueck: () -> Unit, laden: () -> Unit, abmelden: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Farben.Tinte)
-            .statusBarsPadding()
-            .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = zurueck) { Icon(Symbole.Zurueck, contentDescription = "Zurück", tint = Farben.Weiss) }
-            Spacer(Modifier.weight(1f))
-            if (z.angemeldet) {
-                TextButton(onClick = laden) { Text("Aktualisieren", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
-                TextButton(onClick = abmelden) { Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge) }
-            }
+    val unter = if (z.angemeldet && z.listen.isNotEmpty()) {
+        when (faellig) {
+            0 -> "Heute ist nichts fällig"
+            1 -> "1 Aufgabe fällig"
+            else -> "$faellig Aufgaben fällig"
         }
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            Text("To-do", color = Farben.Weiss, style = MaterialTheme.typography.headlineLarge)
-            if (z.angemeldet && z.listen.isNotEmpty()) {
-                Text(
-                    when (faellig) {
-                        0 -> "Heute ist nichts fällig"
-                        1 -> "1 MsAufgabe fällig"
-                        else -> "$faellig Aufgaben fällig"
-                    },
-                    color = Farben.TinteGedaempft,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+    } else null
+    Kopf("To-do", unter, zurueck) {
+        if (z.angemeldet) {
+            TextButton(onClick = laden) { Text("Aktualisieren", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = abmelden) { Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
