@@ -1,6 +1,8 @@
 package at.lukas.sbhome.leseliste.ui
 
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.HeimserverLeiste
+import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.core.daten.Profil
 import android.Manifest
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -41,7 +42,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -106,40 +106,18 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
 
 @Composable
 private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtArt) -> Unit, abmelden: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Farben.Tinte)
-            .statusBarsPadding()
-            .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
+    val notizen = z.ansicht == LeseAnsichtArt.Notizen
+    Kopf(
+        titel = if (notizen) "Notizen" else "Leseliste",
+        unter = if (z.profil != null && z.eintraege.isNotEmpty()) "${z.eintraege.size} Einträge von ${z.profil.anzeige}" else null,
+        zurueck = { if (notizen) ansicht(LeseAnsichtArt.Liste) else zurueck() },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (z.ansicht == LeseAnsichtArt.Notizen) ansicht(LeseAnsichtArt.Liste) else zurueck() }) {
-                Icon(Symbole.Zurueck, contentDescription = "Zurück", tint = Farben.Weiss)
+        if (z.profil != null) {
+            TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
+                Text(if (notizen) "Zur Liste" else "Notizen", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
             }
-            Spacer(Modifier.weight(1f))
-            if (z.profil != null) {
-                val notizen = z.ansicht == LeseAnsichtArt.Notizen
-                TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
-                    Text(if (notizen) "Zur Liste" else "Notizen", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
-                }
-                TextButton(onClick = abmelden) {
-                    Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            Text(
-                if (z.ansicht == LeseAnsichtArt.Notizen) "Notizen" else "Leseliste",
-                color = Farben.Weiss,
-                style = MaterialTheme.typography.headlineLarge,
-            )
-            if (z.profil != null && z.eintraege.isNotEmpty()) {
-                Text(
-                    "${z.eintraege.size} Einträge von ${z.profil.anzeige}",
-                    color = Farben.TinteGedaempft,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            TextButton(onClick = abmelden) {
+                Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -164,22 +142,13 @@ private fun AbmeldenFrage(wartend: Int, ja: () -> Unit, nein: () -> Unit) {
 @Composable
 private fun AbgleichLeiste(z: LeseZustand, nochmal: () -> Unit) {
     if (z.profil == null) return
-    when (z.abgleich) {
-        Abgleich.Laeuft -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = Farben.Leseliste)
-        Abgleich.Offline -> Row(
-            Modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val text = when (z.wartend) {
-                0 -> "Heimserver nicht erreichbar. Du arbeitest mit dem Stand am Handy."
-                1 -> "Heimserver nicht erreichbar. 1 Änderung wird später abgeglichen."
-                else -> "Heimserver nicht erreichbar. ${z.wartend} Änderungen werden später abgeglichen."
-            }
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, modifier = Modifier.weight(1f))
-            TextButton(onClick = nochmal) { Text("Nochmal", color = Farben.Tinte) }
-        }
-        Abgleich.Ruhe -> Unit
-    }
+    HeimserverLeiste(
+        laeuft = z.abgleich == Abgleich.Laeuft,
+        nichtErreichbar = z.abgleich == Abgleich.Offline,
+        wartend = z.wartend,
+        nochmal = nochmal,
+        farbe = Farben.Leseliste,
+    )
 }
 
 @Composable
@@ -435,12 +404,7 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
     var notizOffen by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().background(hinter)) {
-        Row(
-            Modifier.fillMaxWidth().background(Farben.Tinte).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = vm::lesenSchliessen) { Icon(Symbole.Zurueck, contentDescription = "Zurück", tint = Farben.Weiss) }
-            Spacer(Modifier.weight(1f))
+        Kopf(titel = e.seite.ifBlank { "Lesen" }, zurueck = vm::lesenSchliessen) {
             TextButton(onClick = { vm.schrift(z.schriftgroesse - 2) }) { Text("A−", color = Farben.Weiss, fontSize = 14.sp) }
             TextButton(onClick = { vm.schrift(z.schriftgroesse + 2) }) { Text("A+", color = Farben.Weiss, fontSize = 18.sp) }
             TextButton(onClick = vm::dunkelUmschalten) { Text(if (z.dunkel) "Hell" else "Dunkel", color = Farben.Weiss) }
