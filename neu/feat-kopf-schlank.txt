@@ -1,0 +1,1 @@
+Kopf der Seiten ist schlanker: Zurück-Pfeil und Überschrift stehen in einer Zeile. „Offline“ ist nur noch ein schmaler Streifen.
