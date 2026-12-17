@@ -120,4 +120,20 @@ class KalenderRasterTest {
         assertEquals(do17, KalenderZiel.tag(KalenderZiel.tag(do17)))
         assertEquals(null, KalenderZiel.tag("liste"))
     }
+
+    @Test
+    fun tagInfoFuerDieSchnellansicht() {
+        val ganz = t(1, do17.atStartOfDay(zone), do17.plusDays(1).atStartOfDay(zone), true).copy(titel = "4. Advent")
+        val liste = listOf(ganz, t(2, um(8), um(12)), t(3, um(18), um(19, 30)))
+        assertEquals("4. Advent · 2 Termine, 5,5 h belegt", KalenderRaster.tagInfo(liste, do17))
+        assertEquals("frei", KalenderRaster.tagInfo(liste, do17.plusDays(1)))
+        assertEquals("1 Termin, 4 h belegt", KalenderRaster.tagInfo(liste.subList(1, 2), do17))
+    }
+
+    @Test
+    fun heuteListeVergangenesAmEnde() {
+        val liste = listOf(t(1, um(8), um(12)), t(2, um(18), um(19)), t(3, do17.atStartOfDay(zone), do17.plusDays(1).atStartOfDay(zone), true))
+        assertEquals(listOf(3L, 2L, 1L), KalenderRaster.heuteListe(liste, do17, um(15)).map { it.id })
+        assertEquals(listOf(3L, 1L, 2L), KalenderRaster.heuteListe(liste, do17, um(15, tag = do17.minusDays(1))).map { it.id })
+    }
 }

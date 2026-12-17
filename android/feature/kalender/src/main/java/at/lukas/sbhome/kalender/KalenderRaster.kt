@@ -177,4 +177,30 @@ object KalenderRaster {
         minuten == 1 -> "1 Minute vorher"
         else -> "$minuten Minuten vorher"
     }
+
+    /** Kurzinfo für die Wochen-Schnellansicht: „4. Advent · 2 Termine, 3,5 h belegt“ oder „frei“. */
+    fun tagInfo(termine: List<Termin>, tag: LocalDate): String {
+        val am = termineAm(termine, tag)
+        val ganz = am.filter { it.ganztags }.map { it.titel }
+        val zeit = am.filter { !it.ganztags }
+        val teile = ganz.toMutableList()
+        if (zeit.isEmpty()) teile += "frei"
+        else {
+            val h = Math.round(belegteStunden(termine, tag) * 10) / 10f
+            val stunden = if (h % 1f == 0f) "${h.toInt()}" else "%.1f".format(java.util.Locale.GERMAN, h)
+            teile += "${zeit.size} ${if (zeit.size == 1) "Termin" else "Termine"}, $stunden h belegt"
+        }
+        return teile.joinToString(" · ")
+    }
+
+    /**
+     * Liste für „Heute“: ganztägige zuerst, dann die kommenden. Am heutigen Tag rutschen vergangene Termine ans Ende,
+     * damit oben steht, was als Nächstes kommt.
+     */
+    fun heuteListe(termine: List<Termin>, tag: LocalDate, jetzt: ZonedDateTime): List<Termin> {
+        val am = termineAm(termine, tag)
+        if (tag != jetzt.toLocalDate()) return am
+        val (vorbei, offen) = am.partition { !it.ganztags && !it.ende.isAfter(jetzt) }
+        return offen + vorbei
+    }
 }

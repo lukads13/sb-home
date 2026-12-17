@@ -1,0 +1,1 @@
+Heute: schmälere Tageslinie mit Pfeilen für die nächsten Tage, Terminfenster zum Scrollen, Termine öffnen per Tipp. Knopf „Woche“ zeigt, wann die Woche belegt ist.
