@@ -119,7 +119,7 @@ private fun Zeile(titel: String, inhalt: @Composable () -> Unit) {
 
 private fun inMaps(context: android.content.Context, ort: String) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(ort)))
-    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {
+    try { context.startActivity(intent) } catch (e: ActivityNotFoundException) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(ort))))
     }
 }
