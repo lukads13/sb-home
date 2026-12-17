@@ -49,6 +49,8 @@ import at.lukas.sbhome.core.daten.HeimserverZustand
 import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.ui.HeimserverLeiste
+import at.lukas.sbhome.core.ui.LocalEinstellungen
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.launch
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.anordnen
@@ -89,6 +91,9 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     // Ein Modul aus „Mehr“ oder von einer Heute-Karte, das gerade offen ist, samt Stelle darin
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
     var offenZiel by rememberSaveable { mutableStateOf<String?>(null) }
+    // Modul, dessen Einstellungen gerade offen sind (über der Seite des Moduls)
+    var einstellungenVon by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = einstellungenVon != null) { einstellungenVon = null }
     BackHandler(enabled = offen != null) { offen = null; offenZiel = null }
     LaunchedEffect(ziel) {
         if (ziel != null && module.any { it.id == ziel.modul }) {
@@ -122,7 +127,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                     eintraege.forEach { (id, titel, symbol) ->
                         NavigationBarItem(
                             selected = if (offen != null) id == MEHR else id == aktuell,
-                            onClick = { bereich = id; offen = null; offenZiel = null },
+                            onClick = { bereich = id; offen = null; offenZiel = null; einstellungenVon = null },
                             icon = { Icon(symbol, contentDescription = null) },
                             label = { Text(titel, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
@@ -142,9 +147,17 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             // Ausgeblendete Module zeigen keine Karten.
             val karten = (leiste + unterMehr).flatMap { key(it.id) { it.heuteKarten() } }
             val offenesModul = offen?.let { id -> module.firstOrNull { it.id == id } }
+            val einstellungenModul = einstellungenVon?.let { id -> module.firstOrNull { it.id == id && it.hatEinstellungen } }
+            // Jedes Modul bekommt, falls es Einstellungen hat, das Zahnrad in seinem Kopf.
+            @Composable
+            fun SbModul.SeiteMitKopf(ziel: String?, zurueck: () -> Unit) {
+                val zahnrad: (() -> Unit)? = if (hatEinstellungen) ({ einstellungenVon = id }) else null
+                CompositionLocalProvider(LocalEinstellungen provides zahnrad) { Seite(m, ziel, zurueck) }
+            }
             when {
-                offen == ANPASSEN -> ModuleAnpassenSeite(m, profil, module, anordnung, profile::modulAuswahl) { offen = null }
-                offenesModul != null -> offenesModul.Seite(m, offenZiel) { offen = null; offenZiel = null }
+                einstellungenModul != null -> einstellungenModul.Einstellungen(m) { einstellungenVon = null }
+                offen == ANPASSEN -> ModuleAnpassenSeite(m, profil, module, anordnung, profile::modulAuswahl, einstellungen = { einstellungenVon = it }) { offen = null }
+                offenesModul != null -> offenesModul.SeiteMitKopf(offenZiel) { offen = null; offenZiel = null }
                 aktuell == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) }, hinweis = {
                     // Auf „Heute“ nur der Hinweis, wenn etwas wartet; den Ladebalken zeigen die Module.
                     if (heimserver == HeimserverZustand.NichtErreichbar && wartend > 0) {
@@ -158,7 +171,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                     }
                 })
                 aktuell == MEHR -> MehrSeite(m, updates, profil, wartend, profile::waehlen, unterMehr, anpassen = { offen = ANPASSEN }) { oeffnen(it, null) }
-                else -> leiste.firstOrNull { it.id == aktuell }?.Seite(m, offenZiel) { bereich = HEUTE }
+                else -> leiste.firstOrNull { it.id == aktuell }?.SeiteMitKopf(offenZiel) { bereich = HEUTE }
             }
         }
         UpdateDialoge(updates)

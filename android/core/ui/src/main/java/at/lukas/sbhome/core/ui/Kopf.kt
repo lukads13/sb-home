@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -23,8 +24,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
+ * Öffnet die Einstellungen des Moduls, dessen Seite gerade zu sehen ist; null, wenn es keine hat.
+ * Die Hülle setzt das, darum zeigt jeder [Kopf] eines Moduls das Zahnrad ohne eigenes Zutun.
+ */
+val LocalEinstellungen = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/**
  * Schlanker dunkelblauer Seitenkopf (Entwurf D) für alle Module: eine Zeile mit optionalem
- * Zurück-Pfeil, Überschrift (darunter optional eine kleine Zeile) und Aktionen rechts.
+ * Zurück-Pfeil, Überschrift (darunter optional eine kleine Zeile), Aktionen und rechts außen das
+ * Zahnrad für die Einstellungen des Moduls, wenn es welche hat.
  */
 @Composable
 fun Kopf(
@@ -32,6 +40,7 @@ fun Kopf(
     unter: String? = null,
     zurueck: (() -> Unit)? = null,
     aktionen: @Composable RowScope.() -> Unit = {},
+    einstellungen: (() -> Unit)? = LocalEinstellungen.current,
 ) {
     Row(
         Modifier
@@ -60,5 +69,8 @@ fun Kopf(
             }
         }
         aktionen()
+        if (einstellungen != null) {
+            IconButton(onClick = einstellungen) { Icon(Symbole.Zahnrad, contentDescription = "Einstellungen", tint = Farben.Weiss) }
+        }
     }
 }

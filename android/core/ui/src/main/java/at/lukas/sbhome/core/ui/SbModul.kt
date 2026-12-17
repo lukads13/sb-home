@@ -41,6 +41,16 @@ interface SbModul {
     @Composable
     fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit)
 
+    /**
+     * true = das Modul hat eine Einstellungsseite. Dann zeigt der Kopf des Moduls rechts ein Zahnrad,
+     * und unter Mehr → Module anpassen steht „Einstellungen“.
+     */
+    val hatEinstellungen: Boolean get() = false
+
+    /** Optional: die Einstellungsseite, z. B. „Kalender auswählen“. Die Hülle öffnet sie. */
+    @Composable
+    fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {}
+
     /** Optional: Karten für „Heute“, z. B. fällige Wiedervorlagen. */
     @Composable
     fun heuteKarten(): List<HeuteKarte> = emptyList()
