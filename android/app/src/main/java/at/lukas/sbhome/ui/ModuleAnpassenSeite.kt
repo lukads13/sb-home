@@ -43,6 +43,7 @@ fun ModuleAnpassenSeite(
     module: List<SbModul>,
     anordnung: Anordnung,
     aendern: (ModulAuswahl) -> Unit,
+    einstellungen: (String) -> Unit,
     fertig: () -> Unit,
 ) {
     val nachId = module.associateBy { it.id }
@@ -63,13 +64,13 @@ fun ModuleAnpassenSeite(
             }
             anordnung.leiste.forEachIndexed { i, id ->
                 nachId[id]?.let { m ->
-                    AnpassenZeile(m, anordnung, aendern, erstes = i == 0, letztes = i == anordnung.leiste.lastIndex)
+                    AnpassenZeile(m, anordnung, aendern, einstellungen, erstes = i == 0, letztes = i == anordnung.leiste.lastIndex)
                 }
             }
             if (anordnung.mehr.isNotEmpty()) Text("Unter Mehr", style = MaterialTheme.typography.titleLarge)
-            anordnung.mehr.forEach { id -> nachId[id]?.let { AnpassenZeile(it, anordnung, aendern) } }
+            anordnung.mehr.forEach { id -> nachId[id]?.let { AnpassenZeile(it, anordnung, aendern, einstellungen) } }
             if (anordnung.aus.isNotEmpty()) Text("Ausgeblendet", style = MaterialTheme.typography.titleLarge)
-            anordnung.aus.forEach { id -> nachId[id]?.let { AnpassenZeile(it, anordnung, aendern) } }
+            anordnung.aus.forEach { id -> nachId[id]?.let { AnpassenZeile(it, anordnung, aendern, einstellungen) } }
         }
     }
 }
@@ -79,6 +80,7 @@ private fun AnpassenZeile(
     m: SbModul,
     a: Anordnung,
     aendern: (ModulAuswahl) -> Unit,
+    einstellungen: (String) -> Unit,
     erstes: Boolean = false,
     letztes: Boolean = false,
 ) {
@@ -116,6 +118,11 @@ private fun AnpassenZeile(
                 )
                 if (!inLeiste && a.leiste.size >= MAX_LEISTE) {
                     Text("Leiste ist voll", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+                }
+                if (m.hatEinstellungen) {
+                    IconButton(onClick = { einstellungen(m.id) }) {
+                        Icon(Symbole.Zahnrad, contentDescription = "Einstellungen ${m.titel}")
+                    }
                 }
                 if (inLeiste) {
                     IconButton(onClick = { aendern(a.verschieben(m.id, -1)) }, enabled = !erstes) {
