@@ -17,6 +17,7 @@ import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.kalender.ui.EinstellungenSeite
 import at.lukas.sbhome.kalender.ui.KALENDER_RECHTE
 import at.lukas.sbhome.kalender.ui.KalenderSeite
 import at.lukas.sbhome.kalender.ui.LoeschenFrage
@@ -35,6 +36,14 @@ object KalenderModul : SbModul {
     override val symbol = Symbole.Kalender
     override val farbe = Farben.Kalender
     override val platz = Platz.Leiste
+    override val hatEinstellungen = true
+
+    @Composable
+    override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {
+        val vm: KalenderViewModel = viewModel()
+        BackHandler { zurueck() }
+        EinstellungenSeite(modifier, vm, zurueck)
+    }
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {

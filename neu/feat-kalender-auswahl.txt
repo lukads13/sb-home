@@ -1,0 +1,1 @@
+Kalender: im Menü (drei Punkte) Kalender ein- und ausblenden und zu einem Datum springen. Einstellungen für Startansicht, Kalender für neue Termine und Wochenbeginn.
