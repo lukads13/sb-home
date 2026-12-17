@@ -168,4 +168,13 @@ object KalenderRaster {
 
     /** Langes Datum, z. B. „Donnerstag, 17. Dezember“. */
     fun datumLang(d: LocalDate): String = "${wochentag(d)}, ${d.dayOfMonth}. ${monat(d)}"
+
+    /** „30 Minuten vorher“, „1 Stunde vorher“, „2 Tage vorher“, „Zum Beginn“. */
+    fun erinnerungText(minuten: Int): String = when {
+        minuten <= 0 -> "Zum Beginn"
+        minuten % (24 * 60) == 0 -> (minuten / (24 * 60)).let { if (it == 1) "1 Tag vorher" else "$it Tage vorher" }
+        minuten % 60 == 0 -> (minuten / 60).let { if (it == 1) "1 Stunde vorher" else "$it Stunden vorher" }
+        minuten == 1 -> "1 Minute vorher"
+        else -> "$minuten Minuten vorher"
+    }
 }
