@@ -42,8 +42,8 @@ interface SbModul {
     fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit)
 
     /**
-     * true = das Modul hat eine Einstellungsseite. Dann zeigt der Kopf des Moduls rechts ein Zahnrad,
-     * und unter Mehr → Module anpassen steht „Einstellungen“.
+     * true = das Modul hat eine Einstellungsseite. Dann steht im Menü (drei Punkte) im Kopf des Moduls
+     * unten „Einstellungen“, und unter Mehr → Module anpassen ein Zahnrad.
      */
     val hatEinstellungen: Boolean get() = false
 
