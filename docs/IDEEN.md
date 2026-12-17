@@ -4,6 +4,7 @@
 - Zustand „Heimserver nicht erreichbar“ (Entwurf D2), sobald ein Modul den Pi braucht.
 - Foto-App als Modul übernehmen.
 - Kalender: Termine anlegen, Wochenansicht.
+- Kalender (Wunsch 17.12., Kommentar zu Entwurf A): Der Bereich „Heute“ gehört in den Kalender-Plan. Termine auf „Heute“ sind antippbar (öffnen den Termin), und das Terminfenster ist scrollbar, um weitere Termine zu sehen. Betrifft `feature/kalender` (Termine, Detailansicht) und die Hülle (Heute-Karte scrollbar).
 - Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück.
 - Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
 - Leseliste (Wunsch 14.12.): Mehrfachauswahl, um mehrere Einträge auf einmal abzuhaken, Status oder Kategorie zu ändern oder zu löschen.
