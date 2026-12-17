@@ -5,6 +5,7 @@
 - Foto-App als Modul übernehmen.
 - Kalender: Termine anlegen, Wochenansicht.
 - Kalender (Wunsch 17.12., Kommentar zu Entwurf A): Der Bereich „Heute“ gehört in den Kalender-Plan. Termine auf „Heute“ sind antippbar (öffnen den Termin), und das Terminfenster ist scrollbar, um weitere Termine zu sehen. Betrifft `feature/kalender` (Termine, Detailansicht) und die Hülle (Heute-Karte scrollbar).
+- Kalender (Wunsch 17.12., Kommentar zu Entwurf D1, Tageslinie auf „Heute“): Bereich schmäler machen. Pfeile links und rechts wechseln die Tagesansicht auf die nächsten Tage, dann stehen dort deren Termine. Von dort Wechsel in eine Wochen-Schnellansicht, die auf einen Blick zeigt, wann Zeit belegt ist. Details zu einem Termin zeigt das Kalender-Modul.
 - Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück.
 - Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
 - Leseliste (Wunsch 14.12.): Mehrfachauswahl, um mehrere Einträge auf einmal abzuhaken, Status oder Kategorie zu ändern oder zu löschen.
