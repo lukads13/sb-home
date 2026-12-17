@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +54,7 @@ internal fun KalenderSeite(
     vm: KalenderViewModel,
     oeffneTermin: (Termin) -> Unit,
     menue: List<MenueEintrag> = emptyList(),
-    unten: @Composable () -> Unit = {},
+    unten: @Composable BoxScope.() -> Unit = {},
 ) {
     val z by vm.zustand.collectAsStateWithLifecycle()
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.neuLaden() }
@@ -82,7 +84,7 @@ internal fun KalenderSeite(
     }
 }
 
-internal val KALENDER_RECHTE = arrayOf(Manifest.permission.READ_CALENDAR)
+internal val KALENDER_RECHTE = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
 
 @Composable
 private fun Umschalter(aktiv: Ansicht, waehlen: (Ansicht) -> Unit) {
@@ -140,4 +142,15 @@ private fun KeineErlaubnis(freigeben: () -> Unit) {
         )
         Button(onClick = freigeben, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte)) { Text("Kalender freigeben") }
     }
+}
+
+/** Runder Plus-Knopf rechts unten für einen neuen Termin am gewählten Tag. */
+@Composable
+internal fun BoxScope.NeuKnopf(neu: () -> Unit) {
+    FloatingActionButton(
+        onClick = neu,
+        containerColor = Farben.Fotos,
+        contentColor = Farben.Weiss,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+    ) { Icon(KalenderSymbole.Plus, contentDescription = "Neuer Termin") }
 }

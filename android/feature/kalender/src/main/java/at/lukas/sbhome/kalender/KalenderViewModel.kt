@@ -43,6 +43,14 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     private val _details = MutableStateFlow<TerminDetails?>(null)
     val details: StateFlow<TerminDetails?> = _details
 
+    /** Alle Kalender am Handy, für Formular und Auswahl. */
+    private val _kalender = MutableStateFlow<List<KalenderInfo>>(emptyList())
+    val kalender: StateFlow<List<KalenderInfo>> = _kalender
+
+    /** Offenes Formular; null = keins. */
+    private val _formular = MutableStateFlow<Formular?>(null)
+    val formular: StateFlow<Formular?> = _formular
+
     // Lädt neu, wenn Android den Kalender abgleicht oder eine andere App etwas ändert.
     private val beobachter = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = neuLaden()
@@ -64,6 +72,7 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
             val z = _zustand.value
             val erlaubt = quelle.hatErlaubnis()
             val tage = z.tage
+            if (erlaubt) _kalender.value = runCatching { quelle.kalender() }.getOrDefault(emptyList())
             val termine = if (erlaubt) runCatching { quelle.termine(tage.first(), tage.last().plusDays(1), emptySet()) }.getOrDefault(emptyList()) else emptyList()
             _zustand.update { it.copy(erlaubt = erlaubt, laedt = false, termine = termine, jetzt = ZonedDateTime.now()) }
         }
@@ -133,4 +142,64 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
             if (d == null) schliessen() else _details.value = d
         }
     }
+
+    fun darfSchreiben(): Boolean = quelle.darfSchreiben()
+
+    /** Formular für einen neuen Termin am gewählten Tag. */
+    fun neu() {
+        val z = _zustand.value
+        _formular.value = Formular(TerminEingabe.neu(z.gewaehlt, ZonedDateTime.now(), TerminEingabe.vorschlag(_kalender.value)), id = null)
+    }
+
+    fun bearbeiten(d: TerminDetails) {
+        _formular.value = Formular(TerminEingabe.aus(d), id = d.termin.id)
+    }
+
+    fun formularAendern(e: TerminEingabe) {
+        _formular.update { it?.copy(eingabe = e, fehler = null) }
+    }
+
+    fun formularSchliessen() {
+        _formular.value = null
+    }
+
+    fun speichern() {
+        val f = _formular.value ?: return
+        f.eingabe.fehler()?.let { fehler -> _formular.value = f.copy(fehler = fehler); return }
+        _formular.value = f.copy(speichert = true)
+        viewModelScope.launch {
+            val ok = runCatching { quelle.speichern(f.eingabe, f.id) }
+            if (ok.isFailure) {
+                _formular.value = f.copy(fehler = "Speichern hat nicht geklappt. Ist der Kalender schreibbar?")
+                return@launch
+            }
+            _formular.value = null
+            val e = f.eingabe
+            val (von, bis, _) = e.fuerSpeicher(java.time.ZoneId.systemDefault())
+            // Nach dem Ändern die Detailseite mit den neuen Zeiten zeigen, nach dem Anlegen den Tag
+            if (f.id != null) oeffnen(TerminAuswahl(f.id, von, bis)) else zeigeTagFallsNoetig(e.beginn.toLocalDate())
+            neuLaden()
+        }
+    }
+
+    fun loeschen(id: Long) {
+        viewModelScope.launch {
+            runCatching { quelle.loeschen(id) }
+            schliessen()
+            neuLaden()
+        }
+    }
+
+    private fun zeigeTagFallsNoetig(tag: LocalDate) {
+        val z = _zustand.value
+        if (tag !in z.tage) _zustand.update { it.copy(datum = tag, gewaehlt = tag) }
+    }
 }
+
+/** Zustand des Formulars. `id` = null bei einem neuen Termin. */
+data class Formular(
+    val eingabe: TerminEingabe,
+    val id: Long?,
+    val fehler: String? = null,
+    val speichert: Boolean = false,
+)

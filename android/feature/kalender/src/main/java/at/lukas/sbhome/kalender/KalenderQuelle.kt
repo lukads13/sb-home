@@ -2,6 +2,7 @@ package at.lukas.sbhome.kalender
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
@@ -9,24 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
-
-/** Ein Kalender am Handy, z. B. ein Google-Kalender. `farbe` als ARGB. */
-data class KalenderInfo(
-    val id: Long,
-    val name: String,
-    val konto: String,
-    val farbe: Int,
-    val schreibbar: Boolean,
-)
-
-/** Alles, was die Detailseite zu einem Vorkommen eines Termins zeigt. */
-data class TerminDetails(
-    val termin: Termin,
-    val beschreibung: String,
-    val wiederkehrend: Boolean,
-    val erinnerungen: List<Int>,
-    val schreibbar: Boolean,
-)
 
 /**
  * Liest Termine aus dem Kalender-Speicher von Android. Der Google Kalender ist dort schon
@@ -181,4 +164,48 @@ class KalenderQuelle(private val context: Context) {
             )?.use { c -> while (c.moveToNext()) erinnerungen += c.getInt(0) }
             details.copy(erinnerungen = erinnerungen.distinct())
         }
+
+    fun darfSchreiben(): Boolean =
+        context.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Legt einen Termin an (`id` = null) oder ändert ihn. Android gleicht die Änderung selbst mit Google ab.
+     * Wiederkehrende Termine ändert das Modul nicht, das bleibt der Google-Kalender-App.
+     */
+    suspend fun speichern(e: TerminEingabe, id: Long?, zone: ZoneId = ZoneId.systemDefault()): Long =
+        withContext(Dispatchers.IO) {
+            val (von, bis, tz) = e.fuerSpeicher(zone)
+            val werte = ContentValues().apply {
+                put(CalendarContract.Events.TITLE, e.titel.trim())
+                put(CalendarContract.Events.DTSTART, von)
+                put(CalendarContract.Events.DTEND, bis)
+                put(CalendarContract.Events.EVENT_TIMEZONE, tz)
+                put(CalendarContract.Events.ALL_DAY, if (e.ganztags) 1 else 0)
+                put(CalendarContract.Events.EVENT_LOCATION, e.ort.trim())
+                put(CalendarContract.Events.DESCRIPTION, e.beschreibung.trim())
+                put(CalendarContract.Events.CALENDAR_ID, requireNotNull(e.kalenderId))
+                put(CalendarContract.Events.HAS_ALARM, if (e.erinnerung != null) 1 else 0)
+            }
+            val r = context.contentResolver
+            val eventId = if (id == null) {
+                val uri = requireNotNull(r.insert(CalendarContract.Events.CONTENT_URI, werte)) { "Termin konnte nicht angelegt werden" }
+                ContentUris.parseId(uri)
+            } else {
+                r.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), werte, null, null)
+                r.delete(CalendarContract.Reminders.CONTENT_URI, "${CalendarContract.Reminders.EVENT_ID} = ?", arrayOf(id.toString()))
+                id
+            }
+            e.erinnerung?.let { minuten ->
+                r.insert(CalendarContract.Reminders.CONTENT_URI, ContentValues().apply {
+                    put(CalendarContract.Reminders.EVENT_ID, eventId)
+                    put(CalendarContract.Reminders.MINUTES, minuten)
+                    put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                })
+            }
+            eventId
+        }
+
+    suspend fun loeschen(id: Long) = withContext(Dispatchers.IO) {
+        context.contentResolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), null, null)
+    }
 }

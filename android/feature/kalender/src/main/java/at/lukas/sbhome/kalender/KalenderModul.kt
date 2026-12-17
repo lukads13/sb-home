@@ -1,17 +1,27 @@
 package at.lukas.sbhome.kalender
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.kalender.ui.KALENDER_RECHTE
 import at.lukas.sbhome.kalender.ui.KalenderSeite
+import at.lukas.sbhome.kalender.ui.LoeschenFrage
+import at.lukas.sbhome.kalender.ui.NeuKnopf
+import at.lukas.sbhome.kalender.ui.TerminFormular
 import at.lukas.sbhome.kalender.ui.TerminSeite
 
 /**
@@ -34,11 +44,42 @@ object KalenderModul : SbModul {
             KalenderZiel.termin(ziel)?.let { vm.oeffnen(it) }
         }
         val offen by vm.offen.collectAsStateWithLifecycle()
-        if (offen != null) {
-            BackHandler { vm.schliessen() }
-            TerminSeite(modifier, vm, zurueck = vm::schliessen)
-        } else {
-            KalenderSeite(modifier, vm, oeffneTermin = vm::oeffnen)
+        val formular by vm.formular.collectAsStateWithLifecycle()
+        val kalender by vm.kalender.collectAsStateWithLifecycle()
+        var loeschFrage by remember { mutableStateOf<TerminDetails?>(null) }
+        // Schreibrecht erst fragen, wenn jemand etwas ändern will
+        var nachErlaubnis by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ergebnis ->
+            if (ergebnis.values.all { it }) nachErlaubnis?.invoke()
+            nachErlaubnis = null
+            vm.neuLaden()
+        }
+        fun mitSchreibrecht(aktion: () -> Unit) {
+            if (vm.darfSchreiben()) aktion() else { nachErlaubnis = aktion; erlaubnis.launch(KALENDER_RECHTE) }
+        }
+
+        val f = formular
+        when {
+            f != null -> {
+                BackHandler { vm.formularSchliessen() }
+                TerminFormular(modifier, f, kalender, vm::formularAendern, vm::speichern, vm::formularSchliessen)
+            }
+            offen != null -> {
+                BackHandler { vm.schliessen() }
+                TerminSeite(modifier, vm, zurueck = vm::schliessen, menue = { d ->
+                    if (!d.schreibbar || d.wiederkehrend) emptyList()
+                    else listOf(
+                        MenueEintrag("Bearbeiten") { mitSchreibrecht { vm.bearbeiten(d) } },
+                        MenueEintrag("Löschen") { mitSchreibrecht { loeschFrage = d } },
+                    )
+                })
+            }
+            else -> KalenderSeite(modifier, vm, oeffneTermin = vm::oeffnen, unten = {
+                NeuKnopf { mitSchreibrecht(vm::neu) }
+            })
+        }
+        loeschFrage?.let { d ->
+            LoeschenFrage(d.termin.titel, d.termin.kalender, loeschen = { loeschFrage = null; vm.loeschen(d.termin.id) }, abbrechen = { loeschFrage = null })
         }
     }
 }
