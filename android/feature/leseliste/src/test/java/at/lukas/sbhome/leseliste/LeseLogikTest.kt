@@ -136,4 +136,29 @@ class LeseLogikTest {
         assertEquals(listOf("1", "3", "2"), LeseLogik.sortieren(liste, Sortierung.Aelteste).map { it.id })
         assertEquals(listOf("2", "1", "3"), LeseLogik.sortieren(liste, Sortierung.Alphabet).map { it.id })
     }
+
+    @Test
+    fun sucheFindetTitelNotizUndArtikel() {
+        val liste = listOf(
+            Eintrag(id = "1", url = "https://ploetzblog.de/roggen", titel = "Roggenbrot backen", seite = "ploetzblog.de", status = "Neu", gespeichert = "2026-12-01"),
+            Eintrag(id = "2", url = "https://de.wikipedia.org/kobra", titel = "Kobra-Effekt", status = "Gelesen", gespeichert = "2026-12-03"),
+            Eintrag(id = "3", url = "https://a.at/x", titel = "Etwas anderes", status = "Neu", gespeichert = "2026-12-02"),
+        )
+        val notizen = mapOf("2" to Notiz(id = "n2", eintrag = "2", gedanke = "Wie beim Brot: Menge statt Qualität"))
+        val t = LeseLogik.suchen(liste, notizen, setOf("3"), "Brot")
+        assertEquals(listOf("2", "3", "1"), t.map { it.eintrag.id })
+        assertEquals(null, t.first { it.eintrag.id == "1" }.notizAusschnitt)
+        assertTrue(t.first { it.eintrag.id == "2" }.notizAusschnitt!!.contains("Brot"))
+        assertTrue(t.first { it.eintrag.id == "3" }.imArtikel)
+        // Mehrere Wörter: alle müssen vorkommen
+        assertEquals(listOf("1"), LeseLogik.suchen(liste, notizen, emptySet(), "roggen ploetzblog").map { it.eintrag.id })
+        assertEquals(emptyList<Treffer>(), LeseLogik.suchen(liste, notizen, emptySet(), "   "))
+    }
+
+    @Test
+    fun ausschnittUmDasWort() {
+        val text = "a".repeat(80) + " Sauerteig " + "b".repeat(80)
+        val s = LeseLogik.ausschnitt(text, "sauerteig", umfeld = 10)
+        assertTrue(s.startsWith("…") && s.endsWith("…") && s.contains("Sauerteig"))
+    }
 }

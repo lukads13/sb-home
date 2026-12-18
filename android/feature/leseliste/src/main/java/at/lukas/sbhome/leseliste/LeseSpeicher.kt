@@ -175,6 +175,14 @@ class LeseSpeicher private constructor(context: Context) :
 
     // ---------- Artikel für die Leseansicht ----------
 
+    /** Einträge, deren gespeicherter Artikel den Text enthält (Groß/klein nur bei a–z egal). */
+    suspend fun artikelSuchen(frage: String): Set<String> = withContext(Dispatchers.IO) {
+        val muster = "%" + frage.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        readableDatabase.rawQuery("SELECT eintrag FROM artikel WHERE absaetze LIKE ? ESCAPE '\\'", arrayOf(muster)).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        }
+    }
+
     suspend fun artikel(eintrag: String): List<Absatz>? = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery("SELECT absaetze FROM artikel WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
             if (c.moveToFirst()) runCatching { LeseLogik.absaetzeLesen(c.getString(0)) }.getOrNull() else null

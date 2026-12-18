@@ -57,6 +57,9 @@ data class LeseZustand(
     val status: Status = Status.Neu,
     val kategorie: String? = null,
     val sortierung: Sortierung = Sortierung.Standard,
+    /** null = Suche zu, sonst der Suchtext. */
+    val suche: String? = null,
+    val artikelTreffer: Set<String> = emptySet(),
     val ansicht: LeseAnsichtArt = LeseAnsichtArt.Liste,
     val offenerEintrag: String? = null,
     val artikel: ArtikelZustand = ArtikelZustand.Laedt,
@@ -144,6 +147,18 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     fun reiter(status: Status) = _zustand.update { it.copy(status = status) }
 
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie) }
+
+    fun sucheOeffnen() = _zustand.update { it.copy(suche = "", artikelTreffer = emptySet()) }
+
+    fun sucheSchliessen() = _zustand.update { it.copy(suche = null, artikelTreffer = emptySet()) }
+
+    fun suchen(text: String) {
+        _zustand.update { it.copy(suche = text) }
+        viewModelScope.launch {
+            val ids = if (text.trim().length >= 3) speicher.artikelSuchen(text) else emptySet()
+            if (_zustand.value.suche == text) _zustand.update { it.copy(artikelTreffer = ids) }
+        }
+    }
 
     fun sortierung(s: Sortierung) {
         _zustand.update { it.copy(sortierung = s) }

@@ -49,6 +49,9 @@ data class NotizSeite(val page: Int, val totalPages: Int, val items: List<Notiz>
 @Serializable
 data class Absatz(val art: String, val text: String)
 
+/** Ein Suchtreffer: der Eintrag, und wo er gefunden wurde, wenn nicht im Titel. */
+data class Treffer(val eintrag: Eintrag, val notizAusschnitt: String? = null, val imArtikel: Boolean = false)
+
 /** Reihenfolge der Liste, wählbar im Menü des Kopfs. */
 enum class Sortierung(val text: String) {
     Standard("Standard (neueste zuerst)"),
@@ -179,6 +182,46 @@ object LeseLogik {
     /** Einträge eines Reiters, optional nur einer Kategorie, neueste zuerst. */
     fun filtern(liste: List<Eintrag>, status: Status, kategorie: String?, sortierung: Sortierung = Sortierung.Standard): List<Eintrag> =
         sortieren(liste.filter { it.status == status.text && (kategorie == null || it.kategorie == kategorie) }, sortierung)
+
+    /**
+     * Sucht in allen Reitern. Jedes Wort der Suche muss in Titel, Quelle, Adresse, Kategorie oder
+     * der Notiz vorkommen; [artikelTreffer] sind Einträge, deren gespeicherter Artikel die Suche enthält.
+     */
+    fun suchen(
+        liste: List<Eintrag>,
+        notizen: Map<String, Notiz>,
+        artikelTreffer: Set<String>,
+        frage: String,
+        sortierung: Sortierung = Sortierung.Standard,
+    ): List<Treffer> {
+        val woerter = frage.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (woerter.isEmpty()) return emptyList()
+        val treffer = liste.mapNotNull { e ->
+            val n = notizen[e.id]
+            val notizText = n?.let { (it.zitate + it.gedanke).joinToString(" ") }.orEmpty()
+            val eigen = listOf(e.titel, e.seite, e.url, e.kategorie).joinToString(" ").lowercase()
+            val alles = eigen + " " + notizText.lowercase()
+            when {
+                woerter.all { it in alles } -> {
+                    val nurNotiz = woerter.any { it !in eigen }
+                    Treffer(e, notizAusschnitt = if (nurNotiz) ausschnitt(notizText, woerter.first { it !in eigen }) else null)
+                }
+                e.id in artikelTreffer -> Treffer(e, imArtikel = true)
+                else -> null
+            }
+        }
+        val reihenfolge = sortieren(treffer.map { it.eintrag }, sortierung).withIndex().associate { it.value.id to it.index }
+        return treffer.sortedBy { reihenfolge[it.eintrag.id] }
+    }
+
+    /** Ein kurzes Stück Text rund um das gesuchte Wort, für die Trefferliste. */
+    fun ausschnitt(text: String, wort: String, umfeld: Int = 50): String {
+        val i = text.lowercase().indexOf(wort.lowercase())
+        if (i < 0) return text.take(umfeld * 2)
+        val von = (i - umfeld).coerceAtLeast(0)
+        val bis = (i + wort.length + umfeld).coerceAtMost(text.length)
+        return (if (von > 0) "…" else "") + text.substring(von, bis).trim() + (if (bis < text.length) "…" else "")
+    }
 
     /** Standard und „Neueste zuerst“ nach Hinzufügedatum; bei gleichem Datum bleibt die Reihenfolge stabil. */
     fun sortieren(liste: List<Eintrag>, sortierung: Sortierung): List<Eintrag> = when (sortierung) {

@@ -43,6 +43,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -77,6 +78,21 @@ import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
 import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
+import at.lukas.sbhome.leseliste.Treffer
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import at.lukas.sbhome.leseliste.Wann
 
 /** Das Modul Leseliste: Anmeldung beim ersten Mal, danach Liste, Leseansicht und Notizen. */
@@ -94,12 +110,15 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
         return
     }
     BackHandler(enabled = z.ansicht == LeseAnsichtArt.Notizen) { vm.ansicht(LeseAnsichtArt.Liste) }
+    BackHandler(enabled = z.suche != null) { vm.sucheSchliessen() }
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, abmelden = { abmeldenFragen = true })
+        if (z.suche != null) SuchKopf(z.suche, vm::suchen, vm::sucheSchliessen)
+        else LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, vm::sucheOeffnen, abmelden = { abmeldenFragen = true })
         AbgleichLeiste(z, vm::abgleichen)
         when {
             !z.kontoGeprueft -> Unit
             z.profil == null -> Anmeldung(z, vm::anmelden)
+            z.suche != null -> SuchListe(z, vm)
             z.ansicht == LeseAnsichtArt.Notizen -> NotizenSeite(z, vm)
             else -> Liste(z, vm)
         }
@@ -112,6 +131,7 @@ private fun LeseKopf(
     zurueck: () -> Unit,
     ansicht: (LeseAnsichtArt) -> Unit,
     sortieren: (Sortierung) -> Unit,
+    sucheOeffnen: () -> Unit,
     abmelden: () -> Unit,
 ) {
     val notizen = z.ansicht == LeseAnsichtArt.Notizen
@@ -123,6 +143,9 @@ private fun LeseKopf(
             MenueEintrag(s.text, haken = s == z.sortierung) { sortieren(s) }
         } else emptyList(),
     ) {
+        if (z.profil != null && !notizen) {
+            IconButton(onClick = sucheOeffnen) { Icon(Lupe, contentDescription = "Suchen", tint = Farben.Weiss) }
+        }
         if (z.profil != null) {
             TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
                 Text(if (notizen) "Zur Liste" else "Notizen", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
@@ -132,6 +155,109 @@ private fun LeseKopf(
             }
         }
     }
+}
+
+/** Lupe als Strich-Symbol wie in core (dort gibt es noch keine). */
+private val Lupe: ImageVector = ImageVector.Builder("Lupe", 24.dp, 24.dp, 24f, 24f).apply {
+    addPath(
+        pathData = addPathNodes("M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5"),
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.8f,
+        strokeLineCap = StrokeCap.Round,
+    )
+}.build()
+
+@Composable
+private fun SuchKopf(text: String, suchen: (String) -> Unit, schliessen: () -> Unit) {
+    val fokus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { fokus.requestFocus() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Farben.Tinte)
+            .statusBarsPadding()
+            .heightIn(min = 56.dp)
+            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = schliessen) { Icon(Symbole.Zurueck, contentDescription = "Suche schließen", tint = Farben.Weiss) }
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(Color(0xFF24345A)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lupe, contentDescription = null, tint = Farben.TinteGedaempft, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Box(Modifier.weight(1f)) {
+                if (text.isEmpty()) Text("Titel, Quelle, Notizen", color = Farben.TinteGedaempft, style = MaterialTheme.typography.bodyLarge)
+                BasicTextField(
+                    value = text,
+                    onValueChange = suchen,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Farben.Weiss),
+                    cursorBrush = SolidColor(Farben.Weiss),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {}),
+                    modifier = Modifier.fillMaxWidth().focusRequester(fokus),
+                )
+            }
+            if (text.isNotEmpty()) {
+                TextButton(onClick = { suchen("") }) { Text("Leeren", color = Farben.TinteGedaempft) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
+    val frage = z.suche.orEmpty()
+    val treffer = LeseLogik.suchen(z.eintraege, z.notizen, z.artikelTreffer, frage, z.sortierung)
+    val erlaubnis = rememberErinnerungsErlaubnis()
+    var kategorieFuer by remember { mutableStateOf<Eintrag?>(null) }
+    var loeschenFuer by remember { mutableStateOf<Eintrag?>(null) }
+    loeschenFuer?.let { e -> LoeschenFrage(e, ja = { loeschenFuer = null; vm.loeschen(e) }, nein = { loeschenFuer = null }) }
+    kategorieFuer?.let { e ->
+        KategorieAuswahl(
+            titel = "Kategorie ändern", eintraege = emptyList(), mitAlle = false, gewaehlt = e.kategorie,
+            waehlen = { k -> if (k != null) vm.kategorieAendern(e, k); kategorieFuer = null },
+            schliessen = { kategorieFuer = null },
+        )
+    }
+    if (frage.isBlank()) {
+        Text(
+            "Gesucht wird in allen Reitern: Titel, Quelle, Adresse, Kategorie, deine Notizen und gespeicherte Artikel.",
+            style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(20.dp),
+        )
+        return
+    }
+    Text(
+        if (treffer.size == 1) "1 Treffer" else "${treffer.size} Treffer",
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+    )
+    if (treffer.isEmpty()) {
+        Text("Nichts gefunden.", style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(20.dp))
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(treffer, key = { it.eintrag.id }) { t ->
+            val e = t.eintrag
+            EintragZeile(
+                e = e,
+                hatNotiz = z.notizen[e.id]?.let { it.zitate.isNotEmpty() || it.gedanke.isNotBlank() } == true,
+                lesen = { vm.lesen(e) },
+                status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.statusAendern(e, s, wann) },
+                kategorieAendern = { kategorieFuer = e },
+                loeschen = { loeschenFuer = e },
+                zusatz = trefferHinweis(t),
+            )
+            HorizontalDivider(color = Farben.Linie, modifier = Modifier.padding(start = 20.dp))
+        }
+    }
+}
+
+private fun trefferHinweis(t: Treffer): String = buildString {
+    append("in „").append(t.eintrag.status).append("“")
+    if (t.imArtikel) append(", Treffer im Artikel")
+    t.notizAusschnitt?.let { append("\nNotiz: ").append(it) }
 }
 
 @Composable
@@ -365,6 +491,7 @@ private fun EintragZeile(
     status: (Status, Wann?) -> Unit,
     kategorieAendern: () -> Unit,
     loeschen: () -> Unit,
+    zusatz: String? = null,
 ) {
     val uri = LocalUriHandler.current
     var menu by remember { mutableStateOf(false) }
@@ -390,10 +517,10 @@ private fun EintragZeile(
                 Text(LeseLogik.anzeigeTitel(e), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    unterzeileMitStand(e) + if (hatNotiz) ", mit Notiz" else "",
+                    unterzeileMitStand(e) + (if (hatNotiz) ", mit Notiz" else "") + (zusatz?.let { ", $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = Farben.TextLeise,
-                    maxLines = 2,
+                    maxLines = if (zusatz != null) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
