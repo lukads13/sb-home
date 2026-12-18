@@ -9,7 +9,8 @@ import at.lukas.sbhome.core.daten.FalschesPasswort
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import at.lukas.sbhome.leseliste.Absatz
+import at.lukas.sbhome.leseliste.Artikel
+import at.lukas.sbhome.leseliste.ArtikelAufbereitung
 import at.lukas.sbhome.leseliste.ArtikelLeser
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.EINTRAEGE
@@ -39,7 +40,7 @@ sealed interface Abgleich {
 
 sealed interface ArtikelZustand {
     data object Laedt : ArtikelZustand
-    data class Da(val absaetze: List<Absatz>) : ArtikelZustand
+    data class Da(val artikel: Artikel) : ArtikelZustand
     data object Fehler : ArtikelZustand
 }
 
@@ -296,16 +297,22 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         _zustand.update { it.copy(offenerEintrag = e.id, artikel = ArtikelZustand.Laedt) }
         viewModelScope.launch {
             val gespeichert = speicher.artikel(e.id)
-            if (gespeichert != null) {
+            if (gespeichert != null && gespeichert.html.isNotEmpty()) {
                 _zustand.update { it.copy(artikel = ArtikelZustand.Da(gespeichert)) }
                 return@launch
             }
+            // Ältere Artikel (nur Absätze) einmal neu holen; klappt das nicht, die alte Fassung zeigen.
+            val alt = gespeichert?.let { it.copy(html = ArtikelAufbereitung.ausAbsaetzen(it.absaetze)) }
             runCatching { leser.holen(e.url) }
                 .onSuccess { a ->
                     speicher.artikelSpeichern(e.id, a)
                     if (_zustand.value.offenerEintrag == e.id) _zustand.update { it.copy(artikel = ArtikelZustand.Da(a)) }
                 }
-                .onFailure { if (_zustand.value.offenerEintrag == e.id) _zustand.update { it.copy(artikel = ArtikelZustand.Fehler) } }
+                .onFailure {
+                    if (_zustand.value.offenerEintrag == e.id) {
+                        _zustand.update { it.copy(artikel = if (alt != null) ArtikelZustand.Da(alt) else ArtikelZustand.Fehler) }
+                    }
+                }
         }
     }
 

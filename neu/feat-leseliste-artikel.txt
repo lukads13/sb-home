@@ -1,0 +1,1 @@
+Leseliste: Neue Leseansicht mit Überschriften, Listen, Zitaten und Bildern. Findet die App auf einer Seite zu wenig Text, probiert sie weitere Wege (Artikeltext der Seite, AMP-Fassung, Desktop-Seite). Gespeicherte Artikel werden einmal neu geholt.
