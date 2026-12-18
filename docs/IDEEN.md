@@ -4,7 +4,7 @@
 - Zustand „Heimserver nicht erreichbar“ (Entwurf D2), sobald ein Modul den Pi braucht.
 - Foto-App als Modul übernehmen.
 - To-do im Kalender (Wunsch 17.12.): Aufgaben mit Fälligkeit erscheinen im Kalender als Kästchen (Woche, Tag, Schnellansicht auf „Heute“), umschaltbar im Menü „To-dos anzeigen“. Module kennen sich nicht, darum braucht es eine kleine Schnittstelle in core, über die ein Modul Einträge für einen Zeitraum liefert. Betrifft core, To-do und Kalender, deshalb nicht im Kalender-Paket.
-- Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück.
+- Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück. Dazu (Wunsch 18.12.): gespeicherte Beiträge aus Reddit und Instagram auslesen und genauso bewerten.
 - Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
 - Leseliste (Wunsch 14.12.): Mehrfachauswahl, um mehrere Einträge auf einmal abzuhaken, Status oder Kategorie zu ändern oder zu löschen.
 
@@ -25,7 +25,7 @@ Anmeldung: Profil wählen und Passwort einmal eingeben, die App speichert es mit
 6. `feat/leseliste-notizen` – Absatz lange drücken markiert ihn als Zitat, eigene Gedanken, Notizen-Seite, teilen als Markdown.
 7. `feat/leseliste-wiedervorlage` – Wiedervorlage morgen, in 1 Woche oder 1 Monat, Benachrichtigung täglich um 8 Uhr, Hinweis auf „Heute“.
 
-Ideen für später: Vorschaubilder in der Liste (braucht Bildbibliothek), Markieren einzelner Sätze statt ganzer Absätze, „Als To-do“ aus einer Notiz (mit Paket 3).
+Ideen für später: Markieren einzelner Sätze statt ganzer Absätze (seit 18.12. im nächsten Leseliste-Paket). Vorschaubilder und „Als To-do“ aus einer Notiz auf Wunsch gestrichen (18.12.).
 
 ### Paket 3: To-do am Heimserver
 Eigene To-do am Pi statt Microsoft To Do (Entra geht vorerst nicht). Mockup:
@@ -79,7 +79,7 @@ Der Kopf kommt aus core (`Kopf` mit `menue`, „Einstellungen“ hängt die Hül
 Plan: https://claude.ai/artifact/Th8DrqHeRUzXVoJjYEx5Ff (von Lukas freigegeben am 13.12.2026).
 1. `feat/profil` – Profil fest pro Handy (Frage beim ersten Start, Übernahme aus der Heimserver-Anmeldung), Anzeige und Wechsel unter Mehr. Beim Wechsel wird die Heimserver-Anmeldung gelöscht.
 2. `feat/module-anpassen` – Mehr → „Module anpassen“ (Entwurf D3): je Profil ein- und ausblenden, bis zu 3 in der Leiste mit Reihenfolge. Gespeichert am Handy. Ausgeblendete Module zeigen keine Heute-Karten; ihre Benachrichtigungen laufen vorerst weiter.
-Danach (Leseliste-Thread): Profil bei der Anmeldung vorauswählen statt neu fragen.
+Danach (Hülle-Thread, seit 18.12.): Profil bei der Anmeldung vorauswählen statt neu fragen.
 
 ### Paket Hülle 2: Offline-Abgleich allgemein in core
 Plan: https://claude.ai/artifact/4UxWnrxz2ER8Pt8JAMHMiB (Lukas: Offline-Abgleich allgemein, 13.12.2026).
