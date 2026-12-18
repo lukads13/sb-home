@@ -3,6 +3,7 @@
 ## Ideen (noch nicht PR-reif)
 - Zustand „Heimserver nicht erreichbar“ (Entwurf D2), sobald ein Modul den Pi braucht.
 - Foto-App als Modul übernehmen.
+- Hülle (aus dem Leseliste-Backlog, 18.12.): eine gemeinsame Anmeldung am Heimserver für alle Module. Das Passwort wird einmal in der Hülle eingegeben (bei der Profilfrage oder unter Mehr → Profil), das Profil kommt dabei vorausgewählt aus `ProfilSpeicher`. Die eigenen Anmeldeseiten von Leseliste und To-do fallen weg. Betrifft Hülle, Leseliste und To-do.
 - To-do im Kalender (Wunsch 17.12.): Aufgaben mit Fälligkeit erscheinen im Kalender als Kästchen (Woche, Tag, Schnellansicht auf „Heute“), umschaltbar im Menü „To-dos anzeigen“. Module kennen sich nicht, darum braucht es eine kleine Schnittstelle in core, über die ein Modul Einträge für einen Zeitraum liefert. Betrifft core, To-do und Kalender, deshalb nicht im Kalender-Paket.
 - Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück.
 - Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
@@ -51,8 +52,7 @@ Die Microsoft-Anbindung (PR 7) liegt ausgeblendet im Paket `todo.microsoft`. Ehe
 
 Wünsche an Hülle und core:
 - Abhaken direkt auf „Heute“: `HeuteKarte` bräuchte Zeilen mit Aktion (z. B. `aktionen: List<KartenZeile>`).
-- Eine gemeinsame Anmeldung am Heimserver in core (Passwort einmal für alle Module). To-do und Leseliste
-  haben bisher je eine eigene Anmeldeseite.
+- Eine gemeinsame Anmeldung am Heimserver: steht oben unter Ideen (Hülle).
 
 ### Paket 4: Kalender
 Mockup: https://claude.ai/artifact/Q3ZTTAwN4scbHBPVMkUh8t, Seite „Kalender“ (K1 bis K10, von Lukas am 17.12.2026 freigegeben).
