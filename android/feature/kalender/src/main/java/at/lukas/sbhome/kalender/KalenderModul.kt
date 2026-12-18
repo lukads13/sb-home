@@ -1,22 +1,19 @@
 package at.lukas.sbhome.kalender
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Farben
-import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.kalender.ui.KalenderSeite
+import java.time.LocalDate
 
 /**
- * Anmeldung des Moduls Kalender bei der Hülle. Die Termine auf „Heute“ zeigt vorerst die Hülle selbst
- * (Tageslinie) mit [KalenderQuelle]; eine eigene Wochenansicht folgt hier.
+ * Anmeldung des Moduls Kalender bei der Hülle. Termine kommen aus dem Kalender-Speicher von Android.
+ * Sprungziele: „tag/2026-12-17“ öffnet einen Tag.
  */
 object KalenderModul : SbModul {
     override val id = "kalender"
@@ -28,14 +25,18 @@ object KalenderModul : SbModul {
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {
-        Column(modifier.fillMaxSize()) {
-            Kopf(titel)
-            Text(
-                "Die Wochenansicht folgt. Die nächsten Termine stehen schon auf „Heute“.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Farben.TextLeise,
-                modifier = Modifier.padding(20.dp),
-            )
+        val vm: KalenderViewModel = viewModel()
+        LaunchedEffect(ziel) {
+            KalenderZiel.tag(ziel)?.let(vm::zeigeTag)
         }
+        KalenderSeite(modifier, vm, oeffneTermin = {})
     }
+}
+
+/** Sprungziele in das Modul, z. B. von „Heute“. */
+object KalenderZiel {
+    fun tag(d: LocalDate): String = "tag/$d"
+
+    fun tag(ziel: String?): LocalDate? =
+        ziel?.removePrefix("tag/")?.takeIf { ziel.startsWith("tag/") }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 }

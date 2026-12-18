@@ -6,7 +6,11 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Ein Termin aus dem Kalender am Handy. */
+/**
+ * Ein Termin aus dem Kalender am Handy. Bei wiederkehrenden Terminen teilen sich alle Vorkommen
+ * dieselbe `id` (die des Ereignisses); `beginn` und `ende` gehören zum jeweiligen Vorkommen.
+ * `farbe` ist die Farbe aus Google als ARGB, null = keine bekannt.
+ */
 data class Termin(
     val id: Long,
     val titel: String,
@@ -14,6 +18,9 @@ data class Termin(
     val ende: ZonedDateTime,
     val ganztags: Boolean,
     val kalender: String,
+    val kalenderId: Long = 0,
+    val farbe: Int? = null,
+    val ort: String = "",
 )
 
 /** Reine Logik rund um die Tageslinie und „Als Nächstes“, ohne Android-Abhängigkeiten. */
