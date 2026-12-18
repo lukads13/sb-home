@@ -26,6 +26,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,10 +60,18 @@ internal fun KalenderSeite(
     unten: @Composable BoxScope.() -> Unit = {},
 ) {
     val z by vm.zustand.collectAsStateWithLifecycle()
+    val kalender by vm.kalender.collectAsStateWithLifecycle()
+    val einstellungen by vm.einstellungen.collectAsStateWithLifecycle()
+    var auswahlOffen by remember { mutableStateOf(false) }
+    var datumOffen by remember { mutableStateOf(false) }
+    val eintraege = listOf(
+        MenueEintrag("Kalender einblenden …") { auswahlOffen = true },
+        MenueEintrag("Gehe zu Datum …") { datumOffen = true },
+    ) + menue
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.neuLaden() }
     Box(modifier.fillMaxSize().background(Farben.Weiss)) {
         Column(Modifier.fillMaxSize()) {
-            Kopf("Kalender", unter = "${KalenderRaster.monat(z.datum)} ${z.datum.year}", menue = menue) {
+            Kopf("Kalender", unter = "${KalenderRaster.monat(z.datum)} ${z.datum.year}", menue = eintraege) {
                 OutlinedButton(
                     onClick = vm::heute,
                     border = BorderStroke(1.5.dp, Farben.TinteGedaempft),
@@ -82,6 +93,8 @@ internal fun KalenderSeite(
         }
         unten()
     }
+    if (auswahlOffen) KalenderAuswahl(kalender, einstellungen.aus, vm::kalenderZeigen) { auswahlOffen = false }
+    if (datumOffen) GeheZuDatum(z.gewaehlt, vm::gehe) { datumOffen = false }
 }
 
 internal val KALENDER_RECHTE = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)

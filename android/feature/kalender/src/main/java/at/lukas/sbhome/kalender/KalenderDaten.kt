@@ -17,3 +17,11 @@ data class TerminDetails(
     val erinnerungen: List<Int>,
     val schreibbar: Boolean,
 )
+
+/** Was im Modul dauerhaft eingestellt ist. `aus` = ausgeblendete Kalender, `standard` = Kalender für neue Termine. */
+data class KalenderEinstellungen(
+    val aus: Set<Long> = emptySet(),
+    val start: Ansicht = Ansicht.Woche,
+    val standard: Long? = null,
+    val wochenbeginn: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY,
+)

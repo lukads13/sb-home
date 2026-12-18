@@ -33,7 +33,11 @@ data class KalenderZustand(
 
 class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     private val quelle = KalenderQuelle(app)
-    private val _zustand = MutableStateFlow(KalenderZustand())
+    private val speicher = KalenderSpeicher.von(app)
+    val einstellungen: StateFlow<KalenderEinstellungen> = speicher.einstellungen
+    private val _zustand = MutableStateFlow(
+        speicher.einstellungen.value.let { KalenderZustand(ansicht = it.start, wochenbeginn = it.wochenbeginn) },
+    )
     val zustand: StateFlow<KalenderZustand> = _zustand
     private var laden: Job? = null
 
@@ -73,7 +77,7 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
             val erlaubt = quelle.hatErlaubnis()
             val tage = z.tage
             if (erlaubt) _kalender.value = runCatching { quelle.kalender() }.getOrDefault(emptyList())
-            val termine = if (erlaubt) runCatching { quelle.termine(tage.first(), tage.last().plusDays(1), emptySet()) }.getOrDefault(emptyList()) else emptyList()
+            val termine = if (erlaubt) runCatching { quelle.termine(tage.first(), tage.last().plusDays(1), speicher.einstellungen.value.aus) }.getOrDefault(emptyList()) else emptyList()
             _zustand.update { it.copy(erlaubt = erlaubt, laedt = false, termine = termine, jetzt = ZonedDateTime.now()) }
         }
     }
@@ -148,7 +152,7 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     /** Formular für einen neuen Termin am gewählten Tag. */
     fun neu() {
         val z = _zustand.value
-        _formular.value = Formular(TerminEingabe.neu(z.gewaehlt, ZonedDateTime.now(), TerminEingabe.vorschlag(_kalender.value)), id = null)
+        _formular.value = Formular(TerminEingabe.neu(z.gewaehlt, ZonedDateTime.now(), standardKalender()), id = null)
     }
 
     fun bearbeiten(d: TerminDetails) {
@@ -193,6 +197,33 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     private fun zeigeTagFallsNoetig(tag: LocalDate) {
         val z = _zustand.value
         if (tag !in z.tage) _zustand.update { it.copy(datum = tag, gewaehlt = tag) }
+    }
+
+    /** Kalender für neue Termine: der eingestellte, wenn es ihn noch gibt und er schreibbar ist, sonst der Hauptkalender. */
+    private fun standardKalender(): Long? {
+        val k = _kalender.value
+        val gewaehlt = speicher.einstellungen.value.standard
+        return gewaehlt?.takeIf { id -> k.any { it.id == id && it.schreibbar } } ?: TerminEingabe.vorschlag(k)
+    }
+
+    fun kalenderZeigen(id: Long, an: Boolean) {
+        speicher.kalenderZeigen(id, an)
+        neuLaden()
+    }
+
+    fun einstellen(neu: (KalenderEinstellungen) -> KalenderEinstellungen) {
+        speicher.aendern(neu)
+        val wb = speicher.einstellungen.value.wochenbeginn
+        if (wb != _zustand.value.wochenbeginn) {
+            _zustand.update { it.copy(wochenbeginn = wb) }
+            neuLaden()
+        }
+    }
+
+    /** „Gehe zu Datum …“: Ansicht bleibt, nur der Zeitraum springt. */
+    fun gehe(tag: LocalDate) {
+        _zustand.update { it.copy(datum = tag, gewaehlt = tag) }
+        neuLaden()
     }
 }
 
