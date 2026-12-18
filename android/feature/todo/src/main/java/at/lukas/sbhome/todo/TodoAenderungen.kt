@@ -89,6 +89,20 @@ class TodoAenderungen(private val context: Context) {
         aufgabeAendern(aendern(alt))
     }
 
+    /** Holt eine Aufgabe in „Mein Tag“ von heute (nur für dieses Profil). */
+    suspend fun zuMeinTag(aufgabe: String, heute: LocalDate, jetzt: Instant = Instant.now()): MeinTagEintrag {
+        val e = MeinTagEintrag(AbgleichLogik.neueId(), aufgabe, heute, jetzt, speicher.meta(TodoSpeicher.ICH).orEmpty())
+        val felder = TodoJson.felder(e)
+        speicher.uebernehmen(Sammlung.MEIN_TAG, listOf(TodoJson.mitId(e.id, felder)), emptyList())
+        HeimserverAbgleich.aendern(context, Sammlung.MEIN_TAG, e.id, Art.Anlegen, felder)
+        return e
+    }
+
+    suspend fun ausMeinTag(eintrag: String) {
+        speicher.uebernehmen(Sammlung.MEIN_TAG, emptyList(), listOf(eintrag))
+        HeimserverAbgleich.aendern(context, Sammlung.MEIN_TAG, eintrag, Art.Loeschen)
+    }
+
     suspend fun aufgabeLoeschen(a: Aufgabe) = aufgabeLoeschen(a.id)
 
     suspend fun aufgabeLoeschen(id: String) {

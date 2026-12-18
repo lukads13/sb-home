@@ -15,7 +15,17 @@ import java.time.LocalDate
 object Sammlung {
     const val LISTEN = "todo_listen"
     const val AUFGABEN = "todo_aufgaben"
+    const val MEIN_TAG = "todo_mein_tag"
 }
+
+/** Eine Aufgabe in „Mein Tag“ einer Person. Gilt nur für `tag`; am nächsten Tag ist Mein Tag wieder leer. */
+data class MeinTagEintrag(
+    val id: String,
+    val aufgabe: String,
+    val tag: LocalDate,
+    val hinzugefuegt: Instant,
+    val besitzer: String = "",
+)
 
 /** Eine Liste. `geteilt` = Lukas und Juliane sehen sie beide; sonst nur `besitzer`. */
 data class Liste(
@@ -110,6 +120,28 @@ object TodoJson {
             "schritte" to JsonArray(a.schritte.map { JsonObject(mapOf("text" to JsonPrimitive(it.text), "erledigt" to JsonPrimitive(it.erledigt))) }),
             "kopie_von" to JsonPrimitive(a.kopieVon.orEmpty()),
             "erstellt_am" to JsonPrimitive(a.erstelltAm.toString()),
+        ),
+    )
+
+    fun meinTag(o: JsonObject): MeinTagEintrag? {
+        val id = o.text("id") ?: return null
+        val aufgabe = o.text("aufgabe")?.ifBlank { null } ?: return null
+        val tag = o.text("tag")?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        return MeinTagEintrag(
+            id = id,
+            aufgabe = aufgabe,
+            tag = tag,
+            hinzugefuegt = o.text("hinzugefuegt")?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.EPOCH,
+            besitzer = o.text("besitzer").orEmpty(),
+        )
+    }
+
+    fun felder(e: MeinTagEintrag): JsonObject = JsonObject(
+        mapOf(
+            "besitzer" to JsonPrimitive(e.besitzer),
+            "aufgabe" to JsonPrimitive(e.aufgabe),
+            "tag" to JsonPrimitive(e.tag.toString()),
+            "hinzugefuegt" to JsonPrimitive(e.hinzugefuegt.toString()),
         ),
     )
 

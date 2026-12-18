@@ -22,11 +22,11 @@ import kotlinx.serialization.json.jsonObject
 class TodoAbgleicher(context: Context) : Abgleicher {
     private val speicher = TodoSpeicher.von(context)
 
-    override val sammlungen = setOf(Sammlung.LISTEN, Sammlung.AUFGABEN)
+    override val sammlungen = setOf(Sammlung.LISTEN, Sammlung.AUFGABEN, Sammlung.MEIN_TAG)
 
     override suspend fun holen(sitzung: Sitzung, wartend: Map<String, Set<String>>) {
         speicher.metaSetzen(TodoSpeicher.ICH, sitzung.besitzer)
-        for (sammlung in listOf(Sammlung.LISTEN, Sammlung.AUFGABEN)) {
+        for (sammlung in listOf(Sammlung.LISTEN, Sammlung.AUFGABEN, Sammlung.MEIN_TAG)) {
             val server = sitzung.pb.alle(sitzung.token, sammlung, "*", ::teilLesen)
             val z = AbgleichLogik.zusammenfuehren(
                 lokalIds = speicher.ids(sammlung),
