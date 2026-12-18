@@ -61,6 +61,7 @@ data class Ziel(val modul: String, val seite: String? = null)
 private const val HEUTE = "heute"
 private const val MEHR = "mehr"
 private const val ANPASSEN = "anpassen"
+private const val KALENDER = "kalender"
 
 /** Wurzel der App: untere Leiste aus Heute, den Modulen der Leiste und Mehr. */
 @Composable
@@ -158,7 +159,13 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                 einstellungenModul != null -> einstellungenModul.Einstellungen(m) { einstellungenVon = null }
                 offen == ANPASSEN -> ModuleAnpassenSeite(m, profil, module, anordnung, profile::modulAuswahl, einstellungen = { einstellungenVon = it }) { offen = null }
                 offenesModul != null -> offenesModul.SeiteMitKopf(offenZiel) { offen = null; offenZiel = null }
-                aktuell == HEUTE -> HeuteSeite(m, karten = karten, oeffne = { oeffnen(it.modul, it.ziel) }, hinweis = {
+                aktuell == HEUTE -> HeuteSeite(
+                    m,
+                    karten = karten,
+                    oeffne = { oeffnen(it.modul, it.ziel) },
+                    kalenderAn = (leiste + unterMehr).any { it.id == KALENDER },
+                    kalenderOeffnen = { oeffnen(KALENDER, it) },
+                    hinweis = {
                     // Auf „Heute“ nur der Hinweis, wenn etwas wartet; den Ladebalken zeigen die Module.
                     if (heimserver == HeimserverZustand.NichtErreichbar && wartend > 0) {
                         HeimserverLeiste(
