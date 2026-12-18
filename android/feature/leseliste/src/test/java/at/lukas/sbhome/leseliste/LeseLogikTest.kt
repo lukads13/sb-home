@@ -204,4 +204,13 @@ class LeseLogikTest {
         assertEquals(listOf("a", "b"), LeseLogik.listeLesen(LeseLogik.listeText(listOf("a", "b"))))
         assertEquals(null, LeseLogik.listeLesen("kaputt"))
     }
+
+    @Test
+    fun zitatDazuFasstZusammen() {
+        val z1 = LeseLogik.zitatDazu(emptyList(), "  Ein   Satz.\nNoch einer. ")
+        assertEquals(listOf("Ein Satz. Noch einer."), z1)
+        assertEquals(z1, LeseLogik.zitatDazu(z1, "Ein Satz."))
+        assertEquals(listOf("Davor. Ein Satz. Noch einer. Danach."), LeseLogik.zitatDazu(z1, "Davor. Ein Satz. Noch einer. Danach."))
+        assertEquals(z1, LeseLogik.zitatDazu(z1, "   "))
+    }
 }

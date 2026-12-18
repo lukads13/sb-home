@@ -305,6 +305,16 @@ object LeseLogik {
     fun umbenanntLesen(text: String?): Map<String, String> =
         text?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
 
+    /**
+     * Neues Zitat zur Notiz: Leerraum zusammenfassen; steckt es schon in einem Zitat, bleibt alles;
+     * umfasst es bestehende Zitate, ersetzt es diese.
+     */
+    fun zitatDazu(zitate: List<String>, text: String): List<String> {
+        val neu = text.replace(Regex("\\s+"), " ").trim()
+        if (neu.isEmpty() || zitate.any { neu in it }) return zitate
+        return zitate.filterNot { it in neu } + neu
+    }
+
     // ---------- Mehrfachauswahl ----------
 
     /** Tippen auf einen Eintrag in der Auswahl: an oder ab. */
