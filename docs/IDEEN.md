@@ -3,7 +3,7 @@
 ## Ideen (noch nicht PR-reif)
 - Zustand „Heimserver nicht erreichbar“ (Entwurf D2), sobald ein Modul den Pi braucht.
 - Foto-App als Modul übernehmen.
-- Kalender: Termine anlegen, Wochenansicht.
+- To-do im Kalender (Wunsch 17.12.): Aufgaben mit Fälligkeit erscheinen im Kalender als Kästchen (Woche, Tag, Schnellansicht auf „Heute“), umschaltbar im Menü „To-dos anzeigen“. Module kennen sich nicht, darum braucht es eine kleine Schnittstelle in core, über die ein Modul Einträge für einen Zeitraum liefert. Betrifft core, To-do und Kalender, deshalb nicht im Kalender-Paket.
 - Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück.
 - Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
 - Leseliste (Wunsch 14.12.): Mehrfachauswahl, um mehrere Einträge auf einmal abzuhaken, Status oder Kategorie zu ändern oder zu löschen.
@@ -46,6 +46,27 @@ Wünsche an Hülle und core:
 - Abhaken direkt auf „Heute“: `HeuteKarte` bräuchte Zeilen mit Aktion (z. B. `aktionen: List<KartenZeile>`).
 - Eine gemeinsame Anmeldung am Heimserver in core (Passwort einmal für alle Module). To-do und Leseliste
   haben bisher je eine eigene Anmeldeseite.
+
+### Paket 4: Kalender
+Mockup: https://claude.ai/artifact/Q3ZTTAwN4scbHBPVMkUh8t, Seite „Kalender“ (K1 bis K10, von Lukas am 17.12.2026 freigegeben).
+Termine kommen weiter aus dem Kalender-Speicher von Android (Google Kalender ohne Login). Neu ist die Schreib-Erlaubnis
+`WRITE_CALENDAR`; Änderungen gleicht Android selbst mit Google ab. Keine eigenen Erinnerungen, das macht die Google-Kalender-App.
+Der Kopf kommt aus core (`Kopf` mit `menue`, „Einstellungen“ hängt die Hülle an).
+1. `feat/kalender-ansichten` – Modulseite, Start mit Woche, umschaltbar auf Tag, 2 Wochen und Monat, in jeder Ansicht Pfeile
+   für den vorigen und nächsten Zeitraum, Knopf „Heute“ im Kopf, neuer Termin über Plus-Knopf. Farbe je Kalender aus Google,
+   vergangene Termine blasser, Linie für jetzt.
+2. `feat/kalender-termin` – Detailseite: Zeit, Ort (antippen öffnet Maps), Beschreibung, Kalender, Erinnerung. Sprungziel
+   `termin/<id>` über `Seite(ziel = …)`, damit „Heute“ einen Termin direkt öffnen kann.
+3. `feat/kalender-bearbeiten` – Termin anlegen und bearbeiten (Titel, ganztägig, Beginn, Ende, Kalender, Ort, Erinnerung,
+   Beschreibung), löschen mit Rückfrage. Nur Kalender mit Schreibrecht sind wählbar.
+4. `feat/kalender-auswahl` – Menü: „Kalender einblenden …“ öffnet eine Auswahlliste von unten (Häkchen und Google-Farbe je
+   Kalender, gilt für Modul und „Heute“), „Gehe zu Datum …“. Einstellungsseite: Startansicht, Kalender für neue Termine,
+   Wochenbeginn. Gespeichert am Handy.
+5. `feat/kalender-heute` – Bereich für „Heute“ als Composable aus `feature/kalender`: schmälere Tageslinie mit Pfeilen
+   (Linie und Terminliste wechseln mit, bis 7 Tage voraus, Tipp aufs Datum springt zurück), scrollbares Terminfenster mit
+   antippbaren Terminen, Knopf „Woche“ öffnet die Schnellansicht von unten (Tage untereinander, Balken 6 bis 24 Uhr,
+   belegt farbig, vorbei schraffiert, Tipp auf einen Tag öffnet ihn im Modul). Einbau in `HeuteSeite` macht der Thread
+   für Hülle und core.
 
 ### Paket Hülle 1: Profile und Module je Profil
 Plan: https://claude.ai/artifact/Th8DrqHeRUzXVoJjYEx5Ff (von Lukas freigegeben am 13.12.2026).
