@@ -20,6 +20,7 @@ import at.lukas.sbhome.leseliste.LesePlaner
 import at.lukas.sbhome.leseliste.LeseSpeicher
 import at.lukas.sbhome.leseliste.Notiz
 import at.lukas.sbhome.leseliste.PocketBaseDienst
+import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,12 +56,15 @@ data class LeseZustand(
     val wartend: Int = 0,
     val status: Status = Status.Neu,
     val kategorie: String? = null,
+    val sortierung: Sortierung = Sortierung.Standard,
     val ansicht: LeseAnsichtArt = LeseAnsichtArt.Liste,
     val offenerEintrag: String? = null,
     val artikel: ArtikelZustand = ArtikelZustand.Laedt,
     val dunkel: Boolean = false,
     val schriftgroesse: Int = 18,
 )
+
+private const val SORTIERUNG = "lese_sortierung"
 
 class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     private val konto = HeimserverKonto(app)
@@ -76,7 +80,8 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
             val zugang = konto.lesen()
             val dunkel = speicher.meta("lese_dunkel") == "1"
             val groesse = speicher.meta("lese_groesse")?.toIntOrNull() ?: 18
-            _zustand.update { it.copy(profil = zugang?.profil, kontoGeprueft = true, dunkel = dunkel, schriftgroesse = groesse) }
+            val sortierung = Sortierung.entries.firstOrNull { it.name == speicher.meta(SORTIERUNG) } ?: Sortierung.Standard
+            _zustand.update { it.copy(profil = zugang?.profil, kontoGeprueft = true, dunkel = dunkel, schriftgroesse = groesse, sortierung = sortierung) }
             if (zugang != null) {
                 LesePlaner.einrichten(getApplication())
                 abgleichen()
@@ -139,6 +144,11 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     fun reiter(status: Status) = _zustand.update { it.copy(status = status) }
 
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie) }
+
+    fun sortierung(s: Sortierung) {
+        _zustand.update { it.copy(sortierung = s) }
+        viewModelScope.launch { speicher.metaSetzen(SORTIERUNG, s.name) }
+    }
 
     fun ansicht(a: LeseAnsichtArt) = _zustand.update { it.copy(ansicht = a) }
 

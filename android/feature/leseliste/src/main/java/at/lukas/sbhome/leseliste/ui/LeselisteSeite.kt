@@ -3,6 +3,7 @@ package at.lukas.sbhome.leseliste.ui
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.Kopf
+import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.core.daten.Profil
 import android.Manifest
@@ -74,6 +75,7 @@ import at.lukas.sbhome.leseliste.Absatz
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
+import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
 
@@ -93,7 +95,7 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
     }
     BackHandler(enabled = z.ansicht == LeseAnsichtArt.Notizen) { vm.ansicht(LeseAnsichtArt.Liste) }
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        LeseKopf(z, zurueck, vm::ansicht, abmelden = { abmeldenFragen = true })
+        LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, abmelden = { abmeldenFragen = true })
         AbgleichLeiste(z, vm::abgleichen)
         when {
             !z.kontoGeprueft -> Unit
@@ -105,12 +107,21 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
 }
 
 @Composable
-private fun LeseKopf(z: LeseZustand, zurueck: () -> Unit, ansicht: (LeseAnsichtArt) -> Unit, abmelden: () -> Unit) {
+private fun LeseKopf(
+    z: LeseZustand,
+    zurueck: () -> Unit,
+    ansicht: (LeseAnsichtArt) -> Unit,
+    sortieren: (Sortierung) -> Unit,
+    abmelden: () -> Unit,
+) {
     val notizen = z.ansicht == LeseAnsichtArt.Notizen
     Kopf(
         titel = if (notizen) "Notizen" else "Leseliste",
         unter = if (z.profil != null && z.eintraege.isNotEmpty()) "${z.eintraege.size} Einträge von ${z.profil.anzeige}" else null,
         zurueck = { if (notizen) ansicht(LeseAnsichtArt.Liste) else zurueck() },
+        menue = if (z.profil != null && !notizen) Sortierung.entries.map { s ->
+            MenueEintrag(s.text, haken = s == z.sortierung) { sortieren(s) }
+        } else emptyList(),
     ) {
         if (z.profil != null) {
             TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
@@ -214,7 +225,7 @@ private fun rememberErinnerungsErlaubnis(): () -> Unit {
 @Composable
 private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
     val anzahl = LeseLogik.anzahlJeStatus(z.eintraege, z.kategorie)
-    val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie)
+    val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung)
     val erlaubnis = rememberErinnerungsErlaubnis()
     var kategorieFuer by remember { mutableStateOf<Eintrag?>(null) }
     var loeschenFuer by remember { mutableStateOf<Eintrag?>(null) }
