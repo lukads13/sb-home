@@ -10,7 +10,7 @@ package at.lukas.sbhome.leseliste
  * `einstellen(dunkel, groesse)` und `markieren([zitate])` ändern die Seite ohne Neuladen.
  */
 object LeseSeite {
-    fun html(titel: String, seite: String, inhalt: String, dunkel: Boolean, groesse: Int): String {
+    fun html(titel: String, seite: String, inhalt: String, dunkel: Boolean, groesse: Int, start: Float = 0f): String {
         val e = ArtikelAufbereitung::escape
         return """<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
@@ -40,10 +40,12 @@ table { border-collapse: collapse; font-size: 0.85em; display: block; overflow-x
 th, td { border: 1px solid var(--linie); padding: 4px 8px; }
 hr { border: 0; border-top: 1px solid var(--linie); margin: 1.5em 0; }
 a { color: var(--link); }
+#fortschritt { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--link); z-index: 9; }
 mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
 ::selection { background: rgba(142, 58, 134, 0.35); }
 </style></head>
 <body>
+<div id="fortschritt"></div>
 <h1 class="titel">${e(titel)}</h1>
 <p class="quelle">${e(seite)}</p>
 <p class="hinweis">Lange drücken wählt einen Absatz aus. Mit den Griffen anpassen, dann „Markieren“.</p>
@@ -167,7 +169,25 @@ mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
     var sel = window.getSelection();
     if (m && (!sel || sel.isCollapsed)) Leseliste.markierung(m.getAttribute('data-zitat'));
   });
+  // ---- Lesefortschritt: Balken oben, höchstens einmal pro Sekunde an die App melden ----
+  var balken = document.getElementById('fortschritt'), gemeldet = 0, wartet = null;
+  function anteil() {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    return max <= 0 ? 1 : Math.min(1, Math.max(0, window.scrollY / max));
+  }
+  function melden() { wartet = null; gemeldet = Date.now(); Leseliste.fortschritt(anteil()); }
+  window.addEventListener('scroll', function () {
+    balken.style.width = (anteil() * 100) + '%';
+    if (wartet) return;
+    wartet = setTimeout(melden, Math.max(0, 1000 - (Date.now() - gemeldet)));
+  }, { passive: true });
+  window.springen = function (a) {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    if (a > 0 && a < 0.98 && max > 0) window.scrollTo(0, a * max);
+    balken.style.width = (anteil() * 100) + '%';
+  };
   window.einstellen(${dunkel}, $groesse);
+  window.addEventListener('load', function () { window.springen($start); });
 })();
 </script>
 </body></html>"""

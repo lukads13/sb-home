@@ -10,6 +10,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import at.lukas.sbhome.leseliste.Artikel
+import at.lukas.sbhome.leseliste.ArtikelInfo
 import at.lukas.sbhome.leseliste.ArtikelAufbereitung
 import at.lukas.sbhome.leseliste.ArtikelLeser
 import at.lukas.sbhome.leseliste.Eintrag
@@ -40,7 +41,7 @@ sealed interface Abgleich {
 
 sealed interface ArtikelZustand {
     data object Laedt : ArtikelZustand
-    data class Da(val artikel: Artikel) : ArtikelZustand
+    data class Da(val artikel: Artikel, val start: Float = 0f) : ArtikelZustand
     data object Fehler : ArtikelZustand
 }
 
@@ -68,6 +69,8 @@ data class LeseZustand(
     val kategorien: List<String> = LeseLogik.KATEGORIEN,
     /** Kurze Rückmeldung auf der Seite „Kategorien“. */
     val kategorieMeldung: String? = null,
+    /** Lesedauer und Fortschritt je Eintrag mit gespeichertem Artikel. */
+    val artikelInfos: Map<String, ArtikelInfo> = emptyMap(),
     val ansicht: LeseAnsichtArt = LeseAnsichtArt.Liste,
     val offenerEintrag: String? = null,
     val artikel: ArtikelZustand = ArtikelZustand.Laedt,
@@ -111,9 +114,10 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         val notizen = speicher.notizen()
         val wartend = eintraege.count { it.offen || it.neu } + notizen.count { it.offen || it.neu }
         val kategorien = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), eintraege)
+        val infos = speicher.artikelInfos()
         _zustand.update { z ->
             z.copy(
-                eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend, kategorien = kategorien,
+                eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend, kategorien = kategorien, artikelInfos = infos,
                 auswahl = z.auswahl?.let { LeseLogik.auswahlBereinigen(it, eintraege) },
             )
         }
@@ -298,7 +302,7 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val gespeichert = speicher.artikel(e.id)
             if (gespeichert != null && gespeichert.html.isNotEmpty()) {
-                _zustand.update { it.copy(artikel = ArtikelZustand.Da(gespeichert)) }
+                _zustand.update { it.copy(artikel = ArtikelZustand.Da(gespeichert, speicher.fortschritt(e.id))) }
                 return@launch
             }
             // Ältere Artikel (nur Absätze) einmal neu holen; klappt das nicht, die alte Fassung zeigen.
@@ -316,7 +320,14 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun lesenSchliessen() = _zustand.update { it.copy(offenerEintrag = null) }
+    fun lesenSchliessen() {
+        _zustand.update { it.copy(offenerEintrag = null) }
+        speicher.neuAnzeigen() // Fortschritt in der Liste zeigen
+    }
+
+    fun fortschritt(eintrag: String, anteil: Float) {
+        viewModelScope.launch { speicher.fortschrittSetzen(eintrag, anteil) }
+    }
 
     fun dunkelUmschalten() {
         val neu = !_zustand.value.dunkel

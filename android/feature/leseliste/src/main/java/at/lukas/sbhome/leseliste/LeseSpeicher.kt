@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
  * der Abgleich bringt Änderungen später zum Heimserver und holt dessen Stand.
  */
 class LeseSpeicher private constructor(context: Context) :
-    SQLiteOpenHelper(context, "leseliste.db", null, 2) {
+    SQLiteOpenHelper(context, "leseliste.db", null, 3) {
 
     private val _stand = MutableStateFlow(0)
 
@@ -35,13 +35,21 @@ class LeseSpeicher private constructor(context: Context) :
                 id TEXT PRIMARY KEY, eintrag TEXT NOT NULL UNIQUE, zitate TEXT NOT NULL, gedanke TEXT NOT NULL,
                 neu INTEGER NOT NULL, offen INTEGER NOT NULL)""",
         )
-        db.execSQL("CREATE TABLE artikel (eintrag TEXT PRIMARY KEY, absaetze TEXT NOT NULL, html TEXT NOT NULL DEFAULT '')")
+        db.execSQL(
+            """CREATE TABLE artikel (eintrag TEXT PRIMARY KEY, absaetze TEXT NOT NULL, html TEXT NOT NULL DEFAULT '',
+                woerter INTEGER NOT NULL DEFAULT 0, fortschritt REAL NOT NULL DEFAULT 0)""",
+        )
         db.execSQL("CREATE TABLE meta (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, alt: Int, neu: Int) {
         // Version 2: Artikel auch als HTML. Ältere Artikel behalten ihre Absätze und werden neu geholt.
         if (alt < 2) db.execSQL("ALTER TABLE artikel ADD COLUMN html TEXT NOT NULL DEFAULT ''")
+        // Version 3: Wörter (für die Lesedauer) und Lesefortschritt, nur am Handy
+        if (alt < 3) {
+            db.execSQL("ALTER TABLE artikel ADD COLUMN woerter INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE artikel ADD COLUMN fortschritt REAL NOT NULL DEFAULT 0")
+        }
     }
 
     private fun geaendert() { _stand.value++ }
@@ -200,10 +208,41 @@ class LeseSpeicher private constructor(context: Context) :
             put("eintrag", eintrag)
             put("absaetze", LeseLogik.absaetzeText(artikel.absaetze))
             put("html", artikel.html)
+            put("woerter", LeseLogik.woerter(artikel.absaetze))
         }
         writableDatabase.insertWithOnConflict("artikel", null, v, SQLiteDatabase.CONFLICT_REPLACE)
         Unit
     }
+
+    /** Wörter und Fortschritt je Eintrag mit gespeichertem Artikel, für die Liste. */
+    suspend fun artikelInfos(): Map<String, ArtikelInfo> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT eintrag, woerter, fortschritt, absaetze FROM artikel", null).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    // Ältere Artikel haben noch keine Wortzahl: einmal aus den Absätzen zählen
+                    val woerter = c.getInt(1).takeIf { it > 0 }
+                        ?: runCatching { LeseLogik.woerter(LeseLogik.absaetzeLesen(c.getString(3))) }.getOrDefault(0)
+                    put(c.getString(0), ArtikelInfo(woerter, c.getFloat(2)))
+                }
+            }
+        }
+    }
+
+    /** Lesefortschritt 0..1 merken. Ohne Neu-Lesen der Liste, das passiert beim Schließen. */
+    suspend fun fortschrittSetzen(eintrag: String, anteil: Float) = withContext(Dispatchers.IO) {
+        val v = ContentValues().apply { put("fortschritt", anteil.coerceIn(0f, 1f)) }
+        writableDatabase.update("artikel", v, "eintrag = ?", arrayOf(eintrag))
+        Unit
+    }
+
+    suspend fun fortschritt(eintrag: String): Float = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT fortschritt FROM artikel WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
+            if (c.moveToFirst()) c.getFloat(0) else 0f
+        }
+    }
+
+    /** Liste neu lesen lassen (nach dem Lesen, wegen des Fortschritts). */
+    fun neuAnzeigen() = geaendert()
 
     /** Einträge mit Artikel als HTML (ältere ohne HTML zählen nicht, damit sie neu geholt werden). */
     suspend fun artikelIds(): Set<String> = withContext(Dispatchers.IO) {

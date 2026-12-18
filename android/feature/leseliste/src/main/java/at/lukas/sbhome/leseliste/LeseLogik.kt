@@ -49,6 +49,9 @@ data class NotizSeite(val page: Int, val totalPages: Int, val items: List<Notiz>
 @Serializable
 data class Absatz(val art: String, val text: String)
 
+/** Für die Liste: Länge des gespeicherten Artikels und wie weit gelesen (0..1). */
+data class ArtikelInfo(val woerter: Int, val fortschritt: Float)
+
 /** Ein Suchtreffer: der Eintrag, und wo er gefunden wurde, wenn nicht im Titel. */
 data class Treffer(val eintrag: Eintrag, val notizAusschnitt: String? = null, val imArtikel: Boolean = false)
 
@@ -313,6 +316,29 @@ object LeseLogik {
         val neu = text.replace(Regex("\\s+"), " ").trim()
         if (neu.isEmpty() || zitate.any { neu in it }) return zitate
         return zitate.filterNot { it in neu } + neu
+    }
+
+    // ---------- Lesedauer und Fortschritt ----------
+
+    const val WOERTER_PRO_MINUTE = 200
+
+    fun woerter(absaetze: List<Absatz>): Int =
+        absaetze.sumOf { a -> a.text.split(Regex("\\s+")).count { it.isNotBlank() } }
+
+    /** „8 Min.“, mindestens 1 Minute; null ohne gespeicherten Text. */
+    fun lesedauer(woerter: Int): String? =
+        if (woerter <= 0) null else "${maxOf(1, (woerter + WOERTER_PRO_MINUTE / 2) / WOERTER_PRO_MINUTE)} Min."
+
+    /** „40 %“ nur, wenn angefangen und noch nicht am Ende. */
+    fun fortschrittText(anteil: Float): String? {
+        val p = (anteil * 100).toInt()
+        return if (p in 1..95) "$p %" else if (p > 95) "zu Ende gelesen" else null
+    }
+
+    /** Zeile unter dem Titel: Lesedauer und Fortschritt, z. B. „8 Min., 40 %“. */
+    fun leseHinweis(info: ArtikelInfo?): String? {
+        if (info == null) return null
+        return listOfNotNull(lesedauer(info.woerter), fortschrittText(info.fortschritt)).joinToString(", ").ifEmpty { null }
     }
 
     // ---------- Mehrfachauswahl ----------

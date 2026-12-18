@@ -213,4 +213,18 @@ class LeseLogikTest {
         assertEquals(listOf("Davor. Ein Satz. Noch einer. Danach."), LeseLogik.zitatDazu(z1, "Davor. Ein Satz. Noch einer. Danach."))
         assertEquals(z1, LeseLogik.zitatDazu(z1, "   "))
     }
+
+    @Test
+    fun lesedauerUndFortschritt() {
+        assertEquals(5, LeseLogik.woerter(listOf(Absatz("text", "Ein  Satz mit"), Absatz("punkt", " vier\nWörtern"))))
+        assertEquals(null, LeseLogik.lesedauer(0))
+        assertEquals("1 Min.", LeseLogik.lesedauer(30))
+        assertEquals("8 Min.", LeseLogik.lesedauer(1600))
+        assertEquals(null, LeseLogik.fortschrittText(0f))
+        assertEquals("40 %", LeseLogik.fortschrittText(0.4f))
+        assertEquals("zu Ende gelesen", LeseLogik.fortschrittText(0.99f))
+        assertEquals("8 Min., 40 %", LeseLogik.leseHinweis(ArtikelInfo(1600, 0.4f)))
+        assertEquals(null, LeseLogik.leseHinweis(ArtikelInfo(0, 0f)))
+        assertEquals(null, LeseLogik.leseHinweis(null))
+    }
 }
