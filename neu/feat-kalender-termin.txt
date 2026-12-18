@@ -1,0 +1,1 @@
+Kalender: Termine antippen zeigt die Details mit Ort (öffnet Maps), Erinnerung, Kalender und Beschreibung.

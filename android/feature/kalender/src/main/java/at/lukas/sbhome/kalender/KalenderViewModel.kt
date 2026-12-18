@@ -37,6 +37,12 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     val zustand: StateFlow<KalenderZustand> = _zustand
     private var laden: Job? = null
 
+    /** Der Termin auf der Detailseite; null = keine Detailseite offen. */
+    private val _offen = MutableStateFlow<TerminAuswahl?>(null)
+    val offen: StateFlow<TerminAuswahl?> = _offen
+    private val _details = MutableStateFlow<TerminDetails?>(null)
+    val details: StateFlow<TerminDetails?> = _details
+
     // Lädt neu, wenn Android den Kalender abgleicht oder eine andere App etwas ändert.
     private val beobachter = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = neuLaden()
@@ -52,6 +58,7 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun neuLaden() {
+        _offen.value?.let { detailsLaden(it) }
         laden?.cancel()
         laden = viewModelScope.launch {
             val z = _zustand.value
@@ -103,5 +110,27 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
     fun zeigeTag(tag: LocalDate) {
         _zustand.update { it.copy(ansicht = Ansicht.Tag, datum = tag, gewaehlt = tag) }
         neuLaden()
+    }
+
+    fun oeffnen(t: Termin) = oeffnen(TerminAuswahl(t.id, t.beginn.toInstant().toEpochMilli(), t.ende.toInstant().toEpochMilli()))
+
+    fun oeffnen(a: TerminAuswahl) {
+        _details.value = null
+        _offen.value = a
+        detailsLaden(a)
+    }
+
+    fun schliessen() {
+        _offen.value = null
+        _details.value = null
+    }
+
+    private fun detailsLaden(a: TerminAuswahl) {
+        viewModelScope.launch {
+            val d = runCatching { quelle.details(a.id, a.beginnMs, a.endeMs) }.getOrNull()
+            if (_offen.value != a) return@launch
+            // Termin gibt es nicht mehr, z. B. in einer anderen App gelöscht
+            if (d == null) schliessen() else _details.value = d
+        }
     }
 }

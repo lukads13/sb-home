@@ -19,6 +19,15 @@ data class KalenderInfo(
     val schreibbar: Boolean,
 )
 
+/** Alles, was die Detailseite zu einem Vorkommen eines Termins zeigt. */
+data class TerminDetails(
+    val termin: Termin,
+    val beschreibung: String,
+    val wiederkehrend: Boolean,
+    val erinnerungen: List<Int>,
+    val schreibbar: Boolean,
+)
+
 /**
  * Liest Termine aus dem Kalender-Speicher von Android. Der Google Kalender ist dort schon
  * synchronisiert, deshalb braucht die App weder Google-Login noch API-Schlüssel.
@@ -120,4 +129,56 @@ class KalenderQuelle(private val context: Context) {
         }
         liste.sortedWith(compareBy({ it.konto }, { it.name.lowercase() }))
     }
+
+    /**
+     * Details zu einem Termin. `beginnMs` und `endeMs` gehören zum Vorkommen, das angetippt wurde
+     * (bei wiederkehrenden Terminen sonst nicht eindeutig). null = Termin gibt es nicht mehr.
+     */
+    suspend fun details(id: Long, beginnMs: Long, endeMs: Long, zone: ZoneId = ZoneId.systemDefault()): TerminDetails? =
+        withContext(Dispatchers.IO) {
+            if (!hatErlaubnis()) return@withContext null
+            val spalten = arrayOf(
+                CalendarContract.Events.TITLE,
+                CalendarContract.Events.EVENT_LOCATION,
+                CalendarContract.Events.DESCRIPTION,
+                CalendarContract.Events.CALENDAR_ID,
+                CalendarContract.Events.RRULE,
+                CalendarContract.Events.RDATE,
+                CalendarContract.Events.ALL_DAY,
+                CalendarContract.Events.DISPLAY_COLOR,
+                CalendarContract.Events.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Events.CALENDAR_ACCESS_LEVEL,
+            )
+            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+            val details = context.contentResolver.query(uri, spalten, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) return@use null
+                val ganztags = c.getInt(6) == 1
+                TerminDetails(
+                    termin = Termin(
+                        id = id,
+                        titel = c.getString(0)?.takeIf { it.isNotBlank() } ?: "(ohne Titel)",
+                        beginn = KalenderLogik.zeitpunkt(beginnMs, ganztags, zone),
+                        ende = KalenderLogik.zeitpunkt(endeMs, ganztags, zone),
+                        ganztags = ganztags,
+                        kalender = c.getString(8).orEmpty(),
+                        kalenderId = c.getLong(3),
+                        farbe = if (c.isNull(7)) null else c.getInt(7),
+                        ort = c.getString(1).orEmpty(),
+                    ),
+                    beschreibung = c.getString(2).orEmpty().trim(),
+                    wiederkehrend = !c.getString(4).isNullOrBlank() || !c.getString(5).isNullOrBlank(),
+                    erinnerungen = emptyList(),
+                    schreibbar = c.getInt(9) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR,
+                )
+            } ?: return@withContext null
+            val erinnerungen = mutableListOf<Int>()
+            context.contentResolver.query(
+                CalendarContract.Reminders.CONTENT_URI,
+                arrayOf(CalendarContract.Reminders.MINUTES),
+                "${CalendarContract.Reminders.EVENT_ID} = ?",
+                arrayOf(id.toString()),
+                "${CalendarContract.Reminders.MINUTES} ASC",
+            )?.use { c -> while (c.moveToNext()) erinnerungen += c.getInt(0) }
+            details.copy(erinnerungen = erinnerungen.distinct())
+        }
 }

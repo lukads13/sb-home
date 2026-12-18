@@ -99,4 +99,25 @@ class KalenderRasterTest {
         assertEquals("ganztags", KalenderRaster.zeitspanne(t(1, do17.atStartOfDay(zone), do17.plusDays(1).atStartOfDay(zone), true)))
         assertEquals("ganztags bis Sa 19. Dez", KalenderRaster.zeitspanne(t(1, do17.atStartOfDay(zone), do17.plusDays(3).atStartOfDay(zone), true)))
     }
+
+    @Test
+    fun erinnerungText() {
+        assertEquals("Zum Beginn", KalenderRaster.erinnerungText(0))
+        assertEquals("30 Minuten vorher", KalenderRaster.erinnerungText(30))
+        assertEquals("1 Stunde vorher", KalenderRaster.erinnerungText(60))
+        assertEquals("2 Stunden vorher", KalenderRaster.erinnerungText(120))
+        assertEquals("1 Tag vorher", KalenderRaster.erinnerungText(1440))
+        assertEquals("90 Minuten vorher", KalenderRaster.erinnerungText(90))
+    }
+
+    @Test
+    fun sprungziele() {
+        val t = t(7, um(18), um(19))
+        val a = KalenderZiel.termin(KalenderZiel.termin(t))!!
+        assertEquals(7L, a.id)
+        assertEquals(t.beginn.toInstant().toEpochMilli(), a.beginnMs)
+        assertEquals(null, KalenderZiel.termin("termin/x/1/2"))
+        assertEquals(do17, KalenderZiel.tag(KalenderZiel.tag(do17)))
+        assertEquals(null, KalenderZiel.tag("liste"))
+    }
 }
