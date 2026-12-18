@@ -37,8 +37,15 @@ geänderte Felder, so gewinnt pro Feld die letzte Änderung am Pi. Sammlungen un
    umbenennen, teilen, löschen, Aufgaben anlegen, abhaken mit „Rückgängig“, löschen (lange drücken).
 2. `feat/todo-detail` – Detailseite: Schritte, Beschreibung, Fällig, Wichtig, Zuständig.
 3. `feat/todo-wiederholen` – Wiederholung „nach Plan“ oder „ab Erledigen“, erledigte Kopie beim Abhaken.
-4. `feat/todo-mein-tag` – Mein Tag, Wichtig, Geplant, Mein Tag auf „Heute“ (Sammlung `todo_mein_tag`).
-5. `feat/todo-erinnerung` – Erinnerungen mit „Erledigt“-Knopf.
+4. `feat/todo-mein-tag` – Mein Tag (pro Person, um Mitternacht leer), Vorschläge (überfällig, heute fällig,
+   dir zugewiesen, von gestern übrig), Wichtig, Geplant, Karte auf „Heute“ (Sammlung `todo_mein_tag`).
+5. `feat/todo-erinnerung` – eigenes Feld „Erinnern“: später heute, morgen, 1 Tag vorher, 1 Woche vorher,
+   Datum und Uhrzeit. Benachrichtigung mit „Erledigt“. In geteilten Listen bei beiden, mit Zuständigem nur dort.
+6. `feat/todo-suche` – Suche über alle Listen (Titel, Schritte, Beschreibung), Erledigte zuschaltbar.
+7. `feat/todo-sortieren` – Sortieren je Liste (Erstelldatum, Alphabetisch, Zu Mein Tag hinzugefügt) und
+   Aufgaben in eine andere Liste verschieben.
+
+Antworten von Lukas (18.12.2026) und Mockup-Reihe 2 (Screens 6 bis 10) auf derselben Fläche.
 
 Die Microsoft-Anbindung (PR 7) liegt ausgeblendet im Paket `todo.microsoft`. Eher nicht gebraucht, aber offen.
 

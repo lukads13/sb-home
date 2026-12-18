@@ -55,6 +55,7 @@ import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
+import at.lukas.sbhome.todo.SammelLogik
 import at.lukas.sbhome.todo.TodoLogik
 import at.lukas.sbhome.todo.WiederholLogik
 import at.lukas.sbhome.todo.Wiederholung
@@ -113,6 +114,14 @@ internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: 
         Trenner()
         Schritte(a, aendern)
         Trenner()
+        val meinTag = SammelLogik.eintragHeute(z.stand.meinTag, a.id, heute)
+        Eigenschaft(
+            titel = if (meinTag != null) "In Mein Tag" else "Zu Mein Tag hinzufügen",
+            wert = if (meinTag != null) "Steht heute auf „Heute“. Antippen zum Entfernen." else "Erscheint dann auf „Heute“",
+            wertFarbe = if (meinTag != null) Farben.Todo else Farben.TextLeise,
+            onClick = { if (meinTag != null) vm.ausMeinTag(meinTag.id) else vm.zuMeinTag(a.id) },
+            links = { Text("☀", style = MaterialTheme.typography.titleLarge, color = Farben.Todo) },
+        )
         Faellig(a, heute, aendern)
         Eigenschaft(
             titel = "Wiederholen",

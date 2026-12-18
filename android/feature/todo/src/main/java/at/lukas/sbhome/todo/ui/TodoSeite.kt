@@ -86,7 +86,10 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
                 Kopf("To-do", null, zurueck)
                 Anmeldung(a, vm)
             }
-            offen != null && aufgabe != null -> AufgabeSeite(z, aufgabe, offen, vm)
+            aufgabe != null && listeVon(z, aufgabe) != null -> AufgabeSeite(z, aufgabe, listeVon(z, aufgabe)!!, vm)
+            a.offeneListe == Sammel.MEIN_TAG -> MeinTagSeite(z, vm)
+            a.offeneListe == Sammel.WICHTIG -> WichtigSeite(z, vm)
+            a.offeneListe == Sammel.GEPLANT -> GeplantSeite(z, vm)
             offen != null -> ListeSeite(z, offen, vm)
             else -> Uebersicht(z, vm, zurueck)
         }
@@ -149,6 +152,7 @@ private fun Uebersicht(z: TodoZustand, vm: TodoViewModel, zurueck: () -> Unit) {
     Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck)
     Leiste(z, vm)
     LazyColumn(Modifier.fillMaxSize()) {
+        item { SammelZeilen(z, vm) }
         item { Abschnitt("Meine Listen", "nur für dich") }
         if (u.meine.isEmpty()) item { Leer("Noch keine eigene Liste.") }
         items(u.meine, key = { it.id }) { l -> ListenZeile(l, TodoLogik.anzahlOffen(z.stand.aufgaben, l.id)) { vm.listeOeffnen(l.id) } }
@@ -163,7 +167,7 @@ private fun Uebersicht(z: TodoZustand, vm: TodoViewModel, zurueck: () -> Unit) {
     }
 }
 
-private fun partner(ich: Profil?): String = Profil.entries.firstOrNull { it != ich }?.anzeige ?: "dem Haushalt"
+internal fun partner(ich: Profil?): String = Profil.entries.firstOrNull { it != ich }?.anzeige ?: "dem Haushalt"
 
 @Composable
 private fun Abschnitt(titel: String, hinweis: String) {
@@ -173,8 +177,10 @@ private fun Abschnitt(titel: String, hinweis: String) {
     }
 }
 
+internal fun listeVon(z: TodoZustand, a: Aufgabe): Liste? = z.stand.listen.firstOrNull { it.id == a.liste }
+
 @Composable
-private fun Leer(text: String) {
+internal fun Leer(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
 }
 
@@ -295,9 +301,17 @@ private fun NameDialog(start: String, fertig: (String) -> Unit, abbrechen: () ->
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, oeffnen: () -> Unit, abhaken: () -> Unit, loeschen: () -> Unit) {
+internal fun AufgabeZeile(
+    a: Aufgabe,
+    heute: LocalDate,
+    oeffnen: () -> Unit,
+    abhaken: () -> Unit,
+    loeschen: () -> Unit,
+    unter: String? = null,
+    langDruck: String = "Löschen",
+) {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = oeffnen, onClickLabel = "Details", onLongClick = loeschen, onLongClickLabel = "Löschen")
+        Modifier.fillMaxWidth().combinedClickable(onClick = oeffnen, onClickLabel = "Details", onLongClick = loeschen, onLongClickLabel = langDruck)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -318,6 +332,7 @@ private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, oeffnen: () -> Unit, abha
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (unter != null) Text(unter, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!a.erledigt && a.faellig != null) {
                 val ueberfaellig = a.faellig.isBefore(heute)
                 Text(
@@ -341,7 +356,7 @@ private fun AufgabeZeile(a: Aufgabe, heute: LocalDate, oeffnen: () -> Unit, abha
 }
 
 @Composable
-private fun ErledigtLeiste(a: Aufgabe, rueckgaengig: () -> Unit, weg: () -> Unit) {
+internal fun ErledigtLeiste(a: Aufgabe, rueckgaengig: () -> Unit, weg: () -> Unit) {
     LaunchedEffect(a) {
         delay(5000)
         weg()

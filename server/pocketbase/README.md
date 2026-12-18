@@ -7,7 +7,8 @@ der PocketBase am Pi und startet den Container neu. PocketBase führt neue Migra
 | Datei | Wofür |
 | --- | --- |
 | `pb_migrations/1797200000_todo.js` | Sammlungen `todo_listen` und `todo_aufgaben` mit Rechten (eigene und geteilte Listen) |
-| `pb_hooks/todo.pb.js` | Besitzer einer offline angelegten Liste setzen, nächtliches Aufräumen erledigter Aufgaben |
+| `pb_migrations/1797300000_todo_mein_tag.js` | Sammlung `todo_mein_tag`: Mein Tag pro Person, auch in geteilten Listen |
+| `pb_hooks/todo.pb.js` | Besitzer einer offline angelegten Liste bzw. eines Mein-Tag-Eintrags setzen, nächtliches Aufräumen erledigter Aufgaben und alter Mein-Tag-Einträge |
 
 Prüfen nach dem Einspielen: mit beiden Profilen anmelden; eine eigene Liste von Lukas darf Juliane nicht sehen,
-eine geteilte schon.
+eine geteilte schon. Einträge in `todo_mein_tag` sieht nur, wer sie angelegt hat.

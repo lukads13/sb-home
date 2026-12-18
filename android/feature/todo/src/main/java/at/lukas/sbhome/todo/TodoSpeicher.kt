@@ -14,7 +14,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /** Was am Handy liegt. */
-data class TodoStand(val listen: List<Liste> = emptyList(), val aufgaben: List<Aufgabe> = emptyList(), val geladen: Boolean = false)
+data class TodoStand(
+    val listen: List<Liste> = emptyList(),
+    val aufgaben: List<Aufgabe> = emptyList(),
+    val geladen: Boolean = false,
+    val meinTag: List<MeinTagEintrag> = emptyList(),
+)
 
 /**
  * Speicher am Handy (eingebautes SQLite). Jeder Datensatz liegt als JSON, so wie am Heimserver,
@@ -96,16 +101,18 @@ class TodoSpeicher private constructor(context: Context) : SQLiteOpenHelper(cont
     private fun lesen(): TodoStand {
         val listen = mutableListOf<Liste>()
         val aufgaben = mutableListOf<Aufgabe>()
+        val meinTag = mutableListOf<MeinTagEintrag>()
         readableDatabase.rawQuery("SELECT sammlung, json FROM datensatz", null).use { c ->
             while (c.moveToNext()) {
                 val o = runCatching { Json.parseToJsonElement(c.getString(1)) as JsonObject }.getOrNull() ?: continue
                 when (c.getString(0)) {
                     Sammlung.LISTEN -> TodoJson.liste(o)?.let(listen::add)
                     Sammlung.AUFGABEN -> TodoJson.aufgabe(o)?.let(aufgaben::add)
+                    Sammlung.MEIN_TAG -> TodoJson.meinTag(o)?.let(meinTag::add)
                 }
             }
         }
-        return TodoStand(listen, aufgaben, geladen = true)
+        return TodoStand(listen, aufgaben, geladen = true, meinTag = meinTag)
     }
 
     companion object {

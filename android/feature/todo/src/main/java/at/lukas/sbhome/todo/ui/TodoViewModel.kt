@@ -14,6 +14,7 @@ import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.daten.Zugang
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
+import at.lukas.sbhome.todo.SammelLogik
 import at.lukas.sbhome.todo.TodoAenderungen
 import at.lukas.sbhome.todo.TodoLogik
 import at.lukas.sbhome.todo.TodoSpeicher
@@ -105,6 +106,27 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, offeneAufgabe = null, zuletztErledigt = null) }
+
+    /** Mein Tag gilt nur für dieses Profil. */
+    fun zuMeinTag(aufgabe: String) {
+        val heute = LocalDate.now()
+        if (SammelLogik.eintragHeute(zustand.value.stand.meinTag, aufgabe, heute) != null) return
+        viewModelScope.launch { aenderungen.zuMeinTag(aufgabe, heute) }
+    }
+
+    fun ausMeinTag(eintrag: String) {
+        viewModelScope.launch { aenderungen.ausMeinTag(eintrag) }
+    }
+
+    /** Neue Aufgabe direkt in Mein Tag; sie landet in der ersten eigenen Liste. */
+    fun aufgabeFuerHeute(titel: String) {
+        if (titel.isBlank()) return
+        val liste = TodoLogik.uebersicht(zustand.value.stand.listen).meine.firstOrNull() ?: return
+        viewModelScope.launch {
+            val a = aenderungen.aufgabeAnlegen(liste.id, titel)
+            aenderungen.zuMeinTag(a.id, LocalDate.now())
+        }
+    }
 
     fun aufgabeOeffnen(id: String?) = ansicht.update { it.copy(offeneAufgabe = id, zuletztErledigt = null) }
 
