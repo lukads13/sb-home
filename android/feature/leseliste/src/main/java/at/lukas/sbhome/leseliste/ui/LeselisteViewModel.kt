@@ -60,12 +60,18 @@ data class LeseZustand(
     /** null = Suche zu, sonst der Suchtext. */
     val suche: String? = null,
     val artikelTreffer: Set<String> = emptySet(),
+    /** null = keine Mehrfachauswahl, sonst die gewählten Ids. */
+    val auswahl: Set<String>? = null,
+    val rueckgaengig: Rueckgaengig? = null,
     val ansicht: LeseAnsichtArt = LeseAnsichtArt.Liste,
     val offenerEintrag: String? = null,
     val artikel: ArtikelZustand = ArtikelZustand.Laedt,
     val dunkel: Boolean = false,
     val schriftgroesse: Int = 18,
 )
+
+/** Hinweis nach einer Sammeländerung, mit dem alten Stand zum Zurücknehmen. */
+data class Rueckgaengig(val text: String, val vorher: List<Eintrag>)
 
 private const val SORTIERUNG = "lese_sortierung"
 
@@ -97,7 +103,12 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         val eintraege = speicher.eintraege()
         val notizen = speicher.notizen()
         val wartend = eintraege.count { it.offen || it.neu } + notizen.count { it.offen || it.neu }
-        _zustand.update { z -> z.copy(eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend) }
+        _zustand.update { z ->
+            z.copy(
+                eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend,
+                auswahl = z.auswahl?.let { LeseLogik.auswahlBereinigen(it, eintraege) },
+            )
+        }
     }
 
     fun anmelden(profil: Profil, passwort: String) {
@@ -144,9 +155,9 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun reiter(status: Status) = _zustand.update { it.copy(status = status) }
+    fun reiter(status: Status) = _zustand.update { it.copy(status = status, auswahl = null) }
 
-    fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie) }
+    fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie, auswahl = null) }
 
     fun sucheOeffnen() = _zustand.update { it.copy(suche = "", artikelTreffer = emptySet()) }
 
@@ -178,6 +189,61 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         if (_zustand.value.offenerEintrag == e.id) lesenSchliessen()
         viewModelScope.launch { LeseAbgleich.eintragLoeschen(getApplication(), e) }
     }
+
+    // ---------- Mehrfachauswahl ----------
+
+    fun auswahlStarten(id: String? = null) = _zustand.update { it.copy(auswahl = setOfNotNull(id), rueckgaengig = null) }
+
+    fun auswahlEnde() = _zustand.update { it.copy(auswahl = null) }
+
+    fun auswahlUmschalten(id: String) = _zustand.update { z -> z.copy(auswahl = z.auswahl?.let { LeseLogik.umschalten(it, id) }) }
+
+    fun auswahlAlle(sichtbar: List<String>) = _zustand.update { z -> z.copy(auswahl = LeseLogik.alleOderKeine(sichtbar, z.auswahl.orEmpty())) }
+
+    private fun gewaehlt(): List<Eintrag> {
+        val ids = _zustand.value.auswahl.orEmpty()
+        return _zustand.value.eintraege.filter { it.id in ids }
+    }
+
+    /** Ändert alle gewählten Einträge, beendet die Auswahl und bietet „Rückgängig“ an. */
+    private fun sammelAendern(text: String, aendern: (Eintrag) -> Eintrag) {
+        val vorher = gewaehlt()
+        if (vorher.isEmpty()) return
+        _zustand.update { it.copy(auswahl = null, rueckgaengig = Rueckgaengig(text, vorher)) }
+        viewModelScope.launch { vorher.forEach { LeseAbgleich.eintragAendern(getApplication(), aendern(it)) } }
+    }
+
+    fun auswahlStatus(neu: Status, wann: Wann? = null) {
+        val tag = if (neu == Status.Wiedervorlage) LeseLogik.pbDatum(LeseLogik.wiedervorlageAm(LocalDate.now(), wann ?: Wann.Woche)) else ""
+        val n = gewaehlt().size
+        sammelAendern("${LeseLogik.anzahlText(n)} nach „${neu.text}“ verschoben.") { it.copy(status = neu.text, wiedervorlage = tag) }
+    }
+
+    fun auswahlKategorie(kategorie: String) {
+        val n = gewaehlt().size
+        sammelAendern("${LeseLogik.anzahlText(n)} in „$kategorie“.") { it.copy(kategorie = kategorie) }
+    }
+
+    fun auswahlLoeschen() {
+        val weg = gewaehlt()
+        _zustand.update { it.copy(auswahl = null) }
+        viewModelScope.launch { weg.forEach { LeseAbgleich.eintragLoeschen(getApplication(), it) } }
+    }
+
+    /** Setzt Status, Wiedervorlage und Kategorie wieder auf den Stand vor der Sammeländerung. */
+    fun rueckgaengig() {
+        val r = _zustand.value.rueckgaengig ?: return
+        _zustand.update { it.copy(rueckgaengig = null) }
+        val jetzt = _zustand.value.eintraege.associateBy { it.id }
+        viewModelScope.launch {
+            r.vorher.forEach { alt ->
+                val e = jetzt[alt.id] ?: return@forEach
+                LeseAbgleich.eintragAendern(getApplication(), e.copy(status = alt.status, wiedervorlage = alt.wiedervorlage, kategorie = alt.kategorie))
+            }
+        }
+    }
+
+    fun hinweisWeg() = _zustand.update { it.copy(rueckgaengig = null) }
 
     // ---------- Leseansicht ----------
 
