@@ -253,6 +253,58 @@ object LeseLogik {
             .joinToString(", ")
     }
 
+    // ---------- Kategorien selbst pflegen ----------
+    // Die Liste liegt nur am Handy (Merkzettel). Eine Kategorie gibt es, solange sie in dieser Liste
+    // steht oder ein Eintrag sie benutzt. Darum braucht der Heimserver keine eigene Sammlung.
+
+    /** Kategorien zum Anzeigen: gespeicherte Reihenfolge, dahinter alle, die Einträge sonst noch benutzen. */
+    fun kategorien(gespeichert: List<String>?, liste: List<Eintrag>): List<String> {
+        val basis = gespeichert ?: KATEGORIEN
+        val benutzt = liste.map { it.kategorie.trim() }.filter { it.isNotEmpty() && it !in basis }.distinct()
+        return basis + benutzt.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale.GERMAN)) { it })
+    }
+
+    fun anzahlJeKategorie(liste: List<Eintrag>): Map<String, Int> = liste.groupingBy { it.kategorie.trim() }.eachCount()
+
+    /** Fehlertext für einen neuen Namen, oder null wenn er passt. [alt] ist beim Umbenennen der bisherige Name. */
+    fun kategorieFehler(name: String, vorhanden: List<String>, alt: String? = null): String? {
+        val n = name.trim()
+        return when {
+            n.isEmpty() -> "Bitte einen Namen eingeben."
+            n.length > 40 -> "Höchstens 40 Zeichen."
+            n == alt -> null
+            vorhanden.any { it.equals(n, ignoreCase = true) && it != alt } -> "„$n“ gibt es schon."
+            else -> null
+        }
+    }
+
+    fun kategorieUmbenennen(liste: List<String>, alt: String, neu: String): List<String> =
+        if (alt in liste) liste.map { if (it == alt) neu else it } else liste + neu
+
+    /**
+     * Merkt sich Umbenennungen, damit der Vorschlag beim Teilen dem neuen Namen folgt.
+     * Wer zurück auf einen alten Namen umbenennt, löscht dessen Weiterleitung.
+     */
+    fun umbenennungMerken(bisher: Map<String, String>, alt: String, neu: String): Map<String, String> =
+        (bisher.mapValues { (_, ziel) -> if (ziel == alt) neu else ziel } + (alt to neu))
+            .filter { (von, nach) -> von != nach && von != neu }
+
+    /** Vorschlag beim Teilen über Umbenennungen zum heutigen Namen; null, wenn es ihn nicht mehr gibt. */
+    fun vorschlagFolgen(vorschlag: String?, umbenannt: Map<String, String>, vorhanden: List<String>): String? {
+        var k = vorschlag ?: return null
+        repeat(20) { k = umbenannt[k] ?: return k.takeIf { it in vorhanden } }
+        return k.takeIf { it in vorhanden }
+    }
+
+    fun listeText(liste: List<String>): String = json.encodeToString(liste)
+
+    fun listeLesen(text: String?): List<String>? = text?.let { runCatching { json.decodeFromString<List<String>>(it) }.getOrNull() }
+
+    fun umbenanntText(m: Map<String, String>): String = json.encodeToString(m)
+
+    fun umbenanntLesen(text: String?): Map<String, String> =
+        text?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
+
     // ---------- Mehrfachauswahl ----------
 
     /** Tippen auf einen Eintrag in der Auswahl: an oder ab. */

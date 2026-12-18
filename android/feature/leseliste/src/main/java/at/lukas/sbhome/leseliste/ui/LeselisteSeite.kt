@@ -283,6 +283,7 @@ private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
     loeschenFuer?.let { e -> LoeschenFrage(e, ja = { loeschenFuer = null; vm.loeschen(e) }, nein = { loeschenFuer = null }) }
     kategorieFuer?.let { e ->
         KategorieAuswahl(
+            kategorien = z.kategorien,
             titel = "Kategorie ändern", eintraege = emptyList(), mitAlle = false, gewaehlt = e.kategorie,
             waehlen = { k -> if (k != null) vm.kategorieAendern(e, k); kategorieFuer = null },
             schliessen = { kategorieFuer = null },
@@ -461,6 +462,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     }
     if (auswahlOffen) {
         KategorieAuswahl(
+            kategorien = z.kategorien,
             titel = "Kategorie zeigen",
             eintraege = z.eintraege.filter { it.status == z.status.text },
             mitAlle = true,
@@ -471,6 +473,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     }
     kategorieFuer?.let { e ->
         KategorieAuswahl(
+            kategorien = z.kategorien,
             titel = "Kategorie ändern",
             eintraege = emptyList(),
             mitAlle = false,
@@ -511,6 +514,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     if (z.auswahl != null) {
         AuswahlLeiste(
             anzahl = z.auswahl.size,
+            kategorien = z.kategorien,
             gelesen = { vm.auswahlStatus(Status.Gelesen) },
             status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.auswahlStatus(s, wann) },
             kategorie = vm::auswahlKategorie,
@@ -524,6 +528,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
 @Composable
 private fun AuswahlLeiste(
     anzahl: Int,
+    kategorien: List<String>,
     gelesen: () -> Unit,
     status: (Status, Wann?) -> Unit,
     kategorie: (String) -> Unit,
@@ -556,6 +561,7 @@ private fun AuswahlLeiste(
     }
     when (blatt) {
         "kategorie" -> KategorieAuswahl(
+            kategorien = kategorien,
             titel = "Kategorie für ${LeseLogik.anzahlText(anzahl)}",
             eintraege = emptyList(), mitAlle = false, gewaehlt = null,
             waehlen = { k -> blatt = null; if (k != null) kategorie(k) },
@@ -587,6 +593,7 @@ private fun AuswahlLeiste(
 @Composable
 private fun KategorieAuswahl(
     titel: String,
+    kategorien: List<String>,
     eintraege: List<Eintrag>,
     mitAlle: Boolean,
     gewaehlt: String?,
@@ -595,7 +602,7 @@ private fun KategorieAuswahl(
 ) {
     ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
         Text(titel, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
-        val zeilen = (if (mitAlle) listOf<String?>(null) else emptyList()) + LeseLogik.KATEGORIEN
+        val zeilen = (if (mitAlle) listOf<String?>(null) else emptyList()) + kategorien
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             items(zeilen) { k ->
                 Row(

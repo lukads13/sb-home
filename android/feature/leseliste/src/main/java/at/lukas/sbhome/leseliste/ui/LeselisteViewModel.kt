@@ -63,6 +63,10 @@ data class LeseZustand(
     /** null = keine Mehrfachauswahl, sonst die gewählten Ids. */
     val auswahl: Set<String>? = null,
     val rueckgaengig: Rueckgaengig? = null,
+    /** Alle Kategorien: selbst gepflegte Liste plus die, die Einträge benutzen. */
+    val kategorien: List<String> = LeseLogik.KATEGORIEN,
+    /** Kurze Rückmeldung auf der Seite „Kategorien“. */
+    val kategorieMeldung: String? = null,
     val ansicht: LeseAnsichtArt = LeseAnsichtArt.Liste,
     val offenerEintrag: String? = null,
     val artikel: ArtikelZustand = ArtikelZustand.Laedt,
@@ -74,6 +78,8 @@ data class LeseZustand(
 data class Rueckgaengig(val text: String, val vorher: List<Eintrag>)
 
 private const val SORTIERUNG = "lese_sortierung"
+const val KATEGORIEN_LISTE = "lese_kategorien"
+const val KATEGORIEN_UMBENANNT = "lese_kategorien_umbenannt"
 
 class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     private val konto = HeimserverKonto(app)
@@ -103,9 +109,10 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         val eintraege = speicher.eintraege()
         val notizen = speicher.notizen()
         val wartend = eintraege.count { it.offen || it.neu } + notizen.count { it.offen || it.neu }
+        val kategorien = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), eintraege)
         _zustand.update { z ->
             z.copy(
-                eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend,
+                eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend, kategorien = kategorien,
                 auswahl = z.auswahl?.let { LeseLogik.auswahlBereinigen(it, eintraege) },
             )
         }
@@ -244,6 +251,44 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun hinweisWeg() = _zustand.update { it.copy(rueckgaengig = null) }
+
+    // ---------- Kategorien selbst pflegen ----------
+
+    fun kategorieFehler(name: String, alt: String? = null) = LeseLogik.kategorieFehler(name, _zustand.value.kategorien, alt)
+
+    fun kategorieAnlegen(name: String) {
+        val n = name.trim()
+        if (kategorieFehler(n) != null) return
+        viewModelScope.launch {
+            speicher.metaSetzen(KATEGORIEN_LISTE, LeseLogik.listeText(_zustand.value.kategorien + n))
+            _zustand.update { it.copy(kategorieMeldung = "„$n“ angelegt.") }
+        }
+    }
+
+    /** Benennt die Kategorie um und ändert alle ihre Einträge mit, auch am Heimserver. */
+    fun kategorieUmbenennen(alt: String, neu: String) {
+        val n = neu.trim()
+        if (n == alt || kategorieFehler(n, alt) != null) return
+        val z = _zustand.value
+        val betroffen = z.eintraege.filter { it.kategorie.trim() == alt }
+        _zustand.update { it.copy(kategorie = if (it.kategorie == alt) n else it.kategorie, kategorieMeldung = "„$alt“ heißt jetzt „$n“.") }
+        viewModelScope.launch {
+            speicher.metaSetzen(KATEGORIEN_LISTE, LeseLogik.listeText(LeseLogik.kategorieUmbenennen(z.kategorien, alt, n)))
+            val umbenannt = LeseLogik.umbenanntLesen(speicher.meta(KATEGORIEN_UMBENANNT))
+            speicher.metaSetzen(KATEGORIEN_UMBENANNT, LeseLogik.umbenanntText(LeseLogik.umbenennungMerken(umbenannt, alt, n)))
+            betroffen.forEach { LeseAbgleich.eintragAendern(getApplication(), it.copy(kategorie = n)) }
+        }
+    }
+
+    /** Löscht nur, wenn kein Eintrag die Kategorie benutzt. */
+    fun kategorieLoeschen(name: String) {
+        val z = _zustand.value
+        if (z.eintraege.any { it.kategorie.trim() == name }) return
+        _zustand.update { it.copy(kategorie = if (it.kategorie == name) null else it.kategorie, kategorieMeldung = "„$name“ gelöscht.") }
+        viewModelScope.launch { speicher.metaSetzen(KATEGORIEN_LISTE, LeseLogik.listeText(z.kategorien - name)) }
+    }
+
+    fun kategorieMeldungWeg() = _zustand.update { it.copy(kategorieMeldung = null) }
 
     // ---------- Leseansicht ----------
 

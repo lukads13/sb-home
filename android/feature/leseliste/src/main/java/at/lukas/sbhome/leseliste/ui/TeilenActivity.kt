@@ -105,7 +105,11 @@ class TeilenActivity : ComponentActivity() {
         // Ändern lässt sich beides später in der Liste.
         LaunchedEffect(url, "speichern") {
             val heute = LocalDate.now()
-            val kategorie = LeseLogik.kategorieVorschlag(url, titel)
+            // Der Vorschlag folgt Umbenennungen; gibt es die Kategorie nicht mehr, bleibt sie leer.
+            val speicher = LeseSpeicher.von(applicationContext)
+            val vorhanden = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), speicher.eintraege())
+            val umbenannt = LeseLogik.umbenanntLesen(speicher.meta(KATEGORIEN_UMBENANNT))
+            val kategorie = LeseLogik.vorschlagFolgen(LeseLogik.kategorieVorschlag(url, titel), umbenannt, vorhanden)
             LeseAbgleich.eintragAendern(
                 applicationContext,
                 Eintrag(
