@@ -26,6 +26,8 @@ import at.lukas.sbhome.leseliste.PocketBaseDienst
 import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
+import at.lukas.sbhome.leseliste.VideoLogik
+import at.lukas.sbhome.leseliste.VideoStand
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -83,6 +85,11 @@ data class LeseZustand(
     val fertigFrage: String? = null,
     /** Notiz zu einem Video offen: nach „Fertig geschaut“ oder über das Menü. */
     val videoNotiz: String? = null,
+    /** Wo jedes Video steht (nur am Handy). */
+    val videoStaende: Map<String, VideoStand> = emptyMap(),
+    /** Video im Player der App, mit Startstelle in Sekunden. */
+    val offenesVideo: String? = null,
+    val videoStart: Double = 0.0,
 )
 
 /** Hinweis nach einer Sammeländerung, mit dem alten Stand zum Zurücknehmen. */
@@ -133,9 +140,11 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         val wartend = eintraege.count { it.offen || it.neu } + notizen.count { it.offen || it.neu }
         val kategorien = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), eintraege)
         val infos = speicher.artikelInfos()
+        val videos = speicher.videoStaende()
         _zustand.update { z ->
             z.copy(
                 eintraege = eintraege, notizen = notizen.associateBy { it.eintrag }, wartend = wartend, kategorien = kategorien, artikelInfos = infos,
+                videoStaende = videos,
                 auswahl = z.auswahl?.let { LeseLogik.auswahlBereinigen(it, eintraege) },
             )
         }
@@ -239,6 +248,25 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         val neu = LeseLogik.beimOeffnen(e)
         if (neu != e) gespeichertUndBald(neu)
         if (LeseLogik.anzeigeStatus(neu) != Status.Gesehen.text) _zustand.update { it.copy(fertigFrage = e.id) }
+    }
+
+    /** Video im Player der App: angefangen, Start an der gemerkten Stelle (oder an der Zeit aus der Adresse). */
+    fun videoAnsehen(e: Eintrag) {
+        val neu = LeseLogik.beimOeffnen(e)
+        if (neu != e) gespeichertUndBald(neu)
+        viewModelScope.launch {
+            val start = VideoLogik.startBei(e.url, speicher.videoStand(e.id))
+            _zustand.update { it.copy(offenesVideo = e.id, videoStart = start, fertigFrage = null) }
+        }
+    }
+
+    fun videoStandMerken(eintrag: String, stand: VideoStand) {
+        viewModelScope.launch { speicher.videoStandSetzen(eintrag, stand) }
+    }
+
+    fun videoSchliessen() {
+        _zustand.update { it.copy(offenesVideo = null) }
+        speicher.neuAnzeigen() // Stelle in der Liste zeigen
     }
 
     fun fertigFrageWeg() = _zustand.update { it.copy(fertigFrage = null) }
