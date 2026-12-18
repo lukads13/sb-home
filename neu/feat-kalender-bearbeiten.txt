@@ -1,0 +1,1 @@
+Kalender: Termine anlegen und bearbeiten (Plus-Knopf), löschen mit Rückfrage. Gespeichert wird im Google Kalender.

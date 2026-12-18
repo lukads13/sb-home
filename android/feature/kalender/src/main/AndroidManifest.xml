@@ -2,4 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Termine aus dem Google Kalender, der am Handy schon synchronisiert ist -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Termine anlegen, ändern und löschen; Android gleicht sie mit Google ab -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 </manifest>
