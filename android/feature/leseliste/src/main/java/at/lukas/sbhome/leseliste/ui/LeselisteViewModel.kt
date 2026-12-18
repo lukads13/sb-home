@@ -332,12 +332,16 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Notizen ----------
 
-    /** Absatz als Zitat merken oder wieder entfernen. */
-    fun zitatUmschalten(eintrag: String, text: String) {
+    /** Markierten Text als Zitat merken (ein Satz, ein Absatz oder über mehrere Absätze). */
+    fun zitatHinzufuegen(eintrag: String, text: String) {
         val alt = _zustand.value.notizen[eintrag]
-        val zitate = alt?.zitate.orEmpty()
-        val neu = if (text in zitate) zitate - text else zitate + text
-        notizSpeichern(eintrag, neu, alt?.gedanke.orEmpty())
+        val neu = LeseLogik.zitatDazu(alt?.zitate.orEmpty(), text)
+        if (neu != alt?.zitate) notizSpeichern(eintrag, neu, alt?.gedanke.orEmpty())
+    }
+
+    fun zitatEntfernen(eintrag: String, zitat: String) {
+        val alt = _zustand.value.notizen[eintrag] ?: return
+        notizSpeichern(eintrag, alt.zitate - zitat, alt.gedanke)
     }
 
     fun notizSpeichern(eintrag: String, zitate: List<String>, gedanke: String) {

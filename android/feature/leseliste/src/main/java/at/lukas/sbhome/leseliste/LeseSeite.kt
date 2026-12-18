@@ -4,8 +4,10 @@ package at.lukas.sbhome.leseliste
  * Baut die Seite für die WebView der Leseansicht: Titel, Quelle und der gespeicherte Artikel,
  * dazu Schrift, hell/dunkel und ein kleines Skript fürs Markieren.
  *
- * Das Skript ruft `Leseliste.absatz(text)` auf, wenn ein Absatz lange gedrückt wird, und kennt
- * `einstellen(dunkel, groesse)` und `markieren([zitate])` für Änderungen ohne Neuladen.
+ * Markieren: Langes Drücken wählt den ganzen Absatz aus, die Android-Griffe passen die Auswahl an
+ * (einzelne Sätze oder über Absätze hinweg), „Markieren“ im Auswahlmenü holt den Text über
+ * `auswahlText()`. Ein Tipp auf Markiertes ruft `Leseliste.markierung(zitat)` auf.
+ * `einstellen(dunkel, groesse)` und `markieren([zitate])` ändern die Seite ohne Neuladen.
  */
 object LeseSeite {
     fun html(titel: String, seite: String, inhalt: String, dunkel: Boolean, groesse: Int): String {
@@ -19,7 +21,8 @@ object LeseSeite {
 html.dunkel { --hinter: #111827; --schrift: #E5E7EB; --leise: #9CA3AF; --linie: #374151; --mark: #4A2346; --link: #E9A8E1; }
 html, body { margin: 0; background: var(--hinter); color: var(--schrift); }
 body { font-family: Atkinson, sans-serif; font-size: var(--groesse); line-height: 1.6; padding: 18px 20px 40px;
-  overflow-wrap: break-word; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  overflow-wrap: break-word; }
+h1.titel, .quelle, .hinweis { -webkit-user-select: none; user-select: none; }
 h1.titel { font-size: 1.4em; line-height: 1.25; font-weight: 800; margin: 0 0 4px; }
 .quelle { color: var(--leise); font-size: 0.8em; margin: 0 0 8px; }
 .hinweis { color: var(--leise); font-size: 0.7em; margin: 0 0 20px; }
@@ -37,34 +40,102 @@ table { border-collapse: collapse; font-size: 0.85em; display: block; overflow-x
 th, td { border: 1px solid var(--linie); padding: 4px 8px; }
 hr { border: 0; border-top: 1px solid var(--linie); margin: 1.5em 0; }
 a { color: var(--link); }
-.markiert { background: var(--mark); box-shadow: -8px 0 0 var(--mark); border-radius: 2px; }
+mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
+::selection { background: rgba(142, 58, 134, 0.35); }
 </style></head>
 <body>
 <h1 class="titel">${e(titel)}</h1>
 <p class="quelle">${e(seite)}</p>
-<p class="hinweis">Lange drücken markiert einen Absatz für deine Notiz.</p>
+<p class="hinweis">Lange drücken wählt einen Absatz aus. Mit den Griffen anpassen, dann „Markieren“.</p>
 <main id="artikel">$inhalt</main>
 <script>
 (function () {
   var BLOECKE = 'p, li, h2, h3, h4, h5, h6, blockquote, pre, figcaption, td, dd';
+  var artikel = document.getElementById('artikel');
   function norm(t) { return (t || '').replace(/\s+/g, ' ').trim(); }
   window.einstellen = function (dunkel, groesse) {
     document.documentElement.classList.toggle('dunkel', !!dunkel);
     document.documentElement.style.setProperty('--groesse', groesse + 'px');
   };
+
+  // ---- Markierungen zeichnen: Zitate im Text suchen und mit <mark> umschließen ----
+  function entmarken() {
+    artikel.querySelectorAll('mark.markiert').forEach(function (m) {
+      var p = m.parentNode;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+      p.normalize();
+    });
+  }
+  function blockVon(n) {
+    var e = n.parentElement;
+    while (e && e !== artikel) {
+      if (getComputedStyle(e).display !== 'inline') return e;
+      e = e.parentElement;
+    }
+    return artikel;
+  }
+  // Text des Artikels mit zusammengefassten Leerzeichen; map[i] = [Textknoten, Stelle] oder null
+  function index() {
+    var w = document.createTreeWalker(artikel, NodeFilter.SHOW_TEXT, null);
+    var text = '', map = [], n, nr = -1, letzter = null, leer = true;
+    while ((n = w.nextNode())) {
+      nr++;
+      var b = blockVon(n);
+      if (b !== letzter && !leer) { text += ' '; map.push(null); leer = true; }
+      letzter = b;
+      var d = n.data;
+      for (var i = 0; i < d.length; i++) {
+        if (/\s/.test(d[i])) {
+          if (leer) continue;
+          text += ' '; map.push([n, i, nr]); leer = true;
+        } else {
+          text += d[i]; map.push([n, i, nr]); leer = false;
+        }
+      }
+    }
+    return { text: text, map: map };
+  }
   window.markieren = function (zitate) {
-    var menge = {};
-    (zitate || []).forEach(function (z) { menge[norm(z)] = true; });
-    document.querySelectorAll('#artikel ' + BLOECKE.split(', ').join(', #artikel ')).forEach(function (el) {
-      el.classList.toggle('markiert', !!menge[norm(el.textContent)]);
+    entmarken();
+    var ix = index(), teile = [], belegt = [];
+    (zitate || []).forEach(function (z) {
+      var q = norm(z);
+      if (!q) return;
+      var von = ix.text.indexOf(q);
+      if (von < 0) return;
+      var bis = von + q.length;
+      if (belegt.some(function (r) { return von < r[1] && bis > r[0]; })) return;
+      belegt.push([von, bis]);
+      var akt = null;
+      for (var k = von; k < bis; k++) {
+        var m = ix.map[k];
+        if (!m) continue;
+        if (akt && akt.knoten === m[0]) { akt.ende = m[1] + 1; }
+        else { akt = { knoten: m[0], nr: m[2], start: m[1], ende: m[1] + 1, zitat: z }; teile.push(akt); }
+      }
+    });
+    // Hinten anfangen, damit frühere Stellen im selben Knoten gültig bleiben
+    teile.sort(function (a, b) { return (b.nr - a.nr) || (b.start - a.start); });
+    teile.forEach(function (t) {
+      var n = t.knoten;
+      if (t.ende < n.length) n.splitText(t.ende);
+      var stueck = t.start > 0 ? n.splitText(t.start) : n;
+      var m = document.createElement('mark');
+      m.className = 'markiert';
+      m.setAttribute('data-zitat', t.zitat);
+      stueck.parentNode.insertBefore(m, stueck);
+      m.appendChild(stueck);
     });
   };
-  var timer = null, x = 0, y = 0;
+
+  // ---- Auswahl: langes Drücken wählt den ganzen Absatz, die Griffe passen an ----
+  var timer = null, x = 0, y = 0, langBlock = null, langZeit = 0;
   document.addEventListener('touchstart', function (ev) {
     var el = ev.target.closest && ev.target.closest(BLOECKE);
-    if (!el || !document.getElementById('artikel').contains(el)) return;
+    if (!el || !artikel.contains(el)) return;
     x = ev.touches[0].clientX; y = ev.touches[0].clientY;
-    timer = setTimeout(function () { timer = null; Leseliste.absatz(norm(el.textContent)); }, 550);
+    timer = setTimeout(function () { timer = null; langBlock = el; langZeit = Date.now(); }, 350);
   }, { passive: true });
   function abbrechen() { if (timer) { clearTimeout(timer); timer = null; } }
   document.addEventListener('touchmove', function (ev) {
@@ -73,7 +144,29 @@ a { color: var(--link); }
   }, { passive: true });
   document.addEventListener('touchend', abbrechen);
   document.addEventListener('touchcancel', abbrechen);
-  document.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  document.addEventListener('selectionchange', function () {
+    if (!langBlock) return;
+    var b = langBlock;
+    langBlock = null;
+    if (Date.now() - langZeit > 1500) return;
+    var sel = window.getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return;
+    var r = document.createRange();
+    r.selectNodeContents(b);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  });
+  window.auswahlText = function () {
+    var sel = window.getSelection();
+    var t = sel ? norm(sel.toString()) : '';
+    if (sel) sel.removeAllRanges();
+    return t;
+  };
+  artikel.addEventListener('click', function (ev) {
+    var m = ev.target.closest && ev.target.closest('mark.markiert');
+    var sel = window.getSelection();
+    if (m && (!sel || sel.isCollapsed)) Leseliste.markierung(m.getAttribute('data-zitat'));
+  });
   window.einstellen(${dunkel}, $groesse);
 })();
 </script>
@@ -85,4 +178,6 @@ a { color: var(--link); }
         "window.markieren(" + LeseLogik.json.encodeToString(zitate) + ");"
 
     fun einstellenAufruf(dunkel: Boolean, groesse: Int): String = "window.einstellen($dunkel, $groesse);"
+
+    const val AUSWAHL_AUFRUF = "window.auswahlText();"
 }

@@ -1,6 +1,12 @@
 package at.lukas.sbhome.leseliste.ui
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Rect
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
@@ -34,11 +40,13 @@ internal fun ArtikelWebView(
     dunkel: Boolean,
     groesse: Int,
     zitate: List<String>,
-    absatz: (String) -> Unit,
+    markieren: (String) -> Unit,
+    markierungAntippen: (String) -> Unit,
     link: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val aktuellAbsatz by rememberUpdatedState(absatz)
+    val aktuellMarkieren by rememberUpdatedState(markieren)
+    val aktuellAntippen by rememberUpdatedState(markierungAntippen)
     val aktuellLink by rememberUpdatedState(link)
     var geladen by remember { mutableStateOf(false) }
     var ansicht by remember { mutableStateOf<WebView?>(null) }
@@ -46,7 +54,13 @@ internal fun ArtikelWebView(
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            WebView(context).apply {
+            LeseWebView(context) { w ->
+                // „Markieren“ im Auswahlmenü: den gewählten Text holen, die Auswahl aufheben
+                w.evaluateJavascript(LeseSeite.AUSWAHL_AUFRUF) { ergebnis ->
+                    val text = runCatching { LeseLogik.json.decodeFromString<String>(ergebnis) }.getOrNull().orEmpty()
+                    if (text.isNotBlank()) aktuellMarkieren(text)
+                }
+            }.apply {
                 setBackgroundColor(AndroidColor.TRANSPARENT)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = false
@@ -56,8 +70,8 @@ internal fun ArtikelWebView(
                 addJavascriptInterface(
                     object {
                         @JavascriptInterface
-                        fun absatz(text: String) {
-                            haupt.post { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); aktuellAbsatz(text) }
+                        fun markierung(zitat: String) {
+                            haupt.post { aktuellAntippen(zitat) }
                         }
                     },
                     "Leseliste",
@@ -97,5 +111,42 @@ internal fun ArtikelWebView(
     }
     LaunchedEffect(ansicht, geladen, zitate) {
         if (geladen) ansicht?.evaluateJavascript(LeseSeite.markierenAufruf(zitate), null)
+    }
+}
+
+/** WebView, die im Auswahlmenü von Android zusätzlich „Markieren“ anbietet. */
+private class LeseWebView(context: Context, private val markieren: (WebView) -> Unit) : WebView(context) {
+    override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? =
+        super.startActionMode(MitMarkieren(callback), type)
+
+    override fun startActionMode(callback: ActionMode.Callback): ActionMode? =
+        super.startActionMode(MitMarkieren(callback))
+
+    private inner class MitMarkieren(private val innen: ActionMode.Callback) : ActionMode.Callback2() {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            val ok = innen.onCreateActionMode(mode, menu)
+            menu.add(Menu.NONE, MARKIEREN, 0, "Markieren").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            return ok
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = innen.onPrepareActionMode(mode, menu)
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            if (item.itemId != MARKIEREN) return innen.onActionItemClicked(mode, item)
+            markieren(this@LeseWebView)
+            mode.finish()
+            return true
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) = innen.onDestroyActionMode(mode)
+
+        override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+            if (innen is ActionMode.Callback2) innen.onGetContentRect(mode, view, outRect)
+            else super.onGetContentRect(mode, view, outRect)
+        }
+    }
+
+    private companion object {
+        const val MARKIEREN = 0x5B10
     }
 }

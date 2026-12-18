@@ -737,6 +737,16 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
     val leise = if (z.dunkel) Color(0xFF9CA3AF) else Farben.TextLeise
     val notiz = z.notizen[e.id]
     var notizOffen by rememberSaveable { mutableStateOf(false) }
+    var entfernenFrage by remember { mutableStateOf<String?>(null) }
+    entfernenFrage?.let { zitat ->
+        AlertDialog(
+            onDismissRequest = { entfernenFrage = null },
+            title = { Text("Markierung entfernen?") },
+            text = { Text(zitat, maxLines = 6, overflow = TextOverflow.Ellipsis) },
+            confirmButton = { TextButton(onClick = { entfernenFrage = null; vm.zitatEntfernen(e.id, zitat) }) { Text("Entfernen") } },
+            dismissButton = { TextButton(onClick = { entfernenFrage = null }) { Text("Behalten") } },
+        )
+    }
 
     Column(modifier.fillMaxSize().background(hinter)) {
         Kopf(titel = e.seite.ifBlank { "Lesen" }, zurueck = vm::lesenSchliessen) {
@@ -752,7 +762,8 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
                 dunkel = z.dunkel,
                 groesse = z.schriftgroesse,
                 zitate = notiz?.zitate.orEmpty(),
-                absatz = { text -> vm.zitatUmschalten(e.id, text) },
+                markieren = { text -> vm.zitatHinzufuegen(e.id, text) },
+                markierungAntippen = { zitat -> entfernenFrage = zitat },
                 link = { ziel -> runCatching { uri.openUri(ziel) } },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
@@ -823,7 +834,7 @@ private fun NotizBearbeiten(
                 Text(LeseLogik.anzeigeTitel(e), style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (zitate.isEmpty()) {
-                item { Text("Noch keine markierten Stellen. Drück in der Leseansicht lange auf einen Absatz.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise) }
+                item { Text("Noch keine markierten Stellen. Drück in der Leseansicht lange auf einen Absatz, pass die Auswahl mit den Griffen an und tipp auf „Markieren“.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise) }
             }
             items(zitate) { z ->
                 Row(Modifier.fillMaxWidth().background(Color(0xFFF3E3F1)).padding(start = 12.dp), verticalAlignment = Alignment.Top) {

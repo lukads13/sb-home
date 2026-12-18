@@ -1,0 +1,1 @@
+Leseliste: Markieren wie überall in Android. Lange drücken wählt den Absatz aus, mit den Griffen auf einzelne Sätze kürzen oder über mehrere Absätze ziehen, dann „Markieren“. Tippen auf Markiertes entfernt es.
