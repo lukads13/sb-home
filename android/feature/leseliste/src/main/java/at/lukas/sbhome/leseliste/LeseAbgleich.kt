@@ -76,7 +76,7 @@ class LeseAbgleich(context: Context) : Abgleicher {
         val schon = speicher.artikelIds()
         val leser = ArtikelLeser()
         speicher.eintraege()
-            .filter { it.status in setOf(Status.Neu.text, Status.Wiedervorlage.text) && it.id !in schon && !LeseLogik.istVideo(it.url) }
+            .filter { it.status in setOf(Status.Neu.text, Status.Wiedervorlage.text) && it.id !in schon && LeseLogik.bereichVon(it) == Bereich.Lesen && !LeseLogik.istVideo(it.url) }
             .sortedByDescending { it.gespeichert }
             .take(30)
             .forEach { e -> runCatching { speicher.artikelSpeichern(e.id, leser.holen(e.url)) } }

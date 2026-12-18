@@ -49,10 +49,10 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
     val anzahl = LeseLogik.anzahlJeKategorie(z.eintraege)
 
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        Kopf(titel = "Kategorien", unter = "Einstellungen der Leseliste", zurueck = zurueck, einstellungen = null)
+        Kopf(titel = "Kategorien", unter = "Einstellungen der Bibliothek", zurueck = zurueck, einstellungen = null)
         if (z.profil == null) {
             Text(
-                "Melde dich zuerst in der Leseliste an.",
+                "Melde dich zuerst in der Bibliothek an.",
                 style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(20.dp),
             )
             return

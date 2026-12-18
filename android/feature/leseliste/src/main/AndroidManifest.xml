@@ -6,11 +6,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
-        <!-- „Teilen → Leseliste“ aus jeder App -->
+        <!-- „Teilen → Bibliothek“ aus jeder App -->
         <activity
             android:name="at.lukas.sbhome.leseliste.ui.TeilenActivity"
             android:exported="true"
-            android:label="Leseliste"
+            android:label="Bibliothek"
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">

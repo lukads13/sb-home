@@ -72,12 +72,20 @@ enum class Wann(val text: String, val tage: Long) {
 @Serializable
 data class EintragSeite(val page: Int, val totalPages: Int, val items: List<Eintrag>)
 
-/** Die Status in der Reihenfolge der Reiter. */
+/** Alle Status. Welche ein Bereich als Reiter zeigt, sagt [Bereich.reiter]. */
 enum class Status(val text: String, val erklaerung: String) {
     Neu("Neu", "Noch nicht angeschaut. Neu Geteiltes landet hier."),
     Wiedervorlage("Wiedervorlage", "Später nochmal ansehen, mit Erinnerung am gewählten Tag."),
-    Weiterverwenden("Weiterverwenden", "Gelesen, und du willst etwas daraus machen."),
+    Angefangen("Angefangen", "Geöffnet, aber noch nicht als fertig markiert."),
+    Weiterverwenden("Weiterverwenden", "Fertig, und du willst etwas daraus machen."),
     Gelesen("Gelesen", "Erledigt. Bleibt als Archiv."),
+    Gesehen("Gesehen", "Fertig geschaut. Bleibt als Archiv."),
+}
+
+/** Die Bibliothek hat zwei Bereiche: Lesen (Artikel, Rezepte) und Videos. */
+enum class Bereich(val text: String, val reiter: List<Status>, val fertig: Status) {
+    Lesen("Lesen", listOf(Status.Neu, Status.Wiedervorlage, Status.Weiterverwenden, Status.Gelesen), Status.Gelesen),
+    Videos("Videos", listOf(Status.Neu, Status.Angefangen, Status.Weiterverwenden, Status.Gesehen), Status.Gesehen),
 }
 
 object LeseLogik {
@@ -111,7 +119,7 @@ object LeseLogik {
     /** Einträge in der Wiedervorlage, deren Tag heute oder früher ist. */
     fun faellig(liste: List<Eintrag>, heute: LocalDate): List<Eintrag> =
         liste.filter {
-            it.status == Status.Wiedervorlage.text &&
+            bereichVon(it) == Bereich.Lesen && it.status == Status.Wiedervorlage.text &&
                 it.wiedervorlage.length >= 10 &&
                 it.wiedervorlage.take(10) <= heute.toString()
         }
@@ -149,10 +157,48 @@ object LeseLogik {
     fun seiteAusUrl(url: String): String =
         Regex("""^https?://(?:www\.)?([^/:?#]+)""").find(url)?.groupValues?.get(1) ?: ""
 
+    /** Erkennt Videos an der Adresse: YouTube, Vimeo, TED-Talks, Instagram-Reels, TikTok. */
     fun istVideo(url: String): Boolean {
         val seite = seiteAusUrl(url)
-        return seite.endsWith("youtube.com") || seite == "youtu.be" || seite.endsWith("vimeo.com")
+        val pfad = url.substringAfter("://").substringAfter('/', "").lowercase()
+        return seite.endsWith("youtube.com") || seite == "youtu.be" || seite.endsWith("vimeo.com") ||
+            seite.endsWith("tiktok.com") ||
+            (seite.endsWith("ted.com") && pfad.startsWith("talks/")) ||
+            (seite.endsWith("instagram.com") && (pfad.startsWith("reel/") || pfad.startsWith("reels/")))
     }
+
+    fun bereichVon(e: Eintrag): Bereich = if (e.art == "Video") Bereich.Videos else Bereich.Lesen
+
+    /**
+     * Status, unter dem ein Eintrag in seinem Bereich steht. Alte Videos mit „Gelesen“ oder
+     * „Wiedervorlage“ (vor dem Umzug) zeigt die App als „Gesehen“ bzw. „Neu“, Artikel umgekehrt.
+     */
+    fun anzeigeStatus(e: Eintrag): String = umgerechnet(e.status, bereichVon(e))
+
+    fun umgerechnet(status: String, ziel: Bereich): String = when (ziel) {
+        Bereich.Videos -> when (status) {
+            Status.Gelesen.text -> Status.Gesehen.text
+            Status.Wiedervorlage.text -> Status.Neu.text
+            else -> status
+        }
+        Bereich.Lesen -> when (status) {
+            Status.Gesehen.text -> Status.Gelesen.text
+            Status.Angefangen.text -> Status.Neu.text
+            else -> status
+        }
+    }
+
+    /** Eintrag in den anderen Bereich verschieben: Art und Status passen sich an. */
+    fun verschieben(e: Eintrag, ziel: Bereich): Eintrag {
+        if (bereichVon(e) == ziel) return e
+        val art = if (ziel == Bereich.Videos) "Video" else "Artikel"
+        val status = umgerechnet(e.status, ziel)
+        return e.copy(art = art, status = status, wiedervorlage = if (status == Status.Wiedervorlage.text) e.wiedervorlage else "")
+    }
+
+    /** Öffnen eines Videos: aus „Neu“ wird „Angefangen“, sonst bleibt alles. */
+    fun beimOeffnen(e: Eintrag): Eintrag =
+        if (bereichVon(e) == Bereich.Videos && anzeigeStatus(e) == Status.Neu.text) e.copy(status = Status.Angefangen.text) else e
 
     private val stichworte = listOf(
         "Kochen & Brot" to listOf("rezept", "chefkoch", "brot", "backen", "sauerteig", "kochen", "essen", "kuche", "küche", "pasta"),
@@ -183,8 +229,17 @@ object LeseLogik {
     }
 
     /** Einträge eines Reiters, optional nur einer Kategorie, neueste zuerst. */
-    fun filtern(liste: List<Eintrag>, status: Status, kategorie: String?, sortierung: Sortierung = Sortierung.Standard): List<Eintrag> =
-        sortieren(liste.filter { it.status == status.text && (kategorie == null || it.kategorie == kategorie) }, sortierung)
+    fun filtern(
+        liste: List<Eintrag>,
+        status: Status,
+        kategorie: String?,
+        sortierung: Sortierung = Sortierung.Standard,
+        bereich: Bereich = Bereich.Lesen,
+    ): List<Eintrag> =
+        sortieren(
+            liste.filter { bereichVon(it) == bereich && anzeigeStatus(it) == status.text && (kategorie == null || it.kategorie == kategorie) },
+            sortierung,
+        )
 
     /**
      * Sucht in allen Reitern. Jedes Wort der Suche muss in Titel, Quelle, Adresse, Kategorie oder
@@ -196,10 +251,11 @@ object LeseLogik {
         artikelTreffer: Set<String>,
         frage: String,
         sortierung: Sortierung = Sortierung.Standard,
+        bereich: Bereich? = null,
     ): List<Treffer> {
         val woerter = frage.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (woerter.isEmpty()) return emptyList()
-        val treffer = liste.mapNotNull { e ->
+        val treffer = liste.filter { bereich == null || bereichVon(it) == bereich }.mapNotNull { e ->
             val n = notizen[e.id]
             val notizText = n?.let { (it.zitate + it.gedanke).joinToString(" ") }.orEmpty()
             val eigen = listOf(e.titel, e.seite, e.url, e.kategorie).joinToString(" ").lowercase()
@@ -233,10 +289,10 @@ object LeseLogik {
         Sortierung.Alphabet -> liste.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale.GERMAN)) { anzeigeTitel(it).trim() })
     }
 
-    /** Wie viele Einträge je Reiter, mit Kategorie-Filter. */
-    fun anzahlJeStatus(liste: List<Eintrag>, kategorie: String?): Map<Status, Int> =
-        Status.entries.associateWith { s ->
-            liste.count { it.status == s.text && (kategorie == null || it.kategorie == kategorie) }
+    /** Wie viele Einträge je Reiter des Bereichs, mit Kategorie-Filter. */
+    fun anzahlJeStatus(liste: List<Eintrag>, kategorie: String?, bereich: Bereich = Bereich.Lesen): Map<Status, Int> =
+        bereich.reiter.associateWith { s ->
+            liste.count { bereichVon(it) == bereich && anzeigeStatus(it) == s.text && (kategorie == null || it.kategorie == kategorie) }
         }
 
     fun anzeigeTitel(e: Eintrag): String = e.titel.ifBlank { e.seite.ifBlank { e.url } }
