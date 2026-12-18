@@ -253,6 +253,23 @@ object LeseLogik {
             .joinToString(", ")
     }
 
+    // ---------- Mehrfachauswahl ----------
+
+    /** Tippen auf einen Eintrag in der Auswahl: an oder ab. */
+    fun umschalten(auswahl: Set<String>, id: String): Set<String> = if (id in auswahl) auswahl - id else auswahl + id
+
+    /** „Alle“: sind schon alle sichtbaren gewählt, wird die Auswahl leer („Keine“), sonst alle. */
+    fun alleOderKeine(sichtbar: List<String>, auswahl: Set<String>): Set<String> =
+        if (sichtbar.isNotEmpty() && auswahl.containsAll(sichtbar)) emptySet() else sichtbar.toSet()
+
+    /** Nur Ids, die es noch gibt (nach Abgleich oder Löschen). */
+    fun auswahlBereinigen(auswahl: Set<String>, liste: List<Eintrag>): Set<String> {
+        val da = liste.mapTo(HashSet()) { it.id }
+        return auswahl.filterTo(LinkedHashSet()) { it in da }
+    }
+
+    fun anzahlText(n: Int): String = if (n == 1) "1 Eintrag" else "$n Einträge"
+
     /** Liste mit geändertem Status eines Eintrags, für die sofortige Anzeige. */
     fun mitStatus(liste: List<Eintrag>, id: String, status: Status): List<Eintrag> =
         liste.map { if (it.id == id) it.copy(status = status.text) else it }

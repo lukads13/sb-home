@@ -161,4 +161,18 @@ class LeseLogikTest {
         val s = LeseLogik.ausschnitt(text, "sauerteig", umfeld = 10)
         assertTrue(s.startsWith("…") && s.endsWith("…") && s.contains("Sauerteig"))
     }
+
+    @Test
+    fun mehrfachauswahlUmschaltenAlleUndBereinigen() {
+        val a = LeseLogik.umschalten(emptySet(), "1")
+        assertEquals(setOf("1"), a)
+        assertEquals(emptySet<String>(), LeseLogik.umschalten(a, "1"))
+        val sichtbar = listOf("1", "2", "3")
+        assertEquals(setOf("1", "2", "3"), LeseLogik.alleOderKeine(sichtbar, setOf("2")))
+        assertEquals(emptySet<String>(), LeseLogik.alleOderKeine(sichtbar, setOf("1", "2", "3")))
+        assertEquals(emptySet<String>(), LeseLogik.alleOderKeine(emptyList(), emptySet()))
+        assertEquals(setOf("2"), LeseLogik.auswahlBereinigen(setOf("2", "weg"), listOf(e("1"), e("2"))))
+        assertEquals("1 Eintrag", LeseLogik.anzahlText(1))
+        assertEquals("3 Einträge", LeseLogik.anzahlText(3))
+    }
 }

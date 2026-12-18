@@ -1,0 +1,1 @@
+Leseliste: Mehrere Einträge auf einmal auswählen (lange drücken oder Menü „Mehrere auswählen“) und gemeinsam auf Gelesen setzen, Status oder Kategorie ändern oder löschen. Status- und Kategorieänderungen lassen sich kurz rückgängig machen.

@@ -94,11 +94,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import at.lukas.sbhome.leseliste.Wann
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.navigationBarsPadding
 
 /** Das Modul Leseliste: Anmeldung beim ersten Mal, danach Liste, Leseansicht und Notizen. */
 @Composable
 fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Unit) {
-    val z by vm.zustand.collectAsStateWithLifecycle()
+    val z = vm.zustand.collectAsStateWithLifecycle().value
     var abmeldenFragen by remember { mutableStateOf(false) }
     if (abmeldenFragen) {
         AbmeldenFrage(z.wartend, ja = { abmeldenFragen = false; vm.abmelden() }, nein = { abmeldenFragen = false })
@@ -111,17 +114,78 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
     }
     BackHandler(enabled = z.ansicht == LeseAnsichtArt.Notizen) { vm.ansicht(LeseAnsichtArt.Liste) }
     BackHandler(enabled = z.suche != null) { vm.sucheSchliessen() }
+    BackHandler(enabled = z.auswahl != null) { vm.auswahlEnde() }
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        if (z.suche != null) SuchKopf(z.suche, vm::suchen, vm::sucheSchliessen)
-        else LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, vm::sucheOeffnen, abmelden = { abmeldenFragen = true })
-        AbgleichLeiste(z, vm::abgleichen)
         when {
-            !z.kontoGeprueft -> Unit
-            z.profil == null -> Anmeldung(z, vm::anmelden)
-            z.suche != null -> SuchListe(z, vm)
-            z.ansicht == LeseAnsichtArt.Notizen -> NotizenSeite(z, vm)
-            else -> Liste(z, vm)
+            z.auswahl != null -> AuswahlKopf(
+                anzahl = z.auswahl.size,
+                alleGewaehlt = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung).let { l -> l.isNotEmpty() && z.auswahl.containsAll(l.map { it.id }) },
+                alle = { vm.auswahlAlle(LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung).map { it.id }) },
+                schliessen = vm::auswahlEnde,
+            )
+            z.suche != null -> SuchKopf(z.suche, vm::suchen, vm::sucheSchliessen)
+            else -> LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, vm::sucheOeffnen, vm::auswahlStarten, abmelden = { abmeldenFragen = true })
         }
+        AbgleichLeiste(z, vm::abgleichen)
+        Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize()) {
+                when {
+                    !z.kontoGeprueft -> Unit
+                    z.profil == null -> Anmeldung(z, vm::anmelden)
+                    z.suche != null -> SuchListe(z, vm)
+                    z.ansicht == LeseAnsichtArt.Notizen -> NotizenSeite(z, vm)
+                    else -> Liste(z, vm)
+                }
+            }
+            z.rueckgaengig?.let { r ->
+                RueckgaengigHinweis(r.text, vm::rueckgaengig, vm::hinweisWeg, Modifier.align(Alignment.BottomCenter))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuswahlKopf(anzahl: Int, alleGewaehlt: Boolean, alle: () -> Unit, schliessen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Farben.Tinte)
+            .statusBarsPadding()
+            .heightIn(min = 56.dp)
+            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = schliessen) { Icon(Symbole.Zurueck, contentDescription = "Auswahl beenden", tint = Farben.Weiss) }
+        Text(
+            if (anzahl == 1) "1 ausgewählt" else "$anzahl ausgewählt",
+            style = MaterialTheme.typography.titleLarge,
+            color = Farben.Weiss,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = alle) {
+            Text(if (alleGewaehlt) "Keine" else "Alle", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Schmaler Hinweis unten nach einer Sammeländerung, verschwindet nach ein paar Sekunden. */
+@Composable
+private fun RueckgaengigHinweis(text: String, rueckgaengig: () -> Unit, weg: () -> Unit, modifier: Modifier) {
+    LaunchedEffect(text) {
+        kotlinx.coroutines.delay(6000)
+        weg()
+    }
+    Row(
+        modifier
+            .padding(12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Farben.Tinte)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, color = Farben.Weiss, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Color(0xFFE7B8E1)) }
     }
 }
 
@@ -132,6 +196,7 @@ private fun LeseKopf(
     ansicht: (LeseAnsichtArt) -> Unit,
     sortieren: (Sortierung) -> Unit,
     sucheOeffnen: () -> Unit,
+    auswaehlen: () -> Unit,
     abmelden: () -> Unit,
 ) {
     val notizen = z.ansicht == LeseAnsichtArt.Notizen
@@ -139,8 +204,9 @@ private fun LeseKopf(
         titel = if (notizen) "Notizen" else "Leseliste",
         unter = if (z.profil != null && z.eintraege.isNotEmpty()) "${z.eintraege.size} Einträge von ${z.profil.anzeige}" else null,
         zurueck = { if (notizen) ansicht(LeseAnsichtArt.Liste) else zurueck() },
-        menue = if (z.profil != null && !notizen) Sortierung.entries.map { s ->
-            MenueEintrag(s.text, haken = s == z.sortierung) { sortieren(s) }
+        menue = if (z.profil != null && !notizen) {
+            Sortierung.entries.map { s -> MenueEintrag(s.text, haken = s == z.sortierung) { sortieren(s) } } +
+                MenueEintrag("Mehrere auswählen") { auswaehlen() }
         } else emptyList(),
     ) {
         if (z.profil != null && !notizen) {
@@ -349,7 +415,7 @@ private fun rememberErinnerungsErlaubnis(): () -> Unit {
 }
 
 @Composable
-private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
+private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     val anzahl = LeseLogik.anzahlJeStatus(z.eintraege, z.kategorie)
     val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung)
     val erlaubnis = rememberErinnerungsErlaubnis()
@@ -423,7 +489,7 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
             modifier = Modifier.padding(20.dp),
         )
     }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
         items(sichtbar, key = { it.id }) { e ->
             EintragZeile(
                 e = e,
@@ -435,8 +501,84 @@ private fun Liste(z: LeseZustand, vm: LeselisteViewModel) {
                 },
                 kategorieAendern = { kategorieFuer = e },
                 loeschen = { loeschenFuer = e },
+                gewaehlt = z.auswahl?.let { e.id in it },
+                umschalten = { vm.auswahlUmschalten(e.id) },
+                auswahlStarten = { vm.auswahlStarten(e.id) },
             )
             HorizontalDivider(color = Farben.Linie, modifier = Modifier.padding(start = 20.dp))
+        }
+    }
+    if (z.auswahl != null) {
+        AuswahlLeiste(
+            anzahl = z.auswahl.size,
+            gelesen = { vm.auswahlStatus(Status.Gelesen) },
+            status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.auswahlStatus(s, wann) },
+            kategorie = vm::auswahlKategorie,
+            loeschen = vm::auswahlLoeschen,
+        )
+    }
+}
+
+/** Leiste unten in der Mehrfachauswahl: Gelesen, Status, Kategorie, Löschen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AuswahlLeiste(
+    anzahl: Int,
+    gelesen: () -> Unit,
+    status: (Status, Wann?) -> Unit,
+    kategorie: (String) -> Unit,
+    loeschen: () -> Unit,
+) {
+    var blatt by remember { mutableStateOf<String?>(null) }
+    var loeschenFragen by remember { mutableStateOf(false) }
+    val an = anzahl > 0
+    HorizontalDivider(color = Farben.Linie)
+    Row(Modifier.fillMaxWidth().background(Farben.Weiss).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        listOf<Pair<String, () -> Unit>>(
+            "Gelesen" to gelesen,
+            "Status" to { blatt = "status" },
+            "Kategorie" to { blatt = "kategorie" },
+            "Löschen" to { loeschenFragen = true },
+        ).forEach { (text, aktion) ->
+            TextButton(onClick = aktion, enabled = an, modifier = Modifier.weight(1f)) {
+                Text(text, color = if (!an) Farben.Linie else if (text == "Löschen") Color(0xFFB3261E) else Farben.Tinte, maxLines = 1)
+            }
+        }
+    }
+    if (loeschenFragen) {
+        AlertDialog(
+            onDismissRequest = { loeschenFragen = false },
+            title = { Text("${LeseLogik.anzahlText(anzahl)} löschen?") },
+            text = { Text("Am Handy und am Heimserver, samt Notizen. Das lässt sich nicht rückgängig machen.") },
+            confirmButton = { TextButton(onClick = { loeschenFragen = false; loeschen() }) { Text("Löschen") } },
+            dismissButton = { TextButton(onClick = { loeschenFragen = false }) { Text("Abbrechen") } },
+        )
+    }
+    when (blatt) {
+        "kategorie" -> KategorieAuswahl(
+            titel = "Kategorie für ${LeseLogik.anzahlText(anzahl)}",
+            eintraege = emptyList(), mitAlle = false, gewaehlt = null,
+            waehlen = { k -> blatt = null; if (k != null) kategorie(k) },
+            schliessen = { blatt = null },
+        )
+        "status" -> ModalBottomSheet(onDismissRequest = { blatt = null }, containerColor = Farben.Weiss) {
+            Text(
+                "Status für ${LeseLogik.anzahlText(anzahl)}",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+            )
+            val zeilen = listOf<Pair<String, () -> Unit>>("Neu" to { status(Status.Neu, null) }) +
+                Wann.entries.map { w -> "Wiedervorlage: ${w.text}" to { status(Status.Wiedervorlage, w) } } +
+                listOf("Weiterverwenden" to { status(Status.Weiterverwenden, null) }, "Gelesen" to { status(Status.Gelesen, null) })
+            Column(Modifier.padding(bottom = 24.dp)) {
+                zeilen.forEach { (text, aktion) ->
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth().clickable { blatt = null; aktion() }.padding(horizontal = 20.dp, vertical = 14.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -492,6 +634,10 @@ private fun EintragZeile(
     kategorieAendern: () -> Unit,
     loeschen: () -> Unit,
     zusatz: String? = null,
+    /** null = keine Auswahl, sonst ob dieser Eintrag gewählt ist. */
+    gewaehlt: Boolean? = null,
+    umschalten: () -> Unit = {},
+    auswahlStarten: (() -> Unit)? = null,
 ) {
     val uri = LocalUriHandler.current
     var menu by remember { mutableStateOf(false) }
@@ -500,14 +646,39 @@ private fun EintragZeile(
         Row(
             Modifier
                 .fillMaxWidth()
+                .background(if (gewaehlt == true) Color(0xFFF3E3F1) else Farben.Weiss)
                 .combinedClickable(
-                    onClick = { if (video) runCatching { uri.openUri(e.url) } else lesen() },
-                    onLongClick = { menu = true },
+                    onClick = {
+                        when {
+                            gewaehlt != null -> umschalten()
+                            video -> runCatching { uri.openUri(e.url) }
+                            else -> lesen()
+                        }
+                    },
+                    onLongClick = {
+                        when {
+                            gewaehlt != null -> umschalten()
+                            auswahlStarten != null -> auswahlStarten()
+                            else -> menu = true
+                        }
+                    },
                 )
-                .padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 20.dp, top = 12.dp, bottom = 12.dp, end = if (gewaehlt != null) 20.dp else 0.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(
+            if (gewaehlt != null) {
+                Box(
+                    Modifier
+                        .padding(top = 2.dp, end = 12.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (gewaehlt) Farben.Leseliste else Color.Transparent)
+                        .border(2.dp, if (gewaehlt) Farben.Leseliste else Color(0xFF8A94A8), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (gewaehlt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
+                }
+            } else Box(
                 Modifier.padding(top = 7.dp, end = 12.dp).size(8.dp).background(
                     if (video) Farben.Kalender else if (e.art == "Rezept") Farben.Todo else Farben.Leseliste,
                     CircleShape,
@@ -524,8 +695,10 @@ private fun EintragZeile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = { menu = true }) {
-                Text("⋯", style = MaterialTheme.typography.titleLarge, color = Farben.TextLeise)
+            if (gewaehlt == null) {
+                TextButton(onClick = { menu = true }) {
+                    Text("⋯", style = MaterialTheme.typography.titleLarge, color = Farben.TextLeise)
+                }
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
