@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
  * der Abgleich bringt Änderungen später zum Heimserver und holt dessen Stand.
  */
 class LeseSpeicher private constructor(context: Context) :
-    SQLiteOpenHelper(context, "leseliste.db", null, 1) {
+    SQLiteOpenHelper(context, "leseliste.db", null, 2) {
 
     private val _stand = MutableStateFlow(0)
 
@@ -35,11 +35,14 @@ class LeseSpeicher private constructor(context: Context) :
                 id TEXT PRIMARY KEY, eintrag TEXT NOT NULL UNIQUE, zitate TEXT NOT NULL, gedanke TEXT NOT NULL,
                 neu INTEGER NOT NULL, offen INTEGER NOT NULL)""",
         )
-        db.execSQL("CREATE TABLE artikel (eintrag TEXT PRIMARY KEY, absaetze TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE artikel (eintrag TEXT PRIMARY KEY, absaetze TEXT NOT NULL, html TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE meta (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, alt: Int, neu: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, alt: Int, neu: Int) {
+        // Version 2: Artikel auch als HTML. Ältere Artikel behalten ihre Absätze und werden neu geholt.
+        if (alt < 2) db.execSQL("ALTER TABLE artikel ADD COLUMN html TEXT NOT NULL DEFAULT ''")
+    }
 
     private fun geaendert() { _stand.value++ }
 
@@ -183,20 +186,28 @@ class LeseSpeicher private constructor(context: Context) :
         }
     }
 
-    suspend fun artikel(eintrag: String): List<Absatz>? = withContext(Dispatchers.IO) {
-        readableDatabase.rawQuery("SELECT absaetze FROM artikel WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
-            if (c.moveToFirst()) runCatching { LeseLogik.absaetzeLesen(c.getString(0)) }.getOrNull() else null
+    /** Der gespeicherte Artikel; bei älteren ist [Artikel.html] leer, dann gibt es nur Absätze. */
+    suspend fun artikel(eintrag: String): Artikel? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT absaetze, html FROM artikel WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
+            if (!c.moveToFirst()) return@use null
+            val absaetze = runCatching { LeseLogik.absaetzeLesen(c.getString(0)) }.getOrNull() ?: return@use null
+            Artikel(c.getString(1).orEmpty(), absaetze)
         }
     }
 
-    suspend fun artikelSpeichern(eintrag: String, absaetze: List<Absatz>) = withContext(Dispatchers.IO) {
-        val v = ContentValues().apply { put("eintrag", eintrag); put("absaetze", LeseLogik.absaetzeText(absaetze)) }
+    suspend fun artikelSpeichern(eintrag: String, artikel: Artikel) = withContext(Dispatchers.IO) {
+        val v = ContentValues().apply {
+            put("eintrag", eintrag)
+            put("absaetze", LeseLogik.absaetzeText(artikel.absaetze))
+            put("html", artikel.html)
+        }
         writableDatabase.insertWithOnConflict("artikel", null, v, SQLiteDatabase.CONFLICT_REPLACE)
         Unit
     }
 
+    /** Einträge mit Artikel als HTML (ältere ohne HTML zählen nicht, damit sie neu geholt werden). */
     suspend fun artikelIds(): Set<String> = withContext(Dispatchers.IO) {
-        readableDatabase.rawQuery("SELECT eintrag FROM artikel", null).use { c ->
+        readableDatabase.rawQuery("SELECT eintrag FROM artikel WHERE html != ''", null).use { c ->
             buildSet { while (c.moveToNext()) add(c.getString(0)) }
         }
     }

@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import at.lukas.sbhome.leseliste.Absatz
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
@@ -736,7 +735,6 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
     val hinter = if (z.dunkel) Color(0xFF111827) else Farben.Weiss
     val schrift = if (z.dunkel) Color(0xFFE5E7EB) else Farben.Tinte
     val leise = if (z.dunkel) Color(0xFF9CA3AF) else Farben.TextLeise
-    val markiert = if (z.dunkel) Color(0xFF4A2346) else Color(0xFFF3E3F1)
     val notiz = z.notizen[e.id]
     var notizOffen by rememberSaveable { mutableStateOf(false) }
 
@@ -747,17 +745,24 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
             TextButton(onClick = vm::dunkelUmschalten) { Text(if (z.dunkel) "Hell" else "Dunkel", color = Farben.Weiss) }
             TextButton(onClick = { runCatching { uri.openUri(e.url) } }) { Text("Original", color = Farben.Weiss) }
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
-            item {
+        when (val a = z.artikel) {
+            is ArtikelZustand.Da -> ArtikelWebView(
+                eintrag = e,
+                artikel = a.artikel,
+                dunkel = z.dunkel,
+                groesse = z.schriftgroesse,
+                zitate = notiz?.zitate.orEmpty(),
+                absatz = { text -> vm.zitatUmschalten(e.id, text) },
+                link = { ziel -> runCatching { uri.openUri(ziel) } },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            else -> Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Text(LeseLogik.anzeigeTitel(e), color = schrift, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight(800)))
                 Text(e.seite, color = leise, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-            }
-            when (val a = z.artikel) {
-                ArtikelZustand.Laedt -> item {
+                if (a == ArtikelZustand.Laedt) {
                     LinearProgressIndicator(Modifier.fillMaxWidth(), color = Farben.Leseliste)
                     Text("Artikel wird geladen …", color = leise, modifier = Modifier.padding(top = 12.dp))
-                }
-                ArtikelZustand.Fehler -> item {
+                } else {
                     Text(
                         "Diese Seite lässt sich nicht als Text aufbereiten, oder das Handy ist offline. Öffne das Original.",
                         color = schrift,
@@ -768,26 +773,6 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
                         colors = ButtonDefaults.buttonColors(containerColor = Farben.Leseliste),
                         modifier = Modifier.padding(top = 12.dp),
                     ) { Text("Original öffnen") }
-                }
-                is ArtikelZustand.Da -> {
-                    item {
-                        Text(
-                            "Lange drücken markiert einen Absatz für deine Notiz.",
-                            color = leise,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(bottom = 12.dp),
-                        )
-                    }
-                    items(a.absaetze) { absatz ->
-                        AbsatzText(
-                            absatz,
-                            groesse = z.schriftgroesse,
-                            farbe = schrift,
-                            markiert = notiz?.zitate?.contains(absatz.text) == true,
-                            markierFarbe = markiert,
-                            umschalten = { vm.zitatUmschalten(e.id, absatz.text) },
-                        )
-                    }
                 }
             }
         }
@@ -818,28 +803,6 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
             schliessen = { notizOffen = false },
         )
     }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun AbsatzText(absatz: Absatz, groesse: Int, farbe: Color, markiert: Boolean, markierFarbe: Color, umschalten: () -> Unit) {
-    val stil = when (absatz.art) {
-        "ueberschrift" -> MaterialTheme.typography.titleLarge.copy(fontSize = (groesse + 4).sp, lineHeight = (groesse + 10).sp)
-        "zwischentitel" -> MaterialTheme.typography.titleMedium.copy(fontSize = (groesse + 1).sp, lineHeight = (groesse + 7).sp, fontWeight = FontWeight(800))
-        else -> MaterialTheme.typography.bodyLarge.copy(fontSize = groesse.sp, lineHeight = (groesse * 1.55f).sp)
-    }
-    val text = if (absatz.art == "punkt") "•  " + absatz.text else absatz.text
-    Text(
-        text,
-        style = stil,
-        color = farbe,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .background(if (markiert) markierFarbe else Color.Transparent)
-            .combinedClickable(onClick = {}, onLongClick = umschalten)
-            .padding(start = if (absatz.art == "zitat" || markiert) 12.dp else 0.dp),
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
