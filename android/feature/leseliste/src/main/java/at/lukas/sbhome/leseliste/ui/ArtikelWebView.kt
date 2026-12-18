@@ -42,11 +42,14 @@ internal fun ArtikelWebView(
     zitate: List<String>,
     markieren: (String) -> Unit,
     markierungAntippen: (String) -> Unit,
+    fortschritt: (Float) -> Unit,
     link: (String) -> Unit,
+    start: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val aktuellMarkieren by rememberUpdatedState(markieren)
     val aktuellAntippen by rememberUpdatedState(markierungAntippen)
+    val aktuellFortschritt by rememberUpdatedState(fortschritt)
     val aktuellLink by rememberUpdatedState(link)
     var geladen by remember { mutableStateOf(false) }
     var ansicht by remember { mutableStateOf<WebView?>(null) }
@@ -72,6 +75,11 @@ internal fun ArtikelWebView(
                         @JavascriptInterface
                         fun markierung(zitat: String) {
                             haupt.post { aktuellAntippen(zitat) }
+                        }
+
+                        @JavascriptInterface
+                        fun fortschritt(anteil: Float) {
+                            haupt.post { aktuellFortschritt(anteil) }
                         }
                     },
                     "Leseliste",
@@ -100,7 +108,7 @@ internal fun ArtikelWebView(
         geladen = false
         w.loadDataWithBaseURL(
             "file:///android_res/",
-            LeseSeite.html(LeseLogik.anzeigeTitel(eintrag), eintrag.seite, artikel.html, dunkel, groesse),
+            LeseSeite.html(LeseLogik.anzeigeTitel(eintrag), eintrag.seite, artikel.html, dunkel, groesse, start),
             "text/html",
             "utf-8",
             null,

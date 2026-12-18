@@ -1,0 +1,1 @@
+Leseliste: Dünner Fortschrittsbalken beim Lesen, und beim nächsten Öffnen geht es an derselben Stelle weiter. In der Liste stehen Lesedauer und Fortschritt, z. B. „8 Min., 40 %“.

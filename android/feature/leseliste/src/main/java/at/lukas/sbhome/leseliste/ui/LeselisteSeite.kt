@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import at.lukas.sbhome.leseliste.ArtikelInfo
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
@@ -309,6 +310,7 @@ private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
             EintragZeile(
                 e = e,
                 hatNotiz = z.notizen[e.id]?.let { it.zitate.isNotEmpty() || it.gedanke.isNotBlank() } == true,
+                info = z.artikelInfos[e.id],
                 lesen = { vm.lesen(e) },
                 status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.statusAendern(e, s, wann) },
                 kategorieAendern = { kategorieFuer = e },
@@ -496,6 +498,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
             EintragZeile(
                 e = e,
                 hatNotiz = z.notizen[e.id]?.let { it.zitate.isNotEmpty() || it.gedanke.isNotBlank() } == true,
+                info = z.artikelInfos[e.id],
                 lesen = { vm.lesen(e) },
                 status = { s, wann ->
                     if (s == Status.Wiedervorlage) erlaubnis()
@@ -640,6 +643,7 @@ private fun EintragZeile(
     kategorieAendern: () -> Unit,
     loeschen: () -> Unit,
     zusatz: String? = null,
+    info: ArtikelInfo? = null,
     /** null = keine Auswahl, sonst ob dieser Eintrag gewählt ist. */
     gewaehlt: Boolean? = null,
     umschalten: () -> Unit = {},
@@ -694,12 +698,20 @@ private fun EintragZeile(
                 Text(LeseLogik.anzeigeTitel(e), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    unterzeileMitStand(e) + (if (hatNotiz) ", mit Notiz" else "") + (zusatz?.let { ", $it" } ?: ""),
+                    listOfNotNull(unterzeileMitStand(e).ifEmpty { null }, LeseLogik.leseHinweis(info)).joinToString(", ") +
+                        (if (hatNotiz) ", mit Notiz" else "") + (zusatz?.let { ", $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = Farben.TextLeise,
                     maxLines = if (zusatz != null) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val anteil = info?.fortschritt ?: 0f
+                if (anteil > 0.01f) {
+                    // dünner Balken: so weit ist der Artikel gelesen
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth(0.5f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Farben.Linie)) {
+                        Box(Modifier.fillMaxWidth(anteil.coerceIn(0f, 1f)).height(3.dp).background(Farben.Leseliste))
+                    }
+                }
             }
             if (gewaehlt == null) {
                 TextButton(onClick = { menu = true }) {
@@ -764,6 +776,8 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
                 zitate = notiz?.zitate.orEmpty(),
                 markieren = { text -> vm.zitatHinzufuegen(e.id, text) },
                 markierungAntippen = { zitat -> entfernenFrage = zitat },
+                fortschritt = { anteil -> vm.fortschritt(e.id, anteil) },
+                start = a.start,
                 link = { ziel -> runCatching { uri.openUri(ziel) } },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
