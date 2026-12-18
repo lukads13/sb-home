@@ -97,6 +97,53 @@ object VideoLogik {
         else -> url
     }
 
+    /** Eine Zeitmarke in einer Notiz: wo sie im Text steht und welche Sekunde sie meint. */
+    data class Zeitmarke(val bereich: IntRange, val sekunden: Double)
+
+    // 4:30, 12:34 oder 1:02:03, aber nicht als Teil einer längeren Zahlenfolge
+    private val zeitMuster = Regex("""(?<![\d:])(?:(\d{1,2}):)?([0-5]?\d):([0-5]\d)(?![\d:])""")
+
+    /** Findet getippte oder eingefügte Zeiten wie 12:34 in einem Text. */
+    fun zeitmarken(text: String): List<Zeitmarke> = zeitMuster.findAll(text).map { m ->
+        val h = m.groupValues[1].toIntOrNull() ?: 0
+        val min = m.groupValues[2].toInt()
+        val s = m.groupValues[3].toInt()
+        Zeitmarke(m.range, h * 3600.0 + min * 60 + s)
+    }.toList()
+
+    /** „Stelle merken“: hängt die Zeit als neue Zeile an die Notiz an. */
+    fun zeitAnhaengen(gedanke: String, sekunden: Double): String {
+        val zeit = zeitText(sekunden) + " "
+        return if (gedanke.isBlank()) zeit else gedanke.trimEnd() + "\n" + zeit
+    }
+
+    /** „Zeit einfügen“: setzt die Zeit an der Schreibmarke ein, mit Leerzeichen davor und danach. */
+    fun zeitEinfuegen(text: String, position: Int, sekunden: Double): Pair<String, Int> {
+        val p = position.coerceIn(0, text.length)
+        val davor = if (p > 0 && !text[p - 1].isWhitespace()) " " else ""
+        val danach = if (p < text.length && text[p].isWhitespace()) "" else " "
+        val einsatz = davor + zeitText(sekunden) + danach
+        return (text.substring(0, p) + einsatz + text.substring(p)) to (p + einsatz.length)
+    }
+
+    /** Für Markdown: Zeiten werden zu Links an die Stelle im Video (nur YouTube und Vimeo). */
+    fun zeitenVerlinken(text: String, url: String): String {
+        if (quelle(url) !is VideoQuelle.YouTube && quelle(url) !is VideoQuelle.Vimeo) return text
+        var ergebnis = text
+        zeitmarken(text).asReversed().forEach { z ->
+            val zeit = text.substring(z.bereich)
+            ergebnis = ergebnis.replaceRange(z.bereich, "[$zeit](${fernsehLink(url, z.sekunden.coerceAtLeast(1.0))})")
+        }
+        return ergebnis
+    }
+
+    /** Springt im Player zur Sekunde. */
+    fun springenAufruf(sekunden: Double): String {
+        val s = sekunden.coerceAtLeast(0.0)
+        return "try{player.seekTo($s,true);player.playVideo()}catch(e){}try{p.setCurrentTime($s);p.play()}catch(e){}" +
+            "try{var v=document.querySelector('video');v.currentTime=$s;v.play()}catch(e){}"
+    }
+
     /** Antwort von [STAND_AUFRUF] lesen: "[sekunden, dauer]" als JSON-Text. */
     fun standLesen(antwort: String?): VideoStand? {
         if (antwort == null || antwort == "null") return null

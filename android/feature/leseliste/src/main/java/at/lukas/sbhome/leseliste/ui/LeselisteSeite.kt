@@ -103,6 +103,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.TextFieldValue
 
 /** Das Modul Bibliothek: Anmeldung beim ersten Mal, danach Lesen und Videos, Leseansicht und Notizen. */
 @Composable
@@ -114,11 +120,15 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
     }
     val video = z.offenesVideo?.let { id -> z.eintraege.firstOrNull { it.id == id } }
     if (video != null) {
+        val context = LocalContext.current
         VideoSeite(
             modifier = modifier,
             e = video,
             start = z.videoStart,
+            notiz = z.notizen[video.id],
             standMerken = { s -> vm.videoStandMerken(video.id, s) },
+            notizSpeichern = { zitate, gedanke -> vm.notizSpeichern(video.id, zitate, gedanke) },
+            notizTeilen = { n -> teilen(context, LeseLogik.alsMarkdown(video, n)) },
             fertigGeschaut = { vm.fertigGeschaut(video) },
             schliessen = vm::videoSchliessen,
         )
@@ -170,6 +180,7 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
             e = e,
             notiz = z.notizen[e.id],
             video = true,
+            zeitVorschlag = z.videoStaende[e.id]?.sekunden ?: 0.0,
             speichern = { zitate, gedanke -> vm.notizSpeichern(e.id, zitate, gedanke) },
             teilen = { n -> teilen(context, LeseLogik.alsMarkdown(e, n)) },
             schliessen = { vm.videoNotiz(null) },
@@ -974,17 +985,20 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NotizBearbeiten(
+internal fun NotizBearbeiten(
     e: Eintrag,
     notiz: Notiz?,
     speichern: (List<String>, String) -> Unit,
     teilen: (Notiz) -> Unit,
     schliessen: () -> Unit,
-    /** Video: nur freier Text, ohne Hinweis aufs Markieren. */
+    /** Video: nur freier Text, ohne Hinweis aufs Markieren, dafür „Zeit einfügen“. */
     video: Boolean = false,
+    /** Vorschlag für „Zeit einfügen“: wo das Video gerade steht. */
+    zeitVorschlag: Double = 0.0,
 ) {
     var zitate by remember { mutableStateOf(notiz?.zitate.orEmpty()) }
-    var gedanke by remember { mutableStateOf(notiz?.gedanke.orEmpty()) }
+    var feld by remember { mutableStateOf(TextFieldValue(notiz?.gedanke.orEmpty())) }
+    val gedanke = feld.text
     ModalBottomSheet(onDismissRequest = { speichern(zitate, gedanke); schliessen() }, containerColor = Farben.Weiss) {
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -1004,12 +1018,20 @@ private fun NotizBearbeiten(
             }
             item {
                 OutlinedTextField(
-                    value = gedanke,
-                    onValueChange = { gedanke = it },
+                    value = feld,
+                    onValueChange = { feld = it },
                     label = { Text(if (video) "Was nimmst du mit?" else "Eigene Gedanken") },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            if (video) {
+                item {
+                    ZeitEinfuegen(zeitVorschlag) { sek ->
+                        val (text, marke) = VideoLogik.zeitEinfuegen(feld.text, feld.selection.start, sek)
+                        feld = TextFieldValue(text, TextRange(marke))
+                    }
+                }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1027,6 +1049,47 @@ private fun NotizBearbeiten(
             }
         }
     }
+}
+
+/** „Zeit einfügen“: Zeit wählen (vorgeschlagen ist die aktuelle Stelle) und an der Schreibmarke einsetzen. */
+@Composable
+private fun ZeitEinfuegen(vorschlag: Double, einfuegen: (Double) -> Unit) {
+    var sek by remember(vorschlag) { mutableStateOf(vorschlag.coerceAtLeast(0.0)) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Farben.Auswahl).padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Zeit einfügen", style = MaterialTheme.typography.titleSmall)
+            Text("oder 12:34 einfach tippen", style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise)
+        }
+        TextButton(onClick = { sek = (sek - 10).coerceAtLeast(0.0) }) { Text("−10 s", color = Farben.Tinte) }
+        Text(VideoLogik.zeitText(sek), style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = { sek += 10 }) { Text("+10 s", color = Farben.Tinte) }
+        TextButton(onClick = { einfuegen(sek) }) { Text("Einfügen", color = Farben.Leseliste) }
+    }
+}
+
+/** Text mit antippbaren Zeiten wie 12:34. */
+@Composable
+internal fun TextMitZeiten(text: String, farbe: Color, zeitFarbe: Color, springen: (Double) -> Unit, modifier: Modifier = Modifier, maxZeilen: Int = Int.MAX_VALUE) {
+    val aktuell by androidx.compose.runtime.rememberUpdatedState(springen)
+    val inhalt = remember(text, zeitFarbe) {
+        buildAnnotatedString {
+            append(text)
+            VideoLogik.zeitmarken(text).forEach { z ->
+                addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "zeit",
+                        styles = TextLinkStyles(SpanStyle(color = zeitFarbe, fontWeight = FontWeight.Bold)),
+                    ) { aktuell(z.sekunden) },
+                    z.bereich.first,
+                    z.bereich.last + 1,
+                )
+            }
+        }
+    }
+    Text(inhalt, color = farbe, style = MaterialTheme.typography.bodyMedium, maxLines = maxZeilen, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
 // ---------- Notizen-Seite ----------
@@ -1055,7 +1118,11 @@ private fun NotizenSeite(z: LeseZustand, vm: LeselisteViewModel) {
                     Text("„$it“", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
                 if (n.gedanke.isNotBlank()) {
-                    Text(n.gedanke, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    if (video) {
+                        TextMitZeiten(n.gedanke, Farben.Tinte, Farben.Leseliste, springen = { sek -> vm.videoAnsehen(e, sek) }, maxZeilen = 3, modifier = Modifier.padding(top = 4.dp))
+                    } else {
+                        Text(n.gedanke, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

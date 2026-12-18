@@ -57,6 +57,7 @@ import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
+import at.lukas.sbhome.leseliste.Notiz
 import at.lukas.sbhome.leseliste.VideoLogik
 import at.lukas.sbhome.leseliste.VideoQuelle
 import at.lukas.sbhome.leseliste.VideoStand
@@ -79,6 +80,10 @@ private class PlayerHalter {
         w.evaluateJavascript(VideoLogik.STAND_AUFRUF) { antwort -> einmal(VideoLogik.standLesen(antwort)) }
     }
 
+    fun springen(sekunden: Double) {
+        ansicht?.evaluateJavascript(VideoLogik.springenAufruf(sekunden), null)
+    }
+
     fun pause() {
         ansicht?.evaluateJavascript(PAUSE, null)
     }
@@ -97,7 +102,10 @@ internal fun VideoSeite(
     modifier: Modifier,
     e: Eintrag,
     start: Double,
+    notiz: Notiz?,
     standMerken: (VideoStand) -> Unit,
+    notizSpeichern: (List<String>, String) -> Unit,
+    notizTeilen: (Notiz) -> Unit,
     fertigGeschaut: () -> Unit,
     schliessen: () -> Unit,
 ) {
@@ -107,6 +115,8 @@ internal fun VideoSeite(
     val halter = remember { PlayerHalter() }
     var zuletzt by remember { mutableStateOf<VideoStand?>(null) }
     var zuEnde by remember { mutableStateOf(false) }
+    var notizOffen by remember { mutableStateOf(false) }
+    var gemerkt by remember { mutableStateOf<String?>(null) }
     var vollbild by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
     val merken by rememberUpdatedState(standMerken)
 
@@ -175,6 +185,18 @@ internal fun VideoSeite(
                         Box(Modifier.fillMaxWidth(s.anteil).height(3.dp).background(Farben.Leseliste))
                     }
                 }
+                val gedanke = notiz?.gedanke.orEmpty()
+                if (gedanke.isNotBlank()) {
+                    TextMitZeiten(
+                        gedanke,
+                        farbe = TextHell,
+                        zeitFarbe = Color(0xFFE7B8E1),
+                        springen = { sek -> halter.springen(sek) },
+                        maxZeilen = 4,
+                        modifier = Modifier.padding(top = 8.dp, end = 8.dp),
+                    )
+                }
+                gemerkt?.let { Text(it, color = Color(0xFFE7B8E1), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                 if (zuEnde) {
                     Text("Fertig geschaut?", color = TextHell, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
                 }
@@ -196,7 +218,29 @@ internal fun VideoSeite(
                         TextButton(onClick = { zwischenablage.setText(AnnotatedString(e.url)) }) { Text("Link", color = TextHell) }
                     }
                 }
+                if (!zuEnde) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // „Stelle merken“: die Zeit landet als neue Zeile in der Notiz, ohne das Video anzuhalten.
+                    TextButton(onClick = {
+                        mitStand { s ->
+                            val sek = s?.sekunden ?: return@mitStand
+                            notizSpeichern(notiz?.zitate.orEmpty(), VideoLogik.zeitAnhaengen(notiz?.gedanke.orEmpty(), sek))
+                            gemerkt = "${VideoLogik.zeitText(sek)} in der Notiz gemerkt."
+                        }
+                    }) { Text("Stelle merken", color = Color(0xFFE7B8E1)) }
+                    TextButton(onClick = { halter.pause(); mitStand { notizOffen = true } }) { Text("Notiz", color = TextHell) }
+                }
             }
+        }
+        if (notizOffen) {
+            NotizBearbeiten(
+                e = e,
+                notiz = notiz,
+                video = true,
+                zeitVorschlag = zuletzt?.sekunden ?: 0.0,
+                speichern = notizSpeichern,
+                teilen = notizTeilen,
+                schliessen = { notizOffen = false },
+            )
         }
         vollbild?.let { (ansicht, _) ->
             AndroidView(factory = { ansicht }, modifier = Modifier.fillMaxSize().background(Color.Black))

@@ -225,7 +225,11 @@ object LeseLogik {
             append("\n")
             n.zitate.forEach { append("> ").append(it.replace("\n", " ")).append("\n\n") }
         }
-        if (n.gedanke.isNotBlank()) append(if (n.zitate.isEmpty()) "\n" else "").append(n.gedanke.trim()).append("\n")
+        if (n.gedanke.isNotBlank()) {
+            // Bei Videos werden Zeiten wie 12:34 zu Links an die Stelle.
+            val gedanke = if (bereichVon(e) == Bereich.Videos) VideoLogik.zeitenVerlinken(n.gedanke.trim(), e.url) else n.gedanke.trim()
+            append(if (n.zitate.isEmpty()) "\n" else "").append(gedanke).append("\n")
+        }
     }
 
     /** Einträge eines Reiters, optional nur einer Kategorie, neueste zuerst. */
