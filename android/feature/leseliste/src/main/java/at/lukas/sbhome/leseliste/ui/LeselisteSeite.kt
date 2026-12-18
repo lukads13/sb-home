@@ -98,7 +98,7 @@ import at.lukas.sbhome.leseliste.Wann
 /** Das Modul Leseliste: Anmeldung beim ersten Mal, danach Liste, Leseansicht und Notizen. */
 @Composable
 fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Unit) {
-    val z by vm.zustand.collectAsStateWithLifecycle()
+    val z = vm.zustand.collectAsStateWithLifecycle().value
     var abmeldenFragen by remember { mutableStateOf(false) }
     if (abmeldenFragen) {
         AbmeldenFrage(z.wartend, ja = { abmeldenFragen = false; vm.abmelden() }, nein = { abmeldenFragen = false })
