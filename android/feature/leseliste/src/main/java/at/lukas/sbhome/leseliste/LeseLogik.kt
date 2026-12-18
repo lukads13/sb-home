@@ -49,6 +49,13 @@ data class NotizSeite(val page: Int, val totalPages: Int, val items: List<Notiz>
 @Serializable
 data class Absatz(val art: String, val text: String)
 
+/** Reihenfolge der Liste, wählbar im Menü des Kopfs. */
+enum class Sortierung(val text: String) {
+    Standard("Standard (neueste zuerst)"),
+    Aelteste("Älteste zuerst"),
+    Alphabet("Alphabetisch"),
+}
+
 /** Auswahl beim Verschieben in die Wiedervorlage. */
 enum class Wann(val text: String, val tage: Long) {
     Morgen("Morgen", 1),
@@ -170,9 +177,15 @@ object LeseLogik {
     }
 
     /** Einträge eines Reiters, optional nur einer Kategorie, neueste zuerst. */
-    fun filtern(liste: List<Eintrag>, status: Status, kategorie: String?): List<Eintrag> =
-        liste.filter { it.status == status.text && (kategorie == null || it.kategorie == kategorie) }
-            .sortedByDescending { it.gespeichert }
+    fun filtern(liste: List<Eintrag>, status: Status, kategorie: String?, sortierung: Sortierung = Sortierung.Standard): List<Eintrag> =
+        sortieren(liste.filter { it.status == status.text && (kategorie == null || it.kategorie == kategorie) }, sortierung)
+
+    /** Standard und „Neueste zuerst“ nach Hinzufügedatum; bei gleichem Datum bleibt die Reihenfolge stabil. */
+    fun sortieren(liste: List<Eintrag>, sortierung: Sortierung): List<Eintrag> = when (sortierung) {
+        Sortierung.Standard -> liste.sortedByDescending { it.gespeichert }
+        Sortierung.Aelteste -> liste.sortedBy { it.gespeichert }
+        Sortierung.Alphabet -> liste.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale.GERMAN)) { anzeigeTitel(it).trim() })
+    }
 
     /** Wie viele Einträge je Reiter, mit Kategorie-Filter. */
     fun anzahlJeStatus(liste: List<Eintrag>, kategorie: String?): Map<Status, Int> =

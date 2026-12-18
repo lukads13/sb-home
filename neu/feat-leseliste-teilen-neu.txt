@@ -1,0 +1,2 @@
+Leseliste: Teilen speichert sofort unter „Neu“, ohne Rückfrage. Die Kategorie schlägt die App vor, ändern kannst du sie in der Liste.
+Neu im Menü der Leseliste (drei Punkte): sortieren nach Standard, ältesten zuerst oder alphabetisch.

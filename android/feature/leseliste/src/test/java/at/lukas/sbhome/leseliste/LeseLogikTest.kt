@@ -124,4 +124,16 @@ class LeseLogikTest {
         val neu = LeseLogik.mitStatus(listOf(e("1"), e("2")), "2", Status.Wiedervorlage)
         assertEquals(listOf("Neu", "Wiedervorlage"), neu.map { it.status })
     }
+
+    @Test
+    fun sortierungNachDatumUndAlphabet() {
+        val liste = listOf(
+            Eintrag(id = "1", url = "https://a.at/1", titel = "Brot backen", status = "Neu", gespeichert = "2026-12-01 10:00:00.000Z"),
+            Eintrag(id = "2", url = "https://a.at/2", titel = "Äpfel lagern", status = "Neu", gespeichert = "2026-12-03 10:00:00.000Z"),
+            Eintrag(id = "3", url = "https://a.at/3", titel = "zelten", status = "Neu", gespeichert = "2026-12-02 10:00:00.000Z"),
+        )
+        assertEquals(listOf("2", "3", "1"), LeseLogik.sortieren(liste, Sortierung.Standard).map { it.id })
+        assertEquals(listOf("1", "3", "2"), LeseLogik.sortieren(liste, Sortierung.Aelteste).map { it.id })
+        assertEquals(listOf("2", "1", "3"), LeseLogik.sortieren(liste, Sortierung.Alphabet).map { it.id })
+    }
 }
