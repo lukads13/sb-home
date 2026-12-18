@@ -11,6 +11,8 @@ import at.lukas.sbhome.core.ui.HeuteKarte
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
+import androidx.activity.compose.BackHandler
+import at.lukas.sbhome.leseliste.ui.KategorienSeite
 import at.lukas.sbhome.leseliste.ui.LeselisteSeite
 import at.lukas.sbhome.leseliste.ui.LeselisteViewModel
 import java.time.LocalDate
@@ -26,6 +28,15 @@ object LeselisteModul : SbModul {
     override val symbol = Symbole.Buch
     override val farbe = Farben.Leseliste
     override val platz = Platz.Mehr
+    override val hatEinstellungen = true
+
+    /** Einstellungen der Leseliste: Kategorien selbst pflegen. */
+    @Composable
+    override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {
+        val vm: LeselisteViewModel = viewModel()
+        BackHandler { zurueck() }
+        KategorienSeite(modifier, vm, zurueck)
+    }
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {

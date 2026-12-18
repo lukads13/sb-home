@@ -1,0 +1,1 @@
+Leseliste: Kategorien selbst pflegen (Menü → Einstellungen): umbenennen (alle Einträge wandern mit), neue anlegen, leere löschen. Beim Teilen folgt der Kategorie-Vorschlag umbenannten Kategorien.

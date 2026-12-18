@@ -175,4 +175,33 @@ class LeseLogikTest {
         assertEquals("1 Eintrag", LeseLogik.anzahlText(1))
         assertEquals("3 Einträge", LeseLogik.anzahlText(3))
     }
+
+    @Test
+    fun kategorienPflegen() {
+        val liste = listOf(e("1", kategorie = "Kochen & Brot"), e("2", kategorie = "Brettspiele"), e("3", kategorie = ""))
+        val k = LeseLogik.kategorien(null, liste)
+        assertEquals(LeseLogik.KATEGORIEN + "Brettspiele", k)
+        assertEquals(listOf("A", "Kochen & Brot", "Brettspiele"), LeseLogik.kategorien(listOf("A", "Kochen & Brot"), liste))
+        assertEquals(mapOf("Kochen & Brot" to 1, "Brettspiele" to 1, "" to 1), LeseLogik.anzahlJeKategorie(liste))
+
+        assertEquals("Bitte einen Namen eingeben.", LeseLogik.kategorieFehler("  ", k))
+        assertEquals("„brettspiele“ gibt es schon.", LeseLogik.kategorieFehler("brettspiele", k))
+        assertEquals(null, LeseLogik.kategorieFehler("Brettspiele", k, alt = "Brettspiele"))
+        assertEquals(null, LeseLogik.kategorieFehler("Backen", k, alt = "Kochen & Brot"))
+
+        assertEquals(listOf("X", "Neu"), LeseLogik.kategorieUmbenennen(listOf("X", "Alt"), "Alt", "Neu"))
+
+        var m = LeseLogik.umbenennungMerken(emptyMap(), "Kochen & Brot", "Backen")
+        m = LeseLogik.umbenennungMerken(m, "Backen", "Brot")
+        assertEquals(mapOf("Kochen & Brot" to "Brot", "Backen" to "Brot"), m)
+        assertEquals("Brot", LeseLogik.vorschlagFolgen("Kochen & Brot", m, listOf("Brot")))
+        assertEquals(null, LeseLogik.vorschlagFolgen("Kochen & Brot", m, listOf("Anderes")))
+        assertEquals("Wissen & Lernen", LeseLogik.vorschlagFolgen("Wissen & Lernen", m, LeseLogik.KATEGORIEN))
+        // zurück auf den alten Namen: keine Schleife
+        m = LeseLogik.umbenennungMerken(m, "Brot", "Kochen & Brot")
+        assertEquals("Kochen & Brot", LeseLogik.vorschlagFolgen("Kochen & Brot", m, listOf("Kochen & Brot")))
+        assertEquals(m, LeseLogik.umbenanntLesen(LeseLogik.umbenanntText(m)))
+        assertEquals(listOf("a", "b"), LeseLogik.listeLesen(LeseLogik.listeText(listOf("a", "b"))))
+        assertEquals(null, LeseLogik.listeLesen("kaputt"))
+    }
 }
