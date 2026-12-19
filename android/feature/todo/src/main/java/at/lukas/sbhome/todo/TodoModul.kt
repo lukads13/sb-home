@@ -31,7 +31,12 @@ object TodoModul : SbModul {
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {
         val vm: TodoViewModel = viewModel()
-        LaunchedEffect(ziel) { if (ziel == MEIN_TAG) vm.listeOeffnen(Sammel.MEIN_TAG) }
+        LaunchedEffect(ziel) {
+            when {
+                ziel == MEIN_TAG -> vm.listeOeffnen(Sammel.MEIN_TAG)
+                ziel != null && ziel.startsWith(TodoErinnerung.ZIEL_AUFGABE) -> vm.aufgabeOeffnen(ziel.removePrefix(TodoErinnerung.ZIEL_AUFGABE))
+            }
+        }
         TodoSeite(modifier, vm, zurueck)
     }
 

@@ -16,6 +16,7 @@ import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
 import at.lukas.sbhome.todo.SammelLogik
 import at.lukas.sbhome.todo.TodoAenderungen
+import at.lukas.sbhome.todo.TodoErinnerung
 import at.lukas.sbhome.todo.TodoLogik
 import at.lukas.sbhome.todo.TodoSpeicher
 import at.lukas.sbhome.todo.TodoStand
@@ -67,6 +68,10 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, TodoZustand(TodoAnsicht(), TodoStand(), HeimserverZustand.Ruhe, 0))
 
     init {
+        // Jede Änderung am Handy kann Erinnerungen betreffen (setzen, abhaken, löschen, Zuständig)
+        viewModelScope.launch {
+            speicher.stand.collect { if (it.geladen) runCatching { TodoErinnerung.planen(app) } }
+        }
         viewModelScope.launch {
             speicher.laden()
             val zugang = konto.lesen()
