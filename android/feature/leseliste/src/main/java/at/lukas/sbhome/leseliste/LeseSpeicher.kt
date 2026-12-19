@@ -11,12 +11,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
+private const val VIDEO_STAND =
+    "CREATE TABLE IF NOT EXISTS video_stand (eintrag TEXT PRIMARY KEY, sekunden REAL NOT NULL, dauer REAL NOT NULL)"
+
 /**
  * Speicher der Leseliste am Handy (eingebautes SQLite). Die App liest und schreibt nur hier;
  * der Abgleich bringt Änderungen später zum Heimserver und holt dessen Stand.
  */
 class LeseSpeicher private constructor(context: Context) :
-    SQLiteOpenHelper(context, "leseliste.db", null, 3) {
+    SQLiteOpenHelper(context, "leseliste.db", null, 4) {
 
     private val _stand = MutableStateFlow(0)
 
@@ -40,6 +43,7 @@ class LeseSpeicher private constructor(context: Context) :
                 woerter INTEGER NOT NULL DEFAULT 0, fortschritt REAL NOT NULL DEFAULT 0)""",
         )
         db.execSQL("CREATE TABLE meta (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)")
+        db.execSQL(VIDEO_STAND)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, alt: Int, neu: Int) {
@@ -50,6 +54,8 @@ class LeseSpeicher private constructor(context: Context) :
             db.execSQL("ALTER TABLE artikel ADD COLUMN woerter INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE artikel ADD COLUMN fortschritt REAL NOT NULL DEFAULT 0")
         }
+        // Version 4: wo ein Video steht (Sekunden) und wie lang es ist, nur am Handy
+        if (alt < 4) db.execSQL(VIDEO_STAND)
     }
 
     private fun geaendert() { _stand.value++ }
@@ -110,6 +116,7 @@ class LeseSpeicher private constructor(context: Context) :
         try {
             db.delete("notizen", "eintrag = ?", arrayOf(id))
             db.delete("artikel", "eintrag = ?", arrayOf(id))
+            db.delete("video_stand", "eintrag = ?", arrayOf(id))
             db.delete("eintraege", "id = ?", arrayOf(id))
             db.setTransactionSuccessful()
         } finally {
@@ -241,6 +248,32 @@ class LeseSpeicher private constructor(context: Context) :
         }
     }
 
+    // ---------- Videos ----------
+
+    suspend fun videoStaende(): Map<String, VideoStand> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT eintrag, sekunden, dauer FROM video_stand", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), VideoStand(c.getDouble(1), c.getDouble(2))) }
+        }
+    }
+
+    suspend fun videoStand(eintrag: String): VideoStand? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT sekunden, dauer FROM video_stand WHERE eintrag = ?", arrayOf(eintrag)).use { c ->
+            if (c.moveToFirst()) VideoStand(c.getDouble(0), c.getDouble(1)) else null
+        }
+    }
+
+    /** Merkt die Stelle. Eine unbekannte Dauer (0) überschreibt keine bekannte. */
+    suspend fun videoStandSetzen(eintrag: String, stand: VideoStand) = withContext(Dispatchers.IO) {
+        val alt = videoStand(eintrag)
+        val v = ContentValues().apply {
+            put("eintrag", eintrag)
+            put("sekunden", stand.sekunden.coerceAtLeast(0.0))
+            put("dauer", if (stand.dauer > 0) stand.dauer else alt?.dauer ?: 0.0)
+        }
+        writableDatabase.insertWithOnConflict("video_stand", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        Unit
+    }
+
     /** Liste neu lesen lassen (nach dem Lesen, wegen des Fortschritts). */
     fun neuAnzeigen() = geaendert()
 
@@ -268,7 +301,7 @@ class LeseSpeicher private constructor(context: Context) :
     /** Beim Abmelden: alles am Handy vergessen. */
     suspend fun leeren() = withContext(Dispatchers.IO) {
         val db = writableDatabase
-        listOf("eintraege", "notizen", "artikel", "meta").forEach { db.delete(it, null, null) }
+        listOf("eintraege", "notizen", "artikel", "meta", "video_stand").forEach { db.delete(it, null, null) }
         geaendert()
     }
 

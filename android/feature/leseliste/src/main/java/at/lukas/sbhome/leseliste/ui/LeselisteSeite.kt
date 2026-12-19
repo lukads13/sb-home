@@ -74,6 +74,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.lukas.sbhome.leseliste.ArtikelInfo
 import at.lukas.sbhome.leseliste.Bereich
+import at.lukas.sbhome.leseliste.VideoLogik
+import at.lukas.sbhome.leseliste.VideoQuelle
+import at.lukas.sbhome.leseliste.VideoStand
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
@@ -108,6 +111,18 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
     var abmeldenFragen by remember { mutableStateOf(false) }
     if (abmeldenFragen) {
         AbmeldenFrage(z.wartend, ja = { abmeldenFragen = false; vm.abmelden() }, nein = { abmeldenFragen = false })
+    }
+    val video = z.offenesVideo?.let { id -> z.eintraege.firstOrNull { it.id == id } }
+    if (video != null) {
+        VideoSeite(
+            modifier = modifier,
+            e = video,
+            start = z.videoStart,
+            standMerken = { s -> vm.videoStandMerken(video.id, s) },
+            fertigGeschaut = { vm.fertigGeschaut(video) },
+            schliessen = vm::videoSchliessen,
+        )
+        return
     }
     val offen = z.offenerEintrag?.let { id -> z.eintraege.firstOrNull { it.id == id } }
     if (offen != null) {
@@ -356,6 +371,7 @@ private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
                 e = e,
                 hatNotiz = z.notizen[e.id]?.let { it.zitate.isNotEmpty() || it.gedanke.isNotBlank() } == true,
                 info = z.artikelInfos[e.id],
+                videoStand = z.videoStaende[e.id],
                 lesen = { vm.lesen(e) },
                 status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.statusAendern(e, s, wann) },
                 kategorieAendern = { kategorieFuer = e },
@@ -575,6 +591,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
                 e = e,
                 hatNotiz = z.notizen[e.id]?.let { it.zitate.isNotEmpty() || it.gedanke.isNotBlank() } == true,
                 info = z.artikelInfos[e.id],
+                videoStand = z.videoStaende[e.id],
                 lesen = { vm.lesen(e) },
                 status = { s, wann ->
                     if (s == Status.Wiedervorlage) erlaubnis()
@@ -708,6 +725,7 @@ private fun KategorieAuswahl(
 
 /** Was eine Zeile zusätzlich zum Status kann: Video öffnen, fertig melden, Notiz, Bereich wechseln. */
 private class ZeilenAktionen(
+    val ansehen: () -> Unit,
     val videoGeoeffnet: () -> Unit,
     val fertigGeschaut: () -> Unit,
     val notiz: () -> Unit,
@@ -715,6 +733,7 @@ private class ZeilenAktionen(
 )
 
 private fun zeilenAktionen(e: Eintrag, vm: LeselisteViewModel) = ZeilenAktionen(
+    ansehen = { vm.videoAnsehen(e) },
     videoGeoeffnet = { vm.videoGeoeffnet(e) },
     fertigGeschaut = { vm.fertigGeschaut(e) },
     notiz = { vm.videoNotiz(e.id) },
@@ -740,6 +759,7 @@ private fun EintragZeile(
     aktionen: ZeilenAktionen,
     zusatz: String? = null,
     info: ArtikelInfo? = null,
+    videoStand: VideoStand? = null,
     /** null = keine Auswahl, sonst ob dieser Eintrag gewählt ist. */
     gewaehlt: Boolean? = null,
     umschalten: () -> Unit = {},
@@ -750,7 +770,10 @@ private fun EintragZeile(
     var menu by remember { mutableStateOf(false) }
     val video = LeseLogik.bereichVon(e) == Bereich.Videos
     val stand = LeseLogik.anzeigeStatus(e)
-    val videoOeffnen = { runCatching { uri.openUri(e.url) }; aktionen.videoGeoeffnet() }
+    val context = LocalContext.current
+    val aussen = { runCatching { uri.openUri(e.url) }; aktionen.videoGeoeffnet() }
+    // YouTube, Vimeo und Seiten wie TED laufen in der App; Instagram und TikTok in ihrer eigenen App.
+    val videoOeffnen = { if (VideoLogik.quelle(e.url) == VideoQuelle.Extern) aussen() else aktionen.ansehen() }
     Box {
         Row(
             Modifier
@@ -799,14 +822,14 @@ private fun EintragZeile(
                 Text(LeseLogik.anzeigeTitel(e), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    listOfNotNull(unterzeileMitStand(e).ifEmpty { null }, LeseLogik.leseHinweis(info)).joinToString(", ") +
+                    listOfNotNull(unterzeileMitStand(e).ifEmpty { null }, LeseLogik.leseHinweis(info), if (video) VideoLogik.standText(videoStand) else null).joinToString(", ") +
                         (if (hatNotiz) ", mit Notiz" else "") + (zusatz?.let { ", $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = Farben.TextLeise,
                     maxLines = if (zusatz != null) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val anteil = info?.fortschritt ?: 0f
+                val anteil = if (video) videoStand?.anteil ?: 0f else info?.fortschritt ?: 0f
                 if (anteil > 0.01f) {
                     // dünner Balken: so weit ist der Artikel gelesen
                     Box(Modifier.padding(top = 6.dp).fillMaxWidth(0.5f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Farben.Linie)) {
@@ -823,6 +846,10 @@ private fun EintragZeile(
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (video) {
                 DropdownMenuItem(text = { Text("Ansehen") }, onClick = { menu = false; videoOeffnen() })
+                if (VideoLogik.quelle(e.url) != VideoQuelle.Extern) {
+                    DropdownMenuItem(text = { Text("In der App der Seite öffnen") }, onClick = { menu = false; aussen() })
+                }
+                DropdownMenuItem(text = { Text("Auf dem Fernseher") }, onClick = { menu = false; aufDemFernseher(context, e.url, videoStand?.sekunden ?: 0.0) })
                 DropdownMenuItem(text = { Text("Link kopieren") }, onClick = { menu = false; zwischenablage.setText(AnnotatedString(e.url)) })
                 DropdownMenuItem(text = { Text("Notiz") }, onClick = { menu = false; aktionen.notiz() })
             } else {

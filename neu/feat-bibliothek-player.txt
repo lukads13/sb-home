@@ -1,0 +1,2 @@
+Videos laufen jetzt in der App: YouTube und Vimeo im eingebauten Player, TED und andere Seiten als Originalseite. Die App merkt sich die Stelle und macht beim nächsten Mal dort weiter; in der Liste steht „bei 4:30 von 12:00“ mit Balken.
+„Fernseher“ öffnet YouTube-Videos in der YouTube-App an der gemerkten Stelle, dort auf Cast tippen. Instagram-Reels und TikTok öffnen weiter in ihrer App.
