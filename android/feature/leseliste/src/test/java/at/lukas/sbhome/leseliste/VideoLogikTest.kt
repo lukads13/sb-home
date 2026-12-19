@@ -78,4 +78,32 @@ class VideoLogikTest {
         assertTrue(vimeo.contains("player.vimeo.com/video/76979871?playsinline=1#t=15s"))
         assertTrue(VideoLogik.seitenSkript(30.0).contains("start=30"))
     }
+
+    @Test
+    fun zeitmarkenFinden() {
+        val text = "Bei 4:30 gute Übung\n12:34 Dehnen, dann 1:02:03 Ende. Nicht 2026-12-18 oder 123:45:678"
+        val z = VideoLogik.zeitmarken(text)
+        assertEquals(listOf(270.0, 754.0, 3723.0), z.map { it.sekunden })
+        assertEquals("4:30", text.substring(z[0].bereich))
+        assertEquals("1:02:03", text.substring(z[2].bereich))
+    }
+
+    @Test
+    fun zeitAnhaengenUndEinfuegen() {
+        assertEquals("4:30 ", VideoLogik.zeitAnhaengen("", 270.0))
+        assertEquals("Gut\n4:30 ", VideoLogik.zeitAnhaengen("Gut\n", 270.0))
+        assertEquals("Ab 4:30 weiter" to 8, VideoLogik.zeitEinfuegen("Ab weiter", 3, 270.0))
+        assertEquals("Ab 4:30 weiter" to 7, VideoLogik.zeitEinfuegen("Ab weiter", 2, 270.0))
+        assertEquals("4:30 " to 5, VideoLogik.zeitEinfuegen("", 0, 270.0))
+    }
+
+    @Test
+    fun markdownMitZeitLinks() {
+        val e = Eintrag(id = "1", url = "https://youtu.be/dQw4w9WgXcQ", titel = "Dehnen", art = "Video")
+        val md = LeseLogik.alsMarkdown(e, Notiz(id = "n", eintrag = "1", gedanke = "4:30 Hüfte"))
+        assertTrue(md.contains("[4:30](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=270s) Hüfte"))
+        val artikel = e.copy(art = "Artikel")
+        assertTrue(LeseLogik.alsMarkdown(artikel, Notiz(id = "n", eintrag = "1", gedanke = "4:30 Hüfte")).contains("\n4:30 Hüfte"))
+        assertEquals("4:30 TED", VideoLogik.zeitenVerlinken("4:30 TED", "https://www.ted.com/talks/x"))
+    }
 }

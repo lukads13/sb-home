@@ -250,12 +250,12 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         if (LeseLogik.anzeigeStatus(neu) != Status.Gesehen.text) _zustand.update { it.copy(fertigFrage = e.id) }
     }
 
-    /** Video im Player der App: angefangen, Start an der gemerkten Stelle (oder an der Zeit aus der Adresse). */
-    fun videoAnsehen(e: Eintrag) {
+    /** Video im Player der App: angefangen, Start bei [ab], sonst an der gemerkten Stelle oder der Zeit aus der Adresse. */
+    fun videoAnsehen(e: Eintrag, ab: Double? = null) {
         val neu = LeseLogik.beimOeffnen(e)
         if (neu != e) gespeichertUndBald(neu)
         viewModelScope.launch {
-            val start = VideoLogik.startBei(e.url, speicher.videoStand(e.id))
+            val start = ab ?: VideoLogik.startBei(e.url, speicher.videoStand(e.id))
             _zustand.update { it.copy(offenesVideo = e.id, videoStart = start, fertigFrage = null) }
         }
     }

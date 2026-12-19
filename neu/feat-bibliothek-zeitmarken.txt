@@ -1,0 +1,2 @@
+Zeitmarken für Videos: „Stelle merken“ im Player schreibt die aktuelle Zeit in die Notiz, „Zeit einfügen“ setzt sie beim Schreiben ein, und getippte Zeiten wie 12:34 werden antippbar und springen im Video dorthin.
+Beim Teilen einer Video-Notiz als Markdown werden die Zeiten zu Links an die Stelle (YouTube, Vimeo).
