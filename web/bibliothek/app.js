@@ -303,14 +303,116 @@ function eintragZeigen() {
       h('button', { class: 'knopf-link gefahr', onclick: () => loeschenFragen(e) }, 'Löschen'))));
 }
 
-/** Notiz-Teil, wird im zweiten Schritt ausgebaut. */
-function notizTeil() {
-  return null;
+// ---------- Notiz ----------
+
+function gespeicherterGedanke(id) {
+  return s.notizen[id]?.gedanke || '';
 }
 
-async function notizSichern() {
-  // Platzhalter bis zum Notiz-Teil.
+/** Notiz-Karte: markierte Stellen vom Handy, eigene Gedanken, bei Videos Sprungmarken. */
+function notizTeil(e) {
+  const n = s.notizen[e.id];
+  const video = L.bereichVon(e) === 'Videos';
+  const zitate = n?.zitate || [];
+  const text = s.entwurf?.id === e.id ? s.entwurf.gedanke : gespeicherterGedanke(e.id);
+
+  const feld = h('textarea', {
+    'aria-label': 'Eigene Gedanken',
+    placeholder: video ? 'Was nimmst du mit? Zeiten wie 4:30 werden zu Sprungmarken.' : 'Eigene Gedanken',
+  });
+  feld.value = text;
+  const sprung = h('div', { class: 'sprung', 'aria-live': 'polite' });
+  const speichern = h('button', { class: 'knopf-voll', onclick: () => notizSichern(true) }, 'Speichern');
+  const stand = h('span', { class: 'klein leise' });
+
+  const auffrischen = () => {
+    const geaendert = feld.value !== gespeicherterGedanke(e.id);
+    speichern.disabled = !geaendert;
+    stand.textContent = geaendert ? 'Nicht gespeichert' : (n ? 'Geteilt mit dem Handy' : '');
+    if (video && L.springbar(e.url)) {
+      const marken = L.zeitmarken(feld.value);
+      sprung.replaceChildren(...(marken.length
+        ? ['Springen zu ', ...marken.flatMap((m, i) => [i ? ', ' : '', h('a', { href: L.linkAb(e.url, m.sekunden), target: '_blank', rel: 'noopener' }, m.text)])]
+        : []));
+    }
+  };
+  feld.addEventListener('input', () => {
+    s.entwurf = { id: e.id, gedanke: feld.value };
+    auffrischen();
+  });
+  feld.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'Enter')) {
+      ev.preventDefault();
+      notizSichern(true);
+    }
+  });
+  auffrischen();
+
+  return h('div', { class: 'karte notiz' },
+    h('div', { class: 'notiz-kopf' }, h('h2', {}, 'Notiz'), stand),
+    zitate.map((z) => h('div', { class: 'zitat' }, `„${z}“`)),
+    zitate.length ? null : h('span', { class: 'klein leise' }, video
+      ? 'Freier Text. Zeiten wie 12:34 öffnen das Video an dieser Stelle.'
+      : 'Noch keine markierten Stellen. Markieren geht in der Leseansicht am Handy.'),
+    feld,
+    sprung,
+    h('div', { class: 'reihe' },
+      speichern,
+      h('button', {
+        class: 'knopf-umriss',
+        onclick: () => {
+          const gedanke = s.entwurf?.id === e.id ? s.entwurf.gedanke : gespeicherterGedanke(e.id);
+          const md = L.alsMarkdown(e, { zitate, gedanke });
+          kopieren(md, video && L.springbar(e.url) ? 'Kopiert, Zeiten als Links an die Stelle.' : 'Als Markdown kopiert.');
+        },
+      }, 'Als Markdown kopieren')));
 }
+
+let sichert = null;
+
+/**
+ * Speichert die offene Notiz, falls sie sich geändert hat. Läuft auch beim Wechsel des Eintrags,
+ * damit nichts verloren geht. [zeigen] meldet das Ergebnis und zeigt die Karte neu.
+ */
+async function notizSichern(zeigen = false) {
+  if (sichert) await sichert;
+  const entwurf = s.entwurf;
+  if (!entwurf || entwurf.gedanke === gespeicherterGedanke(entwurf.id)) {
+    s.entwurf = null;
+    return;
+  }
+  sichert = (async () => {
+    const alt = s.notizen[entwurf.id];
+    let ok;
+    if (alt) {
+      ok = await versuche(() => server.aendern('lese_notizen', alt.id, { gedanke: entwurf.gedanke }));
+      if (ok) alt.gedanke = entwurf.gedanke;
+    } else {
+      const neu = { id: L.neueId(), eintrag: entwurf.id, zitate: [], gedanke: entwurf.gedanke, besitzer: server.nutzer.id };
+      ok = await versuche(() => server.anlegen('lese_notizen', neu));
+      if (ok) s.notizen[entwurf.id] = { id: neu.id, eintrag: neu.eintrag, zitate: [], gedanke: neu.gedanke };
+    }
+    if (!ok) return false;
+    if (s.entwurf === entwurf) s.entwurf = null;
+    kopfZeigen();
+    if (zeigen) {
+      listeZeigen();
+      eintragZeigen();
+      sag('Notiz gespeichert. Das Handy sieht sie beim nächsten Abgleich.');
+    }
+    return true;
+  })();
+  try {
+    await sichert;
+  } finally {
+    sichert = null;
+  }
+}
+
+// Beim Schließen des Tabs warnt der Browser, wenn noch etwas ungespeichert ist.
+window.addEventListener('beforeunload', (ev) => {
+  if (s.entwurf && s.entwurf.gedanke !== gespeicherterGedanke(s.entwurf.id)) ev.preventDefault();
+});
 
 function original(e) {
   const fenster = window.open(e.url, '_blank', 'noopener');
