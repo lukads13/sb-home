@@ -65,6 +65,8 @@ import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
+import at.lukas.sbhome.todo.SortierLogik
+import at.lukas.sbhome.todo.Sortierung
 import at.lukas.sbhome.todo.TodoLogik
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -77,7 +79,11 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
     val offen = a.offeneListe?.let { id -> z.stand.listen.firstOrNull { it.id == id } }
     val aufgabe = a.offeneAufgabe?.let { id -> z.stand.aufgaben.firstOrNull { it.id == id } }
     BackHandler(enabled = a.offeneListe != null) {
-        if (a.offeneAufgabe != null) vm.aufgabeOeffnen(null) else vm.listeOeffnen(null)
+        when {
+            a.offeneAufgabe != null -> vm.aufgabeOeffnen(null)
+            a.offeneListe == Sammel.SUCHE -> vm.sucheSchliessen()
+            else -> vm.listeOeffnen(null)
+        }
     }
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
         when {
@@ -90,6 +96,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             a.offeneListe == Sammel.MEIN_TAG -> MeinTagSeite(z, vm)
             a.offeneListe == Sammel.WICHTIG -> WichtigSeite(z, vm)
             a.offeneListe == Sammel.GEPLANT -> GeplantSeite(z, vm)
+            a.offeneListe == Sammel.SUCHE -> SuchSeite(z, vm)
             offen != null -> ListeSeite(z, offen, vm)
             else -> Uebersicht(z, vm, zurueck)
         }
@@ -149,7 +156,9 @@ private fun Uebersicht(z: TodoZustand, vm: TodoViewModel, zurueck: () -> Unit) {
     if (neu) NeueListeDialog(partner(z.ansicht.profil), fertig = { name, geteilt -> neu = false; vm.listeAnlegen(name, geteilt) }, abbrechen = { neu = false })
     val u = TodoLogik.uebersicht(z.stand.listen)
     val offenGesamt = z.stand.aufgaben.count { !it.erledigt }
-    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck)
+    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck) {
+        if (z.stand.aufgaben.isNotEmpty()) SuchKnopf(vm)
+    }
     Leiste(z, vm)
     LazyColumn(Modifier.fillMaxSize()) {
         item { SammelZeilen(z, vm) }
@@ -223,15 +232,33 @@ private fun NeueListeDialog(partner: String, fertig: (String, Boolean) -> Unit, 
 @Composable
 private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) {
     val heute = LocalDate.now()
-    val offen = TodoLogik.offen(z.stand.aufgaben, l.id)
+    val offen = SortierLogik.offen(z.stand.aufgaben, l.id, z.ansicht.sortierung[l.id] ?: Sortierung.Faelligkeit, z.stand.meinTag, heute)
     val erledigt = TodoLogik.erledigt(z.stand.aufgaben, l.id)
     var menue by remember { mutableStateOf(false) }
     var umbenennen by rememberSaveable { mutableStateOf(false) }
     var loeschen by rememberSaveable { mutableStateOf(false) }
     var zeigeErledigt by rememberSaveable { mutableStateOf(false) }
     var aufgabeLoeschen by remember { mutableStateOf<Aufgabe?>(null) }
+    var aktionenFuer by remember { mutableStateOf<Aufgabe?>(null) }
+    var verschiebenFuer by remember { mutableStateOf<Aufgabe?>(null) }
+    var sortierenOffen by rememberSaveable { mutableStateOf(false) }
     val partner = partner(z.ansicht.profil)
     val darfTeilen = TodoLogik.darfTeilenAendern(l, z.ansicht.ich)
+    val sortierung = z.ansicht.sortierung[l.id] ?: Sortierung.Faelligkeit
+    val ziele = SortierLogik.ziele(z.stand.listen, l.id)
+
+    if (sortierenOffen) SortierBlatt(sortierung, waehlen = { sortierenOffen = false; vm.sortieren(l.id, it) }, schliessen = { sortierenOffen = false })
+    aktionenFuer?.let { a ->
+        AufgabeAktionen(
+            a,
+            verschieben = if (ziele.isEmpty()) null else ({ aktionenFuer = null; verschiebenFuer = a }),
+            loeschen = { aktionenFuer = null; aufgabeLoeschen = a },
+            schliessen = { aktionenFuer = null },
+        )
+    }
+    verschiebenFuer?.let { a ->
+        VerschiebenBlatt(a, ziele, partner, waehlen = { ziel -> verschiebenFuer = null; vm.verschieben(a, ziel) }, schliessen = { verschiebenFuer = null })
+    }
 
     if (umbenennen) NameDialog(l.name, fertig = { umbenennen = false; vm.listeAendern(l.copy(name = it)) }, abbrechen = { umbenennen = false })
     if (loeschen) {
@@ -254,9 +281,11 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
     }
 
     Kopf(l.name, if (l.geteilt) "Geteilt mit $partner · ${offen.size} offen" else "Nur für dich · ${offen.size} offen", { vm.listeOeffnen(null) }) {
+        SuchKnopf(vm)
         Box {
             TextButton(onClick = { menue = true }) { Text("Liste", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
+                DropdownMenuItem(text = { Text("Sortieren …") }, onClick = { menue = false; sortierenOffen = true })
                 DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen = true })
                 if (darfTeilen) {
                     DropdownMenuItem(
@@ -269,10 +298,13 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
         }
     }
     Leiste(z, vm)
+    if (offen.size > 1) SortierZeile(sortierung) { sortierenOffen = true }
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (offen.isEmpty()) item { Leer("Alles erledigt. Neue Aufgaben kommen unten dazu.") }
-            items(offen, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.aufgabeOeffnen(a.id) }, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
+            items(offen, key = { it.id }) { a ->
+                AufgabeZeile(a, heute, { vm.aufgabeOeffnen(a.id) }, { vm.abhaken(a) }, { aktionenFuer = a }, langDruck = "Verschieben oder löschen")
+            }
             if (erledigt.isNotEmpty()) {
                 item {
                     TextButton(onClick = { zeigeErledigt = !zeigeErledigt }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
@@ -284,6 +316,7 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
         }
     }
     z.ansicht.zuletztErledigt?.let { ErledigtLeiste(it, vm::rueckgaengig, vm::hinweisWeg) }
+    z.ansicht.verschoben?.let { VerschobenLeiste(it.text, vm::verschiebenRueckgaengig, vm::verschobenWeg) }
     NeueAufgabe(vm::aufgabeAnlegen)
 }
 

@@ -1,0 +1,2 @@
+Neu im To-do: Listen lassen sich sortieren (Fälligkeit, Erstelldatum, Alphabetisch oder Zu Mein Tag hinzugefügt), das Handy merkt sich die Wahl pro Liste.
+Aufgabe lange drücken, um sie in eine andere Liste zu verschieben, mit Rückgängig.

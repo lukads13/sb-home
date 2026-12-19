@@ -57,8 +57,10 @@ class TodoAenderungen(private val context: Context) {
      * Hakt eine Aufgabe ab. Bei einer wiederkehrenden entsteht eine erledigte Kopie, und die Aufgabe
      * rückt auf den nächsten Termin. Gibt die Id der Kopie zurück (für „Rückgängig“), sonst null.
      */
-    suspend fun abhaken(id: String, jetzt: Instant, heute: LocalDate): String? = sperre.withLock {
+    suspend fun abhaken(id: String, jetzt: Instant, heute: LocalDate, nurAbhaken: Boolean = false): String? = sperre.withLock {
         val alt = speicher.roh(Sammlung.AUFGABEN, id)?.let { TodoJson.aufgabe(TodoJson.mitId(id, it)) } ?: return@withLock null
+        // Aus der Benachrichtigung: eine schon erledigte Aufgabe nicht wieder öffnen
+        if (nurAbhaken && alt.erledigt) return@withLock null
         val w = Wiederholung.aus(alt.wiederholung)
         if (w == null || alt.erledigt) {
             aufgabeAendern(TodoLogik.abhaken(alt, !alt.erledigt, jetzt))

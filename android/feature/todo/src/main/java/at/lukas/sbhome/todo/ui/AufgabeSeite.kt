@@ -129,6 +129,15 @@ internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: 
             onClick = { wiederholen = true },
             links = { Text("↻", style = MaterialTheme.typography.titleLarge, color = Farben.Tinte) },
         )
+        Erinnern(a, l, partner(z.ansicht.profil), setzen = { t -> aendern { it.copy(erinnerung = t) } }) { wert, hinweis, an, oeffnen ->
+            Eigenschaft(
+                titel = "Erinnern",
+                wert = if (hinweis.isEmpty()) wert else "$wert\n$hinweis",
+                wertFarbe = if (an) Farben.Todo else Farben.TextLeise,
+                onClick = oeffnen,
+                links = { Text("⏰", style = MaterialTheme.typography.titleMedium, color = Farben.Tinte) },
+            )
+        }
         if (l.geteilt || a.zustaendig != null) Zustaendig(a, aendern)
         Trenner()
         Beschreibung(a, vm)

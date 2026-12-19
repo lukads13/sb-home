@@ -1,0 +1,2 @@
+Neu im To-do: „Erinnern“ an einer Aufgabe, mit später heute, morgen, 1 Tag oder 1 Woche vor dem Fälligkeitsdatum oder eigenem Datum und Uhrzeit. Die Benachrichtigung hat „Erledigt“ und „In 1 Stunde“.
+In geteilten Listen kommt die Erinnerung bei beiden, oder nur bei der zuständigen Person.

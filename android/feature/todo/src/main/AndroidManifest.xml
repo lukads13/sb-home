@@ -2,8 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Erinnerungen an Aufgaben -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
+        <!-- Knöpfe „Erledigt“ und „In 1 Stunde“ in der Erinnerung -->
+        <receiver
+            android:name="at.lukas.sbhome.todo.ErinnerEmpfaenger"
+            android:exported="false" />
         <!-- Rückkehr aus der Microsoft-Anmeldung im Chrome-Tab: at.lukas.sbhome://todo?code=… -->
         <activity
             android:name="at.lukas.sbhome.todo.microsoft.AnmeldeActivity"

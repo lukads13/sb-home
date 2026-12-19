@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonObject
  * (Feld für Feld). So gewinnt pro Feld die letzte Änderung, die beim Heimserver ankommt, und zwei Handys
  * überschreiben sich nicht gegenseitig ganze Aufgaben.
  */
-class TodoAbgleicher(context: Context) : Abgleicher {
+class TodoAbgleicher(private val context: Context) : Abgleicher {
     private val speicher = TodoSpeicher.von(context)
 
     override val sammlungen = setOf(Sammlung.LISTEN, Sammlung.AUFGABEN, Sammlung.MEIN_TAG)
@@ -36,6 +36,8 @@ class TodoAbgleicher(context: Context) : Abgleicher {
             )
             speicher.uebernehmen(sammlung, z.speichern.map(::ohneMeta), z.loeschen)
         }
+        // Neue oder geänderte Erinnerungen vom anderen Handy planen
+        runCatching { TodoErinnerung.planen(context) }
     }
 
     /** Am Server gelöscht (oder Id-Konflikt): Der Datensatz verschwindet auch am Handy. */
