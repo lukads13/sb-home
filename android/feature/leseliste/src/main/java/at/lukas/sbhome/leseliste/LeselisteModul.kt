@@ -17,20 +17,20 @@ import at.lukas.sbhome.leseliste.ui.LeselisteSeite
 import at.lukas.sbhome.leseliste.ui.LeselisteViewModel
 import java.time.LocalDate
 
-/** Anmeldung des Moduls Leseliste bei der Hülle. */
+/** Anmeldung des Moduls Bibliothek (früher Leseliste) bei der Hülle. Id bleibt „leseliste“. */
 object LeselisteModul : SbModul {
     /** Ziel innerhalb des Moduls: Reiter Wiedervorlage. */
     const val WIEDERVORLAGE = "wiedervorlage"
 
     override val id = "leseliste"
-    override val titel = "Leseliste"
-    override val beschreibung = "Gespeicherte Links sichten und sortieren"
+    override val titel = "Bibliothek"
+    override val beschreibung = "Gespeicherte Artikel und Videos sichten und sortieren"
     override val symbol = Symbole.Buch
     override val farbe = Farben.Leseliste
     override val platz = Platz.Mehr
     override val hatEinstellungen = true
 
-    /** Einstellungen der Leseliste: Kategorien selbst pflegen. */
+    /** Einstellungen der Bibliothek: Kategorien selbst pflegen. */
     @Composable
     override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {
         val vm: LeselisteViewModel = viewModel()
@@ -41,7 +41,7 @@ object LeselisteModul : SbModul {
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {
         val vm: LeselisteViewModel = viewModel()
-        LaunchedEffect(ziel) { if (ziel == WIEDERVORLAGE) vm.reiter(Status.Wiedervorlage) }
+        LaunchedEffect(ziel) { if (ziel == WIEDERVORLAGE) vm.zeigeWiedervorlage() }
         LeselisteSeite(modifier, vm, zurueck)
     }
 

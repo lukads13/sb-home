@@ -5,7 +5,6 @@ import at.lukas.sbhome.core.ui.SbHomeTheme
 import at.lukas.sbhome.core.daten.HeimserverKonto
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -29,11 +28,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Row
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import at.lukas.sbhome.leseliste.Bereich
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LeseAbgleich
@@ -41,7 +46,7 @@ import at.lukas.sbhome.leseliste.LeseSpeicher
 import at.lukas.sbhome.leseliste.Status
 import java.time.LocalDate
 
-/** „Teilen → Leseliste“: nimmt einen Link aus jeder App auf, auch ohne Verbindung zum Pi. */
+/** „Teilen → Bibliothek“: nimmt einen Link aus jeder App auf, auch ohne Verbindung zum Pi. Videos erkennt sie an der Adresse. */
 class TeilenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +69,7 @@ class TeilenActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         if (url == null) {
-                            Meldung("Darin ist kein Link", "Teile eine Webseite oder ein Video, dann landet es in deiner Leseliste.") { finish() }
+                            Meldung("Darin ist kein Link", "Teile eine Webseite oder ein Video, dann landet es in deiner Bibliothek.") { finish() }
                         } else {
                             Aufnehmen(url, titel, fertig = { finish() })
                         }
@@ -93,16 +98,39 @@ class TeilenActivity : ComponentActivity() {
         when {
             angemeldet == null -> return
             angemeldet == false -> {
-                Meldung("Erst anmelden", "Öffne SB Home, geh auf Mehr und dann Leseliste, und melde dich einmal an.") { fertig() }
+                Meldung("Erst anmelden", "Öffne SB Home, geh auf Mehr und dann Bibliothek, und melde dich einmal an.") { fertig() }
                 return
             }
             vorhanden != null -> {
-                Meldung("Schon in deiner Leseliste", "„${LeseLogik.anzeigeTitel(vorhanden!!)}“ steht dort unter „${vorhanden!!.status}“.") { fertig() }
+                val v = vorhanden!!
+                Meldung(
+                    "Schon in deiner Bibliothek",
+                    "„${LeseLogik.anzeigeTitel(v)}“ steht dort unter „${LeseLogik.bereichVon(v).text} › ${LeseLogik.anzeigeStatus(v)}“.",
+                ) { fertig() }
                 return
             }
         }
         // Neu ist der Backlog: Geteiltes landet ohne Rückfrage dort, die Kategorie schlägt die App vor.
-        // Ändern lässt sich beides später in der Liste.
+        // Ob Lesen oder Video, erkennt die App an der Adresse; die Karte danach lässt es umstellen.
+        var gespeichert by remember { mutableStateOf<Eintrag?>(null) }
+        val scope = rememberCoroutineScope()
+        gespeichert?.let { e ->
+            Gespeichert(
+                e = e,
+                umstellen = {
+                    scope.launch {
+                        // Frisch lesen: Vielleicht ist der Eintrag schon beim Heimserver angelegt.
+                        val jetzt = speicher.eintrag(e.id) ?: e
+                        val anders = if (LeseLogik.bereichVon(jetzt) == Bereich.Videos) Bereich.Lesen else Bereich.Videos
+                        val neu = LeseLogik.verschieben(jetzt, anders)
+                        LeseAbgleich.eintragAendern(applicationContext, neu)
+                        gespeichert = neu
+                    }
+                },
+                fertig = fertig,
+            )
+            return
+        }
         LaunchedEffect(url, "speichern") {
             val heute = LocalDate.now()
             // Der Vorschlag folgt Umbenennungen; gibt es die Kategorie nicht mehr, bleibt sie leer.
@@ -110,24 +138,42 @@ class TeilenActivity : ComponentActivity() {
             val vorhanden = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), speicher.eintraege())
             val umbenannt = LeseLogik.umbenanntLesen(speicher.meta(KATEGORIEN_UMBENANNT))
             val kategorie = LeseLogik.vorschlagFolgen(LeseLogik.kategorieVorschlag(url, titel), umbenannt, vorhanden)
-            LeseAbgleich.eintragAendern(
-                applicationContext,
-                Eintrag(
-                    id = LeseLogik.neueId(),
-                    url = url,
-                    titel = titel,
-                    seite = LeseLogik.seiteAusUrl(url),
-                    art = if (LeseLogik.istVideo(url)) "Video" else "Artikel",
-                    kategorie = kategorie.orEmpty(),
-                    status = Status.Neu.text,
-                    gespeichert = LeseLogik.pbDatum(heute),
-                    neu = true,
-                    titelVorlaeufig = true,
-                ),
+            val e = Eintrag(
+                id = LeseLogik.neueId(),
+                url = url,
+                titel = titel,
+                seite = LeseLogik.seiteAusUrl(url),
+                art = if (LeseLogik.istVideo(url)) "Video" else "Artikel",
+                kategorie = kategorie.orEmpty(),
+                status = Status.Neu.text,
+                gespeichert = LeseLogik.pbDatum(heute),
+                neu = true,
+                titelVorlaeufig = true,
             )
-            val wo = kategorie?.let { " ($it)" }.orEmpty()
-            Toast.makeText(applicationContext, "In der Leseliste unter Neu gespeichert$wo", Toast.LENGTH_SHORT).show()
+            LeseAbgleich.eintragAendern(applicationContext, e)
+            gespeichert = e
+        }
+    }
+
+    /** Karte nach dem Speichern: wohin es kam, mit „Doch unter …“. Schließt sich nach ein paar Sekunden. */
+    @Composable
+    private fun Gespeichert(e: Eintrag, umstellen: () -> Unit, fertig: () -> Unit) {
+        val bereich = LeseLogik.bereichVon(e)
+        LaunchedEffect(e.art) {
+            delay(4000)
             fertig()
+        }
+        Text("In der Bibliothek gespeichert", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "${bereich.text} › Neu" + (e.kategorie.takeIf { it.isNotBlank() }?.let { ", Kategorie $it" }.orEmpty()),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Farben.TextLeise,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = umstellen) {
+                Text(if (bereich == Bereich.Videos) "Doch unter Lesen" else "Doch unter Videos", color = Farben.Tinte)
+            }
+            Button(onClick = fertig, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte)) { Text("Fertig") }
         }
     }
 }

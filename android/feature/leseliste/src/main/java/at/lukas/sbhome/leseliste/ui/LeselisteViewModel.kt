@@ -10,6 +10,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import at.lukas.sbhome.leseliste.Artikel
+import at.lukas.sbhome.leseliste.Bereich
 import at.lukas.sbhome.leseliste.ArtikelInfo
 import at.lukas.sbhome.leseliste.ArtikelAufbereitung
 import at.lukas.sbhome.leseliste.ArtikelLeser
@@ -56,6 +57,8 @@ data class LeseZustand(
     val notizen: Map<String, Notiz> = emptyMap(),
     val abgleich: Abgleich = Abgleich.Ruhe,
     val wartend: Int = 0,
+    /** Lesen oder Videos, gemerkt am Handy. */
+    val bereich: Bereich = Bereich.Lesen,
     val status: Status = Status.Neu,
     val kategorie: String? = null,
     val sortierung: Sortierung = Sortierung.Standard,
@@ -76,12 +79,17 @@ data class LeseZustand(
     val artikel: ArtikelZustand = ArtikelZustand.Laedt,
     val dunkel: Boolean = false,
     val schriftgroesse: Int = 18,
+    /** Video, das gerade außerhalb geöffnet wurde: Zurück in der App kommt die Frage „Fertig geschaut?“. */
+    val fertigFrage: String? = null,
+    /** Notiz zu einem Video offen: nach „Fertig geschaut“ oder über das Menü. */
+    val videoNotiz: String? = null,
 )
 
 /** Hinweis nach einer Sammeländerung, mit dem alten Stand zum Zurücknehmen. */
 data class Rueckgaengig(val text: String, val vorher: List<Eintrag>)
 
 private const val SORTIERUNG = "lese_sortierung"
+private const val BEREICH = "lese_bereich"
 const val KATEGORIEN_LISTE = "lese_kategorien"
 const val KATEGORIEN_UMBENANNT = "lese_kategorien_umbenannt"
 
@@ -90,6 +98,8 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     private val speicher = LeseSpeicher.von(app)
     private val dienst = PocketBaseDienst()
     private val leser = ArtikelLeser()
+
+    private var bereichGewaehlt = false
 
     private val _zustand = MutableStateFlow(LeseZustand())
     val zustand: StateFlow<LeseZustand> = _zustand
@@ -100,7 +110,15 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
             val dunkel = speicher.meta("lese_dunkel") == "1"
             val groesse = speicher.meta("lese_groesse")?.toIntOrNull() ?: 18
             val sortierung = Sortierung.entries.firstOrNull { it.name == speicher.meta(SORTIERUNG) } ?: Sortierung.Standard
-            _zustand.update { it.copy(profil = zugang?.profil, kontoGeprueft = true, dunkel = dunkel, schriftgroesse = groesse, sortierung = sortierung) }
+            val gemerkt = Bereich.entries.firstOrNull { it.name == speicher.meta(BEREICH) } ?: Bereich.Lesen
+            _zustand.update {
+                // Hat ein Ziel von außen (Heute-Karte) den Bereich schon gewählt, gilt das.
+                val bereich = if (bereichGewaehlt) it.bereich else gemerkt
+                it.copy(
+                    profil = zugang?.profil, kontoGeprueft = true, dunkel = dunkel, schriftgroesse = groesse, sortierung = sortierung,
+                    bereich = bereich, status = if (it.status in bereich.reiter) it.status else Status.Neu,
+                )
+            }
             if (zugang != null) {
                 LesePlaner.einrichten(getApplication())
                 abgleichen()
@@ -169,6 +187,20 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reiter(status: Status) = _zustand.update { it.copy(status = status, auswahl = null) }
 
+    /** Lesen oder Videos zeigen. Reiter, Kategorie und Auswahl beginnen neu. */
+    fun bereich(b: Bereich) {
+        bereichGewaehlt = true
+        if (b == _zustand.value.bereich) return
+        _zustand.update { it.copy(bereich = b, status = Status.Neu, kategorie = null, auswahl = null) }
+        viewModelScope.launch { speicher.metaSetzen(BEREICH, b.name) }
+    }
+
+    /** Ziel von außen, etwa die Heute-Karte: Wiedervorlage gibt es nur unter Lesen. */
+    fun zeigeWiedervorlage() {
+        bereich(Bereich.Lesen)
+        reiter(Status.Wiedervorlage)
+    }
+
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie, auswahl = null) }
 
     fun sucheOeffnen() = _zustand.update { it.copy(suche = "", artikelTreffer = emptySet()) }
@@ -196,6 +228,28 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun kategorieAendern(e: Eintrag, kategorie: String) = gespeichertUndBald(e.copy(kategorie = kategorie))
+
+    /** In den anderen Bereich (Lesen ↔ Videos). */
+    fun verschieben(e: Eintrag, ziel: Bereich) = gespeichertUndBald(LeseLogik.verschieben(e, ziel))
+
+    // ---------- Videos ----------
+
+    /** Video außerhalb öffnen: Es gilt als angefangen, und zurück in der App kommt die Frage „Fertig geschaut?“. */
+    fun videoGeoeffnet(e: Eintrag) {
+        val neu = LeseLogik.beimOeffnen(e)
+        if (neu != e) gespeichertUndBald(neu)
+        if (LeseLogik.anzeigeStatus(neu) != Status.Gesehen.text) _zustand.update { it.copy(fertigFrage = e.id) }
+    }
+
+    fun fertigFrageWeg() = _zustand.update { it.copy(fertigFrage = null) }
+
+    /** „Fertig geschaut“: nach „Gesehen“ und eine Notiz anbieten. */
+    fun fertigGeschaut(e: Eintrag) {
+        _zustand.update { it.copy(fertigFrage = null, videoNotiz = e.id) }
+        gespeichertUndBald(e.copy(status = Status.Gesehen.text, wiedervorlage = ""))
+    }
+
+    fun videoNotiz(id: String?) = _zustand.update { it.copy(videoNotiz = id) }
 
     fun loeschen(e: Eintrag) {
         if (_zustand.value.offenerEintrag == e.id) lesenSchliessen()
@@ -226,6 +280,7 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun auswahlStatus(neu: Status, wann: Wann? = null) {
+        if (neu !in _zustand.value.bereich.reiter) return
         val tag = if (neu == Status.Wiedervorlage) LeseLogik.pbDatum(LeseLogik.wiedervorlageAm(LocalDate.now(), wann ?: Wann.Woche)) else ""
         val n = gewaehlt().size
         sammelAendern("${LeseLogik.anzahlText(n)} nach „${neu.text}“ verschoben.") { it.copy(status = neu.text, wiedervorlage = tag) }
@@ -357,6 +412,7 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun notizSpeichern(eintrag: String, zitate: List<String>, gedanke: String) {
         val alt = _zustand.value.notizen[eintrag]
+        if (alt == null && zitate.isEmpty() && gedanke.isBlank()) return // nichts zu merken
         val n = alt?.copy(zitate = zitate, gedanke = gedanke)
             ?: Notiz(id = LeseLogik.neueId(), eintrag = eintrag, zitate = zitate, gedanke = gedanke, neu = true)
         viewModelScope.launch {

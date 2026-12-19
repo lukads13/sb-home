@@ -1,0 +1,3 @@
+Die Leseliste heißt jetzt Bibliothek und hat zwei Bereiche: Lesen und Videos, oben umschaltbar. Videos haben die Reiter Neu, Angefangen, Weiterverwenden und Gesehen.
+Ein geöffnetes Video gilt als angefangen; zurück in der App fragt sie „Fertig geschaut?“ und bietet danach eine Notiz an. Im Menü: Link kopieren, Zurück auf Neu, in den anderen Bereich verschieben.
+„Teilen → Bibliothek“ erkennt Videos (YouTube, Instagram-Reels, TED, Vimeo) an der Adresse; auf der Karte danach lässt es sich mit „Doch unter Lesen/Videos“ umstellen.

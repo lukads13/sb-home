@@ -227,4 +227,72 @@ class LeseLogikTest {
         assertEquals(null, LeseLogik.leseHinweis(ArtikelInfo(0, 0f)))
         assertEquals(null, LeseLogik.leseHinweis(null))
     }
+
+    private fun video(id: String, status: String = "Neu") = e(id, status).copy(art = "Video", url = "https://www.youtube.com/watch?v=$id")
+
+    @Test
+    fun videosErkennenAnDerAdresse() {
+        assertTrue(LeseLogik.istVideo("https://www.youtube.com/watch?v=abc"))
+        assertTrue(LeseLogik.istVideo("https://youtu.be/abc"))
+        assertTrue(LeseLogik.istVideo("https://m.youtube.com/shorts/abc"))
+        assertTrue(LeseLogik.istVideo("https://vimeo.com/123"))
+        assertTrue(LeseLogik.istVideo("https://www.ted.com/talks/brene_brown_the_power_of_vulnerability"))
+        assertTrue(LeseLogik.istVideo("https://www.instagram.com/reel/C1abc/"))
+        assertTrue(LeseLogik.istVideo("https://www.instagram.com/reels/C1abc/"))
+        assertTrue(!LeseLogik.istVideo("https://www.instagram.com/p/C1abc/"))
+        assertTrue(!LeseLogik.istVideo("https://www.ted.com/about"))
+        assertTrue(!LeseLogik.istVideo("https://www.derstandard.at/story/123"))
+    }
+
+    @Test
+    fun bereicheTrennenLesenUndVideos() {
+        val liste = listOf(e("1"), e("2", status = "Gelesen"), video("3"), video("4", status = "Angefangen"), video("5", status = "Gelesen"))
+        assertEquals(listOf("1"), LeseLogik.filtern(liste, Status.Neu, null).map { it.id })
+        assertEquals(listOf("3"), LeseLogik.filtern(liste, Status.Neu, null, bereich = Bereich.Videos).map { it.id })
+        // Altes Video mit „Gelesen“ steht unter „Gesehen“.
+        assertEquals(listOf("5"), LeseLogik.filtern(liste, Status.Gesehen, null, bereich = Bereich.Videos).map { it.id })
+        val v = LeseLogik.anzahlJeStatus(liste, null, Bereich.Videos)
+        assertEquals(listOf(Status.Neu, Status.Angefangen, Status.Weiterverwenden, Status.Gesehen), v.keys.toList())
+        assertEquals(1, v[Status.Angefangen])
+        assertEquals(1, v[Status.Gesehen])
+        assertEquals(1, LeseLogik.anzahlJeStatus(liste, null)[Status.Gelesen])
+        // Suche: ohne Bereich überall, sonst nur im Bereich.
+        assertEquals(5, LeseLogik.suchen(liste, emptyMap(), emptySet(), "T").size)
+        assertEquals(3, LeseLogik.suchen(liste, emptyMap(), emptySet(), "T", bereich = Bereich.Videos).size)
+    }
+
+    @Test
+    fun verschiebenRechnetDenStatusUm() {
+        val w = e("1", status = "Wiedervorlage").copy(wiedervorlage = "2026-12-20 00:00:00.000Z")
+        val alsVideo = LeseLogik.verschieben(w, Bereich.Videos)
+        assertEquals("Video", alsVideo.art)
+        assertEquals("Neu", alsVideo.status)
+        assertEquals("", alsVideo.wiedervorlage)
+        assertEquals("Gesehen", LeseLogik.verschieben(e("2", status = "Gelesen"), Bereich.Videos).status)
+        assertEquals("Weiterverwenden", LeseLogik.verschieben(e("3", status = "Weiterverwenden"), Bereich.Videos).status)
+        val zurueck = LeseLogik.verschieben(video("4", status = "Angefangen"), Bereich.Lesen)
+        assertEquals("Artikel", zurueck.art)
+        assertEquals("Neu", zurueck.status)
+        assertEquals("Gelesen", LeseLogik.verschieben(video("5", status = "Gesehen"), Bereich.Lesen).status)
+        // Gleicher Bereich: nichts ändert sich.
+        val gleich = e("6")
+        assertEquals(gleich, LeseLogik.verschieben(gleich, Bereich.Lesen))
+    }
+
+    @Test
+    fun oeffnenMachtVideosAngefangen() {
+        assertEquals("Angefangen", LeseLogik.beimOeffnen(video("1")).status)
+        assertEquals("Gesehen", LeseLogik.beimOeffnen(video("2", status = "Gesehen")).status)
+        assertEquals("Weiterverwenden", LeseLogik.beimOeffnen(video("3", status = "Weiterverwenden")).status)
+        assertEquals("Neu", LeseLogik.beimOeffnen(e("4")).status) // Artikel bleiben, wie sie sind
+    }
+
+    @Test
+    fun videosHabenKeineWiedervorlage() {
+        val heute = LocalDate.of(2026, 12, 18)
+        val alt = video("1", status = "Wiedervorlage").copy(wiedervorlage = "2026-12-01 00:00:00.000Z")
+        val artikel = e("2", status = "Wiedervorlage").copy(wiedervorlage = "2026-12-01 00:00:00.000Z")
+        assertEquals(listOf("2"), LeseLogik.faellig(listOf(alt, artikel), heute).map { it.id })
+        assertEquals("Neu", LeseLogik.anzeigeStatus(alt))
+    }
 }

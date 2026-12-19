@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.lukas.sbhome.leseliste.ArtikelInfo
+import at.lukas.sbhome.leseliste.Bereich
 import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.Notiz
@@ -97,8 +98,10 @@ import at.lukas.sbhome.leseliste.Wann
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 
-/** Das Modul Leseliste: Anmeldung beim ersten Mal, danach Liste, Leseansicht und Notizen. */
+/** Das Modul Bibliothek: Anmeldung beim ersten Mal, danach Lesen und Videos, Leseansicht und Notizen. */
 @Composable
 fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Unit) {
     val z = vm.zustand.collectAsStateWithLifecycle().value
@@ -119,8 +122,8 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
         when {
             z.auswahl != null -> AuswahlKopf(
                 anzahl = z.auswahl.size,
-                alleGewaehlt = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung).let { l -> l.isNotEmpty() && z.auswahl.containsAll(l.map { it.id }) },
-                alle = { vm.auswahlAlle(LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung).map { it.id }) },
+                alleGewaehlt = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung, z.bereich).let { l -> l.isNotEmpty() && z.auswahl.containsAll(l.map { it.id }) },
+                alle = { vm.auswahlAlle(LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung, z.bereich).map { it.id }) },
                 schliessen = vm::auswahlEnde,
             )
             z.suche != null -> SuchKopf(z.suche, vm::suchen, vm::sucheSchliessen)
@@ -140,6 +143,48 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
             z.rueckgaengig?.let { r ->
                 RueckgaengigHinweis(r.text, vm::rueckgaengig, vm::hinweisWeg, Modifier.align(Alignment.BottomCenter))
             }
+            val frage = z.fertigFrage?.let { id -> z.eintraege.firstOrNull { it.id == id } }
+            if (frage != null && z.rueckgaengig == null) {
+                FertigFrage(frage, ja = { vm.fertigGeschaut(frage) }, nein = vm::fertigFrageWeg, modifier = Modifier.align(Alignment.BottomCenter))
+            }
+        }
+    }
+    z.videoNotiz?.let { id -> z.eintraege.firstOrNull { it.id == id } }?.let { e ->
+        val context = LocalContext.current
+        NotizBearbeiten(
+            e = e,
+            notiz = z.notizen[e.id],
+            video = true,
+            speichern = { zitate, gedanke -> vm.notizSpeichern(e.id, zitate, gedanke) },
+            teilen = { n -> teilen(context, LeseLogik.alsMarkdown(e, n)) },
+            schliessen = { vm.videoNotiz(null) },
+        )
+    }
+}
+
+/** Nach einem Video außerhalb der App: einmal fragen, ob es fertig ist. */
+@Composable
+private fun FertigFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .padding(12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Farben.Tinte)
+            .padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp),
+    ) {
+        Text("Fertig geschaut?", color = Farben.Weiss, style = MaterialTheme.typography.titleMedium)
+        Text(
+            LeseLogik.anzeigeTitel(e),
+            color = Farben.TinteGedaempft,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp, end = 8.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = nein) { Text("Noch nicht", color = Farben.TinteGedaempft) }
+            TextButton(onClick = ja) { Text("Ja, fertig", color = Color(0xFFE7B8E1)) }
         }
     }
 }
@@ -201,7 +246,7 @@ private fun LeseKopf(
 ) {
     val notizen = z.ansicht == LeseAnsichtArt.Notizen
     Kopf(
-        titel = if (notizen) "Notizen" else "Leseliste",
+        titel = if (notizen) "Notizen" else "Bibliothek",
         unter = if (z.profil != null && z.eintraege.isNotEmpty()) "${z.eintraege.size} Einträge von ${z.profil.anzeige}" else null,
         zurueck = { if (notizen) ansicht(LeseAnsichtArt.Liste) else zurueck() },
         menue = if (z.profil != null && !notizen) {
@@ -291,7 +336,7 @@ private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
     }
     if (frage.isBlank()) {
         Text(
-            "Gesucht wird in allen Reitern: Titel, Quelle, Adresse, Kategorie, deine Notizen und gespeicherte Artikel.",
+            "Gesucht wird unter Lesen und Videos in allen Reitern: Titel, Quelle, Adresse, Kategorie, deine Notizen und gespeicherte Artikel.",
             style = MaterialTheme.typography.bodyLarge, color = Farben.TextLeise, modifier = Modifier.padding(20.dp),
         )
         return
@@ -315,6 +360,7 @@ private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
                 status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.statusAendern(e, s, wann) },
                 kategorieAendern = { kategorieFuer = e },
                 loeschen = { loeschenFuer = e },
+                aktionen = zeilenAktionen(e, vm),
                 zusatz = trefferHinweis(t),
             )
             HorizontalDivider(color = Farben.Linie, modifier = Modifier.padding(start = 20.dp))
@@ -323,7 +369,7 @@ private fun SuchListe(z: LeseZustand, vm: LeselisteViewModel) {
 }
 
 private fun trefferHinweis(t: Treffer): String = buildString {
-    append("in „").append(t.eintrag.status).append("“")
+    append("in „").append(LeseLogik.bereichVon(t.eintrag).text).append(" › ").append(LeseLogik.anzeigeStatus(t.eintrag)).append("“")
     if (t.imArtikel) append(", Treffer im Artikel")
     t.notizAusschnitt?.let { append("\nNotiz: ").append(it) }
 }
@@ -333,7 +379,7 @@ private fun LoeschenFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit) {
     AlertDialog(
         onDismissRequest = nein,
         title = { Text("Eintrag löschen?") },
-        text = { Text("„${LeseLogik.anzeigeTitel(e)}“ verschwindet aus der Leseliste, am Handy und am Heimserver, mit seiner Notiz.") },
+        text = { Text("„${LeseLogik.anzeigeTitel(e)}“ verschwindet aus der Bibliothek, am Handy und am Heimserver, mit seiner Notiz.") },
         confirmButton = { TextButton(onClick = ja) { Text("Löschen") } },
         dismissButton = { TextButton(onClick = nein) { Text("Abbrechen") } },
     )
@@ -343,7 +389,7 @@ private fun LoeschenFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit) {
 private fun AbmeldenFrage(wartend: Int, ja: () -> Unit, nein: () -> Unit) {
     AlertDialog(
         onDismissRequest = nein,
-        title = { Text("Von der Leseliste abmelden?") },
+        title = { Text("Von der Bibliothek abmelden?") },
         text = {
             Text(
                 if (wartend > 0) "$wartend Änderungen sind noch nicht beim Heimserver und gehen dabei verloren. Die Liste am Handy wird geleert."
@@ -378,7 +424,7 @@ private fun Anmeldung(z: LeseZustand, anmelden: (Profil, String) -> Unit) {
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Wessen Handy ist das?", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Die Leseliste liegt am Heimserver und als Kopie am Handy. Gib das Passwort deines Profils einmal ein, die App merkt es sich verschlüsselt.",
+            "Die Bibliothek liegt am Heimserver und als Kopie am Handy. Gib das Passwort deines Profils einmal ein, die App merkt es sich verschlüsselt.",
             style = MaterialTheme.typography.bodyLarge,
             color = Farben.TextLeise,
         )
@@ -416,10 +462,36 @@ private fun rememberErinnerungsErlaubnis(): () -> Unit {
     }
 }
 
+/** Auswahl oben in der Liste: Lesen oder Videos, mit der Anzahl je Bereich. */
+@Composable
+private fun BereichWahl(z: LeseZustand, waehlen: (Bereich) -> Unit) {
+    var offen by remember { mutableStateOf(false) }
+    val anzahl = z.eintraege.groupingBy { LeseLogik.bereichVon(it) }.eachCount()
+    Box(Modifier.padding(start = 8.dp, top = 4.dp)) {
+        TextButton(onClick = { offen = true }) {
+            Text(z.bereich.text, style = MaterialTheme.typography.titleLarge, color = Farben.Tinte)
+            Icon(Symbole.Runter, contentDescription = "Bereich wählen", tint = Farben.Tinte, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        }
+        DropdownMenu(expanded = offen, onDismissRequest = { offen = false }) {
+            Bereich.entries.forEach { b ->
+                DropdownMenuItem(
+                    text = {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(b.text, fontWeight = if (b == z.bereich) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                            Text("${anzahl[b] ?: 0}", color = Farben.TextLeise, modifier = Modifier.padding(start = 24.dp))
+                        }
+                    },
+                    onClick = { offen = false; waehlen(b) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
-    val anzahl = LeseLogik.anzahlJeStatus(z.eintraege, z.kategorie)
-    val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung)
+    val anzahl = LeseLogik.anzahlJeStatus(z.eintraege, z.kategorie, z.bereich)
+    val sichtbar = LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung, z.bereich)
     val erlaubnis = rememberErinnerungsErlaubnis()
     var kategorieFuer by remember { mutableStateOf<Eintrag?>(null) }
     var loeschenFuer by remember { mutableStateOf<Eintrag?>(null) }
@@ -427,8 +499,9 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
         LoeschenFrage(e, ja = { loeschenFuer = null; vm.loeschen(e) }, nein = { loeschenFuer = null })
     }
 
-    PrimaryTabRow(selectedTabIndex = z.status.ordinal, containerColor = Farben.Weiss, contentColor = Farben.Tinte) {
-        Status.entries.forEach { s ->
+    BereichWahl(z, vm::bereich)
+    PrimaryTabRow(selectedTabIndex = z.bereich.reiter.indexOf(z.status).coerceAtLeast(0), containerColor = Farben.Weiss, contentColor = Farben.Tinte) {
+        z.bereich.reiter.forEach { s ->
             Tab(
                 selected = s == z.status,
                 onClick = { vm.reiter(s) },
@@ -465,7 +538,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
         KategorieAuswahl(
             kategorien = z.kategorien,
             titel = "Kategorie zeigen",
-            eintraege = z.eintraege.filter { it.status == z.status.text },
+            eintraege = z.eintraege.filter { LeseLogik.bereichVon(it) == z.bereich && LeseLogik.anzeigeStatus(it) == z.status.text },
             mitAlle = true,
             gewaehlt = z.kategorie,
             waehlen = { vm.kategorie(it); auswahlOffen = false },
@@ -486,8 +559,11 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     HorizontalDivider(color = Farben.Linie)
     if (sichtbar.isEmpty()) {
         Text(
-            if (z.status == Status.Neu) "Alles gesichtet. Neue Links kommen über „Teilen → Leseliste“ aus jeder App dazu."
-            else "Hier liegt gerade nichts.",
+            when {
+                z.status != Status.Neu -> "Hier liegt gerade nichts."
+                z.bereich == Bereich.Videos -> "Alles gesichtet. Neue Videos kommen über „Teilen → Bibliothek“ aus YouTube, Instagram und anderen Apps dazu."
+                else -> "Alles gesichtet. Neue Links kommen über „Teilen → Bibliothek“ aus jeder App dazu."
+            },
             style = MaterialTheme.typography.bodyLarge,
             color = Farben.TextLeise,
             modifier = Modifier.padding(20.dp),
@@ -506,6 +582,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
                 },
                 kategorieAendern = { kategorieFuer = e },
                 loeschen = { loeschenFuer = e },
+                aktionen = zeilenAktionen(e, vm),
                 gewaehlt = z.auswahl?.let { e.id in it },
                 umschalten = { vm.auswahlUmschalten(e.id) },
                 auswahlStarten = { vm.auswahlStarten(e.id) },
@@ -516,8 +593,9 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     if (z.auswahl != null) {
         AuswahlLeiste(
             anzahl = z.auswahl.size,
+            bereich = z.bereich,
             kategorien = z.kategorien,
-            gelesen = { vm.auswahlStatus(Status.Gelesen) },
+            fertig = { vm.auswahlStatus(z.bereich.fertig) },
             status = { s, wann -> if (s == Status.Wiedervorlage) erlaubnis(); vm.auswahlStatus(s, wann) },
             kategorie = vm::auswahlKategorie,
             loeschen = vm::auswahlLoeschen,
@@ -525,13 +603,14 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     }
 }
 
-/** Leiste unten in der Mehrfachauswahl: Gelesen, Status, Kategorie, Löschen. */
+/** Leiste unten in der Mehrfachauswahl: Gelesen bzw. Gesehen, Status, Kategorie, Löschen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AuswahlLeiste(
     anzahl: Int,
+    bereich: Bereich,
     kategorien: List<String>,
-    gelesen: () -> Unit,
+    fertig: () -> Unit,
     status: (Status, Wann?) -> Unit,
     kategorie: (String) -> Unit,
     loeschen: () -> Unit,
@@ -542,7 +621,7 @@ private fun AuswahlLeiste(
     HorizontalDivider(color = Farben.Linie)
     Row(Modifier.fillMaxWidth().background(Farben.Weiss).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
         listOf<Pair<String, () -> Unit>>(
-            "Gelesen" to gelesen,
+            bereich.fertig.text to fertig,
             "Status" to { blatt = "status" },
             "Kategorie" to { blatt = "kategorie" },
             "Löschen" to { loeschenFragen = true },
@@ -575,9 +654,10 @@ private fun AuswahlLeiste(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             )
-            val zeilen = listOf<Pair<String, () -> Unit>>("Neu" to { status(Status.Neu, null) }) +
-                Wann.entries.map { w -> "Wiedervorlage: ${w.text}" to { status(Status.Wiedervorlage, w) } } +
-                listOf("Weiterverwenden" to { status(Status.Weiterverwenden, null) }, "Gelesen" to { status(Status.Gelesen, null) })
+            val zeilen = bereich.reiter.flatMap<Status, Pair<String, () -> Unit>> { s ->
+                if (s == Status.Wiedervorlage) Wann.entries.map { w -> "Wiedervorlage: ${w.text}" to { status(Status.Wiedervorlage, w) } }
+                else listOf(s.text to { status(s, null) })
+            }
             Column(Modifier.padding(bottom = 24.dp)) {
                 zeilen.forEach { (text, aktion) ->
                     Text(
@@ -626,6 +706,21 @@ private fun KategorieAuswahl(
     }
 }
 
+/** Was eine Zeile zusätzlich zum Status kann: Video öffnen, fertig melden, Notiz, Bereich wechseln. */
+private class ZeilenAktionen(
+    val videoGeoeffnet: () -> Unit,
+    val fertigGeschaut: () -> Unit,
+    val notiz: () -> Unit,
+    val verschieben: (Bereich) -> Unit,
+)
+
+private fun zeilenAktionen(e: Eintrag, vm: LeselisteViewModel) = ZeilenAktionen(
+    videoGeoeffnet = { vm.videoGeoeffnet(e) },
+    fertigGeschaut = { vm.fertigGeschaut(e) },
+    notiz = { vm.videoNotiz(e.id) },
+    verschieben = { b -> vm.verschieben(e, b) },
+)
+
 private fun unterzeileMitStand(e: Eintrag): String {
     val teile = mutableListOf(LeseLogik.unterzeile(e))
     if (e.status == Status.Wiedervorlage.text && e.wiedervorlage.isNotBlank()) teile += "wieder am ${LeseLogik.datumText(e.wiedervorlage)}"
@@ -642,6 +737,7 @@ private fun EintragZeile(
     status: (Status, Wann?) -> Unit,
     kategorieAendern: () -> Unit,
     loeschen: () -> Unit,
+    aktionen: ZeilenAktionen,
     zusatz: String? = null,
     info: ArtikelInfo? = null,
     /** null = keine Auswahl, sonst ob dieser Eintrag gewählt ist. */
@@ -650,8 +746,11 @@ private fun EintragZeile(
     auswahlStarten: (() -> Unit)? = null,
 ) {
     val uri = LocalUriHandler.current
+    val zwischenablage = LocalClipboardManager.current
     var menu by remember { mutableStateOf(false) }
-    val video = LeseLogik.istVideo(e.url)
+    val video = LeseLogik.bereichVon(e) == Bereich.Videos
+    val stand = LeseLogik.anzeigeStatus(e)
+    val videoOeffnen = { runCatching { uri.openUri(e.url) }; aktionen.videoGeoeffnet() }
     Box {
         Row(
             Modifier
@@ -661,7 +760,9 @@ private fun EintragZeile(
                     onClick = {
                         when {
                             gewaehlt != null -> umschalten()
-                            video -> runCatching { uri.openUri(e.url) }
+                            video -> videoOeffnen()
+                            // Ein Link, der eigentlich ein Video ist, öffnet weiter außerhalb.
+                            LeseLogik.istVideo(e.url) -> runCatching { uri.openUri(e.url) }
                             else -> lesen()
                         }
                     },
@@ -720,16 +821,30 @@ private fun EintragZeile(
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (!video) DropdownMenuItem(text = { Text("Lesen") }, onClick = { menu = false; lesen() })
-            DropdownMenuItem(text = { Text("Original öffnen") }, onClick = { menu = false; runCatching { uri.openUri(e.url) } })
+            if (video) {
+                DropdownMenuItem(text = { Text("Ansehen") }, onClick = { menu = false; videoOeffnen() })
+                DropdownMenuItem(text = { Text("Link kopieren") }, onClick = { menu = false; zwischenablage.setText(AnnotatedString(e.url)) })
+                DropdownMenuItem(text = { Text("Notiz") }, onClick = { menu = false; aktionen.notiz() })
+            } else {
+                DropdownMenuItem(text = { Text("Lesen") }, onClick = { menu = false; lesen() })
+                DropdownMenuItem(text = { Text("Original öffnen") }, onClick = { menu = false; runCatching { uri.openUri(e.url) } })
+            }
             DropdownMenuItem(text = { Text("Kategorie ändern") }, onClick = { menu = false; kategorieAendern() })
             HorizontalDivider(color = Farben.Linie)
-            if (e.status != Status.Neu.text) DropdownMenuItem(text = { Text("Nach „Neu“") }, onClick = { menu = false; status(Status.Neu, null) })
-            Wann.entries.forEach { w ->
-                DropdownMenuItem(text = { Text("Wiedervorlage: ${w.text}") }, onClick = { menu = false; status(Status.Wiedervorlage, w) })
+            if (video) {
+                if (stand != Status.Neu.text) DropdownMenuItem(text = { Text("Zurück auf „Neu“") }, onClick = { menu = false; status(Status.Neu, null) })
+                if (stand != Status.Gesehen.text) DropdownMenuItem(text = { Text("Fertig geschaut") }, onClick = { menu = false; aktionen.fertigGeschaut() })
+                if (stand != Status.Weiterverwenden.text) DropdownMenuItem(text = { Text("Nach „Weiterverwenden“") }, onClick = { menu = false; status(Status.Weiterverwenden, null) })
+                DropdownMenuItem(text = { Text("Zu „Lesen“ verschieben") }, onClick = { menu = false; aktionen.verschieben(Bereich.Lesen) })
+            } else {
+                if (stand != Status.Neu.text) DropdownMenuItem(text = { Text("Nach „Neu“") }, onClick = { menu = false; status(Status.Neu, null) })
+                Wann.entries.forEach { w ->
+                    DropdownMenuItem(text = { Text("Wiedervorlage: ${w.text}") }, onClick = { menu = false; status(Status.Wiedervorlage, w) })
+                }
+                if (stand != Status.Weiterverwenden.text) DropdownMenuItem(text = { Text("Nach „Weiterverwenden“") }, onClick = { menu = false; status(Status.Weiterverwenden, null) })
+                if (stand != Status.Gelesen.text) DropdownMenuItem(text = { Text("Nach „Gelesen“") }, onClick = { menu = false; status(Status.Gelesen, null) })
+                DropdownMenuItem(text = { Text("Zu „Videos“ verschieben") }, onClick = { menu = false; aktionen.verschieben(Bereich.Videos) })
             }
-            if (e.status != Status.Weiterverwenden.text) DropdownMenuItem(text = { Text("Nach „Weiterverwenden“") }, onClick = { menu = false; status(Status.Weiterverwenden, null) })
-            if (e.status != Status.Gelesen.text) DropdownMenuItem(text = { Text("Nach „Gelesen“") }, onClick = { menu = false; status(Status.Gelesen, null) })
             HorizontalDivider(color = Farben.Linie)
             DropdownMenuItem(text = { Text("Löschen") }, onClick = { menu = false; loeschen() })
         }
@@ -838,16 +953,20 @@ private fun NotizBearbeiten(
     speichern: (List<String>, String) -> Unit,
     teilen: (Notiz) -> Unit,
     schliessen: () -> Unit,
+    /** Video: nur freier Text, ohne Hinweis aufs Markieren. */
+    video: Boolean = false,
 ) {
     var zitate by remember { mutableStateOf(notiz?.zitate.orEmpty()) }
     var gedanke by remember { mutableStateOf(notiz?.gedanke.orEmpty()) }
     ModalBottomSheet(onDismissRequest = { speichern(zitate, gedanke); schliessen() }, containerColor = Farben.Weiss) {
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Text("Notiz für später", style = MaterialTheme.typography.titleLarge)
+                Text(if (video) "Notiz dazu?" else "Notiz für später", style = MaterialTheme.typography.titleLarge)
                 Text(LeseLogik.anzeigeTitel(e), style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (zitate.isEmpty()) {
+            if (video) {
+                item { Text("Landet bei den Notizen, zusammen mit denen aus dem Lesen.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise) }
+            } else if (zitate.isEmpty()) {
                 item { Text("Noch keine markierten Stellen. Drück in der Leseansicht lange auf einen Absatz, pass die Auswahl mit den Griffen an und tipp auf „Markieren“.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise) }
             }
             items(zitate) { z ->
@@ -860,7 +979,7 @@ private fun NotizBearbeiten(
                 OutlinedTextField(
                     value = gedanke,
                     onValueChange = { gedanke = it },
-                    label = { Text("Eigene Gedanken") },
+                    label = { Text(if (video) "Was nimmst du mit?" else "Eigene Gedanken") },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -871,7 +990,9 @@ private fun NotizBearbeiten(
                         onClick = { speichern(zitate, gedanke); schliessen() },
                         colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte),
                     ) { Text("Speichern") }
-                    OutlinedButton(onClick = {
+                    if (video && notiz == null) {
+                        TextButton(onClick = schliessen) { Text("Überspringen", color = Farben.Tinte) }
+                    } else OutlinedButton(onClick = {
                         speichern(zitate, gedanke)
                         teilen(Notiz(id = notiz?.id ?: "", eintrag = e.id, zitate = zitate, gedanke = gedanke))
                     }) { Text("Als Markdown teilen", color = Farben.Tinte) }
@@ -900,7 +1021,8 @@ private fun NotizenSeite(z: LeseZustand, vm: LeselisteViewModel) {
     }
     LazyColumn(Modifier.fillMaxSize()) {
         items(mitNotiz, key = { it.second.id }) { (e, n) ->
-            Column(Modifier.fillMaxWidth().clickable { vm.lesen(e) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
+            val video = LeseLogik.bereichVon(e) == Bereich.Videos
+            Column(Modifier.fillMaxWidth().clickable { if (video) vm.videoNotiz(e.id) else vm.lesen(e) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(LeseLogik.anzeigeTitel(e), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 n.zitate.firstOrNull()?.let {
                     Text("„$it“", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -910,7 +1032,7 @@ private fun NotizenSeite(z: LeseZustand, vm: LeselisteViewModel) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (n.zitate.size == 1) "1 markierte Stelle" else "${n.zitate.size} markierte Stellen",
+                        if (video) "Video" else if (n.zitate.size == 1) "1 markierte Stelle" else "${n.zitate.size} markierte Stellen",
                         style = MaterialTheme.typography.bodySmall,
                         color = Farben.TextLeise,
                         modifier = Modifier.weight(1f),

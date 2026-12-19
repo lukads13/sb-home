@@ -78,7 +78,7 @@ fun erinnern(context: Context, faellig: List<Eintrag>) {
         android.os.Build.VERSION.SDK_INT >= 33
     ) return
     val nm = context.getSystemService(NotificationManager::class.java)
-    nm.createNotificationChannel(NotificationChannel(KANAL, "Leseliste: Wiedervorlage", NotificationManager.IMPORTANCE_DEFAULT))
+    nm.createNotificationChannel(NotificationChannel(KANAL, "Bibliothek: Wiedervorlage", NotificationManager.IMPORTANCE_DEFAULT))
     val oeffnen = PendingIntent.getActivity(
         context,
         1,
