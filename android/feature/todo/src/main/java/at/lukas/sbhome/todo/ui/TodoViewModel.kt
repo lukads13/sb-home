@@ -46,6 +46,11 @@ data class TodoAnsicht(
     val zuletztErledigt: Aufgabe? = null,
     /** Erledigte Kopie, falls die zuletzt abgehakte Aufgabe wiederkehrend war. */
     val zuletztKopie: String? = null,
+    /** Suche über alle Listen (offeneListe == Sammel.SUCHE). */
+    val suchtext: String = "",
+    val sucheMitErledigten: Boolean = false,
+    /** Liste, aus der die Suche geöffnet wurde; dorthin geht „Zurück“. */
+    val vorSuche: String? = null,
 )
 
 data class TodoZustand(
@@ -111,6 +116,16 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, offeneAufgabe = null, zuletztErledigt = null) }
+
+    fun sucheOeffnen() = ansicht.update {
+        it.copy(offeneListe = Sammel.SUCHE, vorSuche = it.offeneListe, offeneAufgabe = null, zuletztErledigt = null, suchtext = "")
+    }
+
+    fun sucheSchliessen() = ansicht.update { it.copy(offeneListe = it.vorSuche, vorSuche = null, offeneAufgabe = null, zuletztErledigt = null, suchtext = "") }
+
+    fun suchen(text: String) = ansicht.update { it.copy(suchtext = text) }
+
+    fun sucheErledigteUmschalten() = ansicht.update { it.copy(sucheMitErledigten = !it.sucheMitErledigten) }
 
     /** Mein Tag gilt nur für dieses Profil. */
     fun zuMeinTag(aufgabe: String) {

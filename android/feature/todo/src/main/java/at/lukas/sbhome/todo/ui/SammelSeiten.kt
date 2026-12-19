@@ -52,6 +52,7 @@ object Sammel {
     const val MEIN_TAG = "@mein_tag"
     const val WICHTIG = "@wichtig"
     const val GEPLANT = "@geplant"
+    const val SUCHE = "@suche"
 }
 
 private val MONATE = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")

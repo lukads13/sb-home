@@ -1,0 +1,1 @@
+Neu im To-do: Suche über alle Listen (Titel, Schritte und Beschreibung), Erledigte auf Wunsch dazu. Die Lupe sitzt oben in der Übersicht und in jeder Liste.

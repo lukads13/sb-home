@@ -77,7 +77,11 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
     val offen = a.offeneListe?.let { id -> z.stand.listen.firstOrNull { it.id == id } }
     val aufgabe = a.offeneAufgabe?.let { id -> z.stand.aufgaben.firstOrNull { it.id == id } }
     BackHandler(enabled = a.offeneListe != null) {
-        if (a.offeneAufgabe != null) vm.aufgabeOeffnen(null) else vm.listeOeffnen(null)
+        when {
+            a.offeneAufgabe != null -> vm.aufgabeOeffnen(null)
+            a.offeneListe == Sammel.SUCHE -> vm.sucheSchliessen()
+            else -> vm.listeOeffnen(null)
+        }
     }
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
         when {
@@ -90,6 +94,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             a.offeneListe == Sammel.MEIN_TAG -> MeinTagSeite(z, vm)
             a.offeneListe == Sammel.WICHTIG -> WichtigSeite(z, vm)
             a.offeneListe == Sammel.GEPLANT -> GeplantSeite(z, vm)
+            a.offeneListe == Sammel.SUCHE -> SuchSeite(z, vm)
             offen != null -> ListeSeite(z, offen, vm)
             else -> Uebersicht(z, vm, zurueck)
         }
@@ -149,7 +154,9 @@ private fun Uebersicht(z: TodoZustand, vm: TodoViewModel, zurueck: () -> Unit) {
     if (neu) NeueListeDialog(partner(z.ansicht.profil), fertig = { name, geteilt -> neu = false; vm.listeAnlegen(name, geteilt) }, abbrechen = { neu = false })
     val u = TodoLogik.uebersicht(z.stand.listen)
     val offenGesamt = z.stand.aufgaben.count { !it.erledigt }
-    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck)
+    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck) {
+        if (z.stand.aufgaben.isNotEmpty()) SuchKnopf(vm)
+    }
     Leiste(z, vm)
     LazyColumn(Modifier.fillMaxSize()) {
         item { SammelZeilen(z, vm) }
@@ -254,6 +261,7 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
     }
 
     Kopf(l.name, if (l.geteilt) "Geteilt mit $partner · ${offen.size} offen" else "Nur für dich · ${offen.size} offen", { vm.listeOeffnen(null) }) {
+        SuchKnopf(vm)
         Box {
             TextButton(onClick = { menue = true }) { Text("Liste", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
