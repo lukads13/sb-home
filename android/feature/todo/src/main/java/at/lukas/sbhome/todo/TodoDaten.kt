@@ -58,6 +58,8 @@ data class Aufgabe(
     val schritte: List<Schritt> = emptyList(),
     val kopieVon: String? = null,
     val erstelltAm: Instant,
+    /** Zeitpunkt der Erinnerung. In geteilten Listen erinnert jedes Handy selbst (siehe ErinnerLogik.fuerMich). */
+    val erinnerung: Instant? = null,
 )
 
 /** Umwandlung zwischen den Datensätzen am Heimserver (JSON) und den Klassen oben. */
@@ -102,6 +104,7 @@ object TodoJson {
             }.orEmpty(),
             kopieVon = o.text("kopie_von")?.ifBlank { null },
             erstelltAm = o.text("erstellt_am")?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.EPOCH,
+            erinnerung = o.text("erinnerung")?.ifBlank { null }?.let { runCatching { Instant.parse(it) }.getOrNull() },
         )
     }
 
@@ -120,6 +123,7 @@ object TodoJson {
             "schritte" to JsonArray(a.schritte.map { JsonObject(mapOf("text" to JsonPrimitive(it.text), "erledigt" to JsonPrimitive(it.erledigt))) }),
             "kopie_von" to JsonPrimitive(a.kopieVon.orEmpty()),
             "erstellt_am" to JsonPrimitive(a.erstelltAm.toString()),
+            "erinnerung" to JsonPrimitive(a.erinnerung?.toString().orEmpty()),
         ),
     )
 

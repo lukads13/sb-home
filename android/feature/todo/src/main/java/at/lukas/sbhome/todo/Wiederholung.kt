@@ -154,16 +154,30 @@ object WiederholLogik {
      * selbst bleibt offen mit dem nächsten Termin und zurückgesetzten Schritten. Haken zwei Handys
      * offline ab, schicken beide denselben neuen Termin; er wird also nur einmal weitergeschoben.
      */
-    fun abhaken(a: Aufgabe, w: Wiederholung, kopieId: String, jetzt: Instant, heute: LocalDate): Abgehakt {
+    fun abhaken(
+        a: Aufgabe,
+        w: Wiederholung,
+        kopieId: String,
+        jetzt: Instant,
+        heute: LocalDate,
+        zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    ): Abgehakt {
         val kopie = a.copy(
             id = kopieId,
             erledigt = true,
             erledigtAm = jetzt,
             wiederholung = null,
             kopieVon = a.id,
+            erinnerung = null,
         )
+        val neuFaellig = naechster(w, a.faellig, heute)
+        // Die Erinnerung rückt um so viele Tage mit wie der Termin (gleiche Uhrzeit, z. B. „1 Tag vorher, 9:00“).
+        val tage = java.time.temporal.ChronoUnit.DAYS.between(a.faellig ?: heute, neuFaellig)
         val naechste = a.copy(
-            faellig = naechster(w, a.faellig, heute),
+            faellig = neuFaellig,
+            erinnerung = a.erinnerung?.let { e ->
+                e.atZone(zone).plusDays(tage).toInstant()
+            },
             schritte = a.schritte.map { it.copy(erledigt = false) },
             erledigt = false,
             erledigtAm = null,
