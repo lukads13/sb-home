@@ -43,8 +43,9 @@ geänderte Felder, so gewinnt pro Feld die letzte Änderung am Pi. Sammlungen un
 5. `feat/todo-erinnerung` – eigenes Feld „Erinnern“: später heute, morgen, 1 Tag vorher, 1 Woche vorher,
    Datum und Uhrzeit. Benachrichtigung mit „Erledigt“. In geteilten Listen bei beiden, mit Zuständigem nur dort.
 6. `feat/todo-suche` – Suche über alle Listen (Titel, Schritte, Beschreibung), Erledigte zuschaltbar.
-7. `feat/todo-sortieren` – Sortieren je Liste (Erstelldatum, Alphabetisch, Zu Mein Tag hinzugefügt) und
-   Aufgaben in eine andere Liste verschieben.
+7. `feat/todo-sortieren` – Sortieren je Liste (Erstelldatum, Alphabetisch, Zu Mein Tag hinzugefügt; dazu
+   Fälligkeit als bisheriger Standard), am Handy gemerkt, und Aufgaben in eine andere Liste verschieben
+   (lange drücken, „Zuständig“ fällt in eigenen Listen weg).
 
 Antworten von Lukas (18.12.2026) und Mockup-Reihe 2 (Screens 6 bis 10) auf derselben Fläche.
 

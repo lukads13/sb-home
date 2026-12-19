@@ -1,6 +1,7 @@
 package at.lukas.sbhome.todo.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import at.lukas.sbhome.core.daten.FalschesPasswort
@@ -15,6 +16,8 @@ import at.lukas.sbhome.core.daten.Zugang
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
 import at.lukas.sbhome.todo.SammelLogik
+import at.lukas.sbhome.todo.SortierLogik
+import at.lukas.sbhome.todo.Sortierung
 import at.lukas.sbhome.todo.TodoAenderungen
 import at.lukas.sbhome.todo.TodoErinnerung
 import at.lukas.sbhome.todo.TodoLogik
@@ -51,7 +54,14 @@ data class TodoAnsicht(
     val sucheMitErledigten: Boolean = false,
     /** Liste, aus der die Suche geöffnet wurde; dorthin geht „Zurück“. */
     val vorSuche: String? = null,
+    /** Sortierung je Liste (Liste-Id → Art), am Handy gemerkt. */
+    val sortierung: Map<String, Sortierung> = emptyMap(),
+    /** Gerade verschoben, für „Rückgängig“. */
+    val verschoben: Verschiebung? = null,
 )
+
+/** Eine Verschiebung, die sich rückgängig machen lässt. */
+data class Verschiebung(val aufgabe: String, val vonListe: String, val zustaendig: String?, val text: String)
 
 data class TodoZustand(
     val ansicht: TodoAnsicht,
@@ -65,7 +75,10 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
     private val aenderungen = TodoAenderungen(app)
     private val konto = HeimserverKonto(app)
 
-    private val ansicht = MutableStateFlow(TodoAnsicht())
+    private val sortSpeicher = app.getSharedPreferences("todo_sortierung", Context.MODE_PRIVATE)
+    private val ansicht = MutableStateFlow(
+        TodoAnsicht(sortierung = sortSpeicher.all.mapValues { Sortierung.aus(it.value as? String) }),
+    )
 
     val zustand: StateFlow<TodoZustand> = combine(
         ansicht, speicher.stand, HeimserverAbgleich.zustand, Warteschlange.von(app).anzahl,
@@ -115,7 +128,26 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, offeneAufgabe = null, zuletztErledigt = null) }
+    fun listeOeffnen(id: String?) = ansicht.update { it.copy(offeneListe = id, offeneAufgabe = null, zuletztErledigt = null, verschoben = null) }
+
+    fun sortieren(liste: String, art: Sortierung) {
+        sortSpeicher.edit().putString(liste, art.name).apply()
+        ansicht.update { it.copy(sortierung = it.sortierung + (liste to art)) }
+    }
+
+    /** In eine andere Liste; „Zuständig“ fällt weg, wenn das Ziel nicht geteilt ist. */
+    fun verschieben(a: Aufgabe, ziel: Liste) {
+        ansicht.update { it.copy(verschoben = Verschiebung(a.id, a.liste, a.zustaendig, "„${a.titel}“ ist jetzt in „${ziel.name}“"), zuletztErledigt = null) }
+        viewModelScope.launch { aenderungen.aufgabeAendern(a.id) { SortierLogik.verschieben(it, ziel) } }
+    }
+
+    fun verschiebenRueckgaengig() {
+        val v = ansicht.value.verschoben ?: return
+        ansicht.update { it.copy(verschoben = null) }
+        viewModelScope.launch { aenderungen.aufgabeAendern(v.aufgabe) { it.copy(liste = v.vonListe, zustaendig = v.zustaendig) } }
+    }
+
+    fun verschobenWeg() = ansicht.update { it.copy(verschoben = null) }
 
     fun sucheOeffnen() = ansicht.update {
         it.copy(offeneListe = Sammel.SUCHE, vorSuche = it.offeneListe, offeneAufgabe = null, zuletztErledigt = null, suchtext = "")
