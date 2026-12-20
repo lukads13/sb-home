@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 // Sie bleiben, damit nach Updates keine neue Anmeldung nötig ist.
 internal val Context.leseEinstellungen by preferencesDataStore(name = "leseliste")
 internal val PROFIL = stringPreferencesKey("profil")
-private val PASSWORT = stringPreferencesKey("passwort_verschluesselt")
+internal val PASSWORT = stringPreferencesKey("passwort_verschluesselt")
 
 data class Zugang(val profil: Profil, val passwort: String)
 

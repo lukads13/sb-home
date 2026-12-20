@@ -1,0 +1,1 @@
+Karten auf Heute können jetzt Zeilen mit Häkchen zeigen: Abhaken geht direkt auf Heute, auch offline, mit „Rückgängig“. Ab 5 Zeilen ist die Liste scrollbar.
