@@ -30,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,8 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +59,8 @@ import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.Kopf
+import at.lukas.sbhome.core.ui.NichtAngemeldet
+import at.lukas.sbhome.core.ui.PasswortFalschStreifen
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
@@ -90,7 +89,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             !a.kontoGeprueft -> Kopf("To-do", null, zurueck)
             !a.angemeldet -> {
                 Kopf("To-do", null, zurueck)
-                Anmeldung(a, vm)
+                NichtAngemeldet(text = "Deine Listen liegen am Heimserver und als Kopie am Handy, damit sie auch ohne Netz gehen. Dafür braucht SB Home einmal die Anmeldung, sie gilt für alle Module.", farbe = Farben.Todo)
             }
             aufgabe != null && listeVon(z, aufgabe) != null -> AufgabeSeite(z, aufgabe, listeVon(z, aufgabe)!!, vm)
             a.offeneListe == Sammel.MEIN_TAG -> MeinTagSeite(z, vm)
@@ -105,6 +104,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
 
 @Composable
 internal fun Leiste(z: TodoZustand, vm: TodoViewModel) {
+    if (z.ansicht.passwortFalsch) PasswortFalschStreifen()
     HeimserverLeiste(
         laeuft = z.heimserver == HeimserverZustand.Laeuft,
         nichtErreichbar = z.heimserver == HeimserverZustand.NichtErreichbar,
@@ -112,42 +112,6 @@ internal fun Leiste(z: TodoZustand, vm: TodoViewModel) {
         nochmal = vm::abgleichen,
         farbe = Farben.Todo,
     )
-}
-
-@Composable
-private fun Anmeldung(a: TodoAnsicht, vm: TodoViewModel) {
-    var passwort by remember { mutableStateOf("") }
-    a.anmeldeFehler?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, modifier = Modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp))
-    }
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Mit dem Heimserver verbinden", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Deine Listen liegen am Heimserver und als Kopie am Handy, damit sie auch ohne Netz gehen. Gib das Passwort deines Profils einmal ein.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Farben.TextLeise,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Profil.entries.forEach { p ->
-                FilterChip(selected = a.profil == p, onClick = { vm.profilWaehlen(p) }, label = { Text(p.anzeige) })
-            }
-        }
-        OutlinedTextField(
-            value = passwort,
-            onValueChange = { passwort = it },
-            label = { Text("Passwort") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { vm.anmelden(passwort) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(
-            onClick = { vm.anmelden(passwort) },
-            enabled = a.profil != null && passwort.isNotEmpty() && !a.anmeldungLaeuft,
-            colors = ButtonDefaults.buttonColors(containerColor = Farben.Todo),
-        ) { Text(if (a.anmeldungLaeuft) "Verbinde …" else "Verbinden") }
-    }
 }
 
 @Composable

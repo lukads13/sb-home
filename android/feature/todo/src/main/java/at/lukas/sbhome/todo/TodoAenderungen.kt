@@ -17,6 +17,11 @@ class TodoAenderungen(private val context: Context) {
     private val speicher = TodoSpeicher.von(context)
     private val sperre = Mutex()
 
+    private companion object {
+        /** Zuletzt außerhalb der Seite abgehakt: Stand vorher und Id der Kopie, für „Rückgängig“. */
+        val zuletzt = java.util.concurrent.ConcurrentHashMap<String, Pair<Aufgabe, String?>>()
+    }
+
     suspend fun listeAnlegen(name: String, geteilt: Boolean, reihenfolge: Int): Liste {
         val l = Liste(AbgleichLogik.neueId(), name.trim(), speicher.meta(TodoSpeicher.ICH).orEmpty(), geteilt, reihenfolge)
         val felder = TodoJson.felder(l)
@@ -89,6 +94,28 @@ class TodoAenderungen(private val context: Context) {
     suspend fun aufgabeAendern(id: String, aendern: (Aufgabe) -> Aufgabe): Unit = sperre.withLock {
         val alt = speicher.roh(Sammlung.AUFGABEN, id)?.let { TodoJson.aufgabe(TodoJson.mitId(id, it)) } ?: return@withLock
         aufgabeAendern(aendern(alt))
+    }
+
+    /**
+     * Erledigt setzen oder zurücknehmen, für Häkchen außerhalb der To-do-Seite (Heute-Karte, Kalender).
+     * Zurücknehmen nach einem Abhaken hier macht es ganz rückgängig: Bei einer wiederkehrenden Aufgabe
+     * verschwindet die erledigte Kopie, und Termin und Schritte kommen zurück.
+     */
+    suspend fun erledigtSetzen(id: String, erledigt: Boolean, jetzt: Instant = Instant.now(), heute: LocalDate = LocalDate.now()) {
+        if (erledigt) {
+            val vorher = speicher.roh(Sammlung.AUFGABEN, id)?.let { TodoJson.aufgabe(TodoJson.mitId(id, it)) } ?: return
+            if (vorher.erledigt) return
+            val kopie = abhaken(id, jetzt, heute, nurAbhaken = true)
+            zuletzt[id] = vorher to kopie
+            return
+        }
+        val (vorher, kopie) = zuletzt.remove(id) ?: (null to null)
+        if (vorher != null && kopie != null) {
+            aufgabeLoeschen(kopie)
+            aufgabeAendern(id) { it.copy(faellig = vorher.faellig, schritte = vorher.schritte, erinnerung = vorher.erinnerung, erledigt = false, erledigtAm = null) }
+        } else {
+            aufgabeAendern(id) { if (it.erledigt) it.copy(erledigt = false, erledigtAm = null) else it }
+        }
     }
 
     /** Holt eine Aufgabe in „Mein Tag“ von heute (nur für dieses Profil). */
