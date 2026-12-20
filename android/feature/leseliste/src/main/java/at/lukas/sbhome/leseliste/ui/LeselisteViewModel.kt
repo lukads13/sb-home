@@ -1,11 +1,10 @@
 package at.lukas.sbhome.leseliste.ui
 
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
-import at.lukas.sbhome.core.daten.HeimserverKonto
+import at.lukas.sbhome.core.daten.AnmeldeStand
+import at.lukas.sbhome.core.daten.HeimserverSitzung
 import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.daten.Profil
-import at.lukas.sbhome.core.daten.Zugang
-import at.lukas.sbhome.core.daten.FalschesPasswort
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,7 +21,6 @@ import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LesePlaner
 import at.lukas.sbhome.leseliste.LeseSpeicher
 import at.lukas.sbhome.leseliste.Notiz
-import at.lukas.sbhome.leseliste.PocketBaseDienst
 import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
@@ -53,8 +51,6 @@ enum class LeseAnsichtArt { Liste, Notizen }
 data class LeseZustand(
     val profil: Profil? = null,
     val kontoGeprueft: Boolean = false,
-    val anmeldungLaeuft: Boolean = false,
-    val anmeldeFehler: String? = null,
     val eintraege: List<Eintrag> = emptyList(),
     val notizen: Map<String, Notiz> = emptyMap(),
     val abgleich: Abgleich = Abgleich.Ruhe,
@@ -97,13 +93,12 @@ data class Rueckgaengig(val text: String, val vorher: List<Eintrag>)
 
 private const val SORTIERUNG = "lese_sortierung"
 private const val BEREICH = "lese_bereich"
+private const val PROFIL = "lese_profil"
 const val KATEGORIEN_LISTE = "lese_kategorien"
 const val KATEGORIEN_UMBENANNT = "lese_kategorien_umbenannt"
 
 class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
-    private val konto = HeimserverKonto(app)
     private val speicher = LeseSpeicher.von(app)
-    private val dienst = PocketBaseDienst()
     private val leser = ArtikelLeser()
 
     private var bereichGewaehlt = false
@@ -113,7 +108,6 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            val zugang = konto.lesen()
             val dunkel = speicher.meta("lese_dunkel") == "1"
             val groesse = speicher.meta("lese_groesse")?.toIntOrNull() ?: 18
             val sortierung = Sortierung.entries.firstOrNull { it.name == speicher.meta(SORTIERUNG) } ?: Sortierung.Standard
@@ -122,16 +116,38 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
                 // Hat ein Ziel von außen (Heute-Karte) den Bereich schon gewählt, gilt das.
                 val bereich = if (bereichGewaehlt) it.bereich else gemerkt
                 it.copy(
-                    profil = zugang?.profil, kontoGeprueft = true, dunkel = dunkel, schriftgroesse = groesse, sortierung = sortierung,
+                    dunkel = dunkel, schriftgroesse = groesse, sortierung = sortierung,
                     bereich = bereich, status = if (it.status in bereich.reiter) it.status else Status.Neu,
                 )
             }
-            if (zugang != null) {
-                LesePlaner.einrichten(getApplication())
-                abgleichen()
+            // Angemeldet wird einmal für alle Module in der Hülle. Die Bibliothek folgt diesem Stand.
+            HeimserverSitzung.stand(getApplication()).collect { stand ->
+                val profil = when (stand) {
+                    is AnmeldeStand.Angemeldet -> stand.profil
+                    is AnmeldeStand.PasswortFalsch -> stand.profil
+                    AnmeldeStand.Abgemeldet -> null
+                }
+                val vorher = _zustand.value.profil
+                _zustand.update { it.copy(profil = profil, kontoGeprueft = true) }
+                if (profil != null && profil != vorher) angemeldetAls(profil)
             }
         }
         viewModelScope.launch { speicher.stand.collect { neuLesen() } }
+    }
+
+    /**
+     * Erinnerung planen und abgleichen, sobald das Handy angemeldet ist. Hat das Handy das Profil
+     * gewechselt, gehört die Kopie am Handy der anderen Person: Sie wird geleert und neu geholt.
+     */
+    private suspend fun angemeldetAls(profil: Profil) {
+        val bisher = speicher.meta(PROFIL)
+        if (bisher != null && bisher != profil.name) {
+            Warteschlange.von(getApplication()).leeren(listOf(EINTRAEGE, NOTIZEN))
+            speicher.leeren()
+        }
+        speicher.metaSetzen(PROFIL, profil.name)
+        LesePlaner.einrichten(getApplication())
+        abgleichen()
     }
 
     private suspend fun neuLesen() {
@@ -147,33 +163,6 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
                 videoStaende = videos,
                 auswahl = z.auswahl?.let { LeseLogik.auswahlBereinigen(it, eintraege) },
             )
-        }
-    }
-
-    fun anmelden(profil: Profil, passwort: String) {
-        viewModelScope.launch {
-            _zustand.update { it.copy(anmeldungLaeuft = true, anmeldeFehler = null) }
-            runCatching { dienst.anmelden(profil.konto, passwort) }
-                .onSuccess {
-                    konto.speichern(Zugang(profil, passwort))
-                    _zustand.update { it.copy(profil = profil, anmeldungLaeuft = false) }
-                    LesePlaner.einrichten(getApplication())
-                    abgleichen()
-                }
-                .onFailure { e ->
-                    val text = if (e is FalschesPasswort) e.message!! else "Heimserver nicht erreichbar. Für die erste Anmeldung muss Tailscale am Handy an sein."
-                    _zustand.update { it.copy(anmeldungLaeuft = false, anmeldeFehler = text) }
-                }
-        }
-    }
-
-    fun abmelden() {
-        viewModelScope.launch {
-            LesePlaner.abmelden(getApplication())
-            Warteschlange.von(getApplication()).leeren(listOf(EINTRAEGE, NOTIZEN))
-            konto.loeschen()
-            speicher.leeren()
-            _zustand.value = LeseZustand(kontoGeprueft = true)
         }
     }
 

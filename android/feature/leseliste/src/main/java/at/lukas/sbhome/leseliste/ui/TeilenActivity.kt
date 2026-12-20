@@ -98,7 +98,7 @@ class TeilenActivity : ComponentActivity() {
         when {
             angemeldet == null -> return
             angemeldet == false -> {
-                Meldung("Erst anmelden", "Öffne SB Home, geh auf Mehr und dann Bibliothek, und melde dich einmal an.") { fertig() }
+                Meldung("Erst anmelden", "Öffne SB Home und melde dich unter Mehr am Heimserver an. Die Anmeldung gilt für alle Module.") { fertig() }
                 return
             }
             vorhanden != null -> {
