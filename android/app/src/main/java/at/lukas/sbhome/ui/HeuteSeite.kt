@@ -2,6 +2,18 @@ package at.lukas.sbhome.ui
 
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeuteKarte
+import at.lukas.sbhome.core.ui.KartenZeile
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -98,8 +110,13 @@ fun HeuteSeite(
 
             // Karten der Module, z. B. fällige Wiedervorlagen der Leseliste
             karten.forEach { k ->
-                Box(Modifier.clickable { oeffne(k) }) {
-                    ModulVorschau(farbe = k.farbe, titel = k.titel, text = k.text)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.clickable { oeffne(k) }) {
+                        ModulVorschau(farbe = k.farbe, titel = k.titel, text = k.text)
+                    }
+                    if (k.zeilen.isNotEmpty()) key(k.modul, k.titel) {
+                        KartenZeilen(k) { z -> oeffne(k.copy(ziel = z.ziel ?: k.ziel)) }
+                    }
                 }
                 HorizontalDivider(color = Farben.Linie)
             }
@@ -114,6 +131,79 @@ private fun ModulVorschau(farbe: Color, titel: String, text: String) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(titel, style = MaterialTheme.typography.titleMedium)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+        }
+    }
+}
+
+private val zeilenHoehe = 52.dp
+
+/**
+ * Die Zeilen einer Karte mit Häkchen. Abgehakte bleiben kurz durchgestrichen stehen, mit „Rückgängig“.
+ * Ab [HeuteZeilenLogik.SICHTBAR] Zeilen ist die Liste in sich scrollbar.
+ */
+@Composable
+private fun KartenZeilen(karte: HeuteKarte, oeffne: (KartenZeile) -> Unit) {
+    val kuerzlich = remember { mutableStateListOf<Kuerzlich<KartenZeile>>() }
+    val scope = rememberCoroutineScope()
+    val zeilen = HeuteZeilenLogik.mitKuerzlich(karte.zeilen, kuerzlich) { it.id }
+    val liste = if (zeilen.size > HeuteZeilenLogik.SICHTBAR) {
+        Modifier.heightIn(max = zeilenHoehe * HeuteZeilenLogik.SICHTBAR).verticalScroll(rememberScrollState())
+    } else Modifier
+    Column(liste.padding(start = 26.dp)) {
+        zeilen.forEachIndexed { i, z ->
+            val eben = kuerzlich.firstOrNull { it.zeile.id == z.id }
+            val erledigt = z.erledigt || eben != null
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = zeilenHoehe),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val abhaken = z.abhaken
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .then(
+                            if (abhaken != null && eben == null) Modifier.clickable(
+                                onClickLabel = if (erledigt) "Nicht erledigt" else "Erledigt",
+                                role = Role.Checkbox,
+                            ) {
+                                abhaken(!erledigt)
+                                if (!erledigt) {
+                                    val neu = Kuerzlich(i, z.copy(erledigt = true))
+                                    kuerzlich += neu
+                                    scope.launch { delay(HeuteZeilenLogik.STEHEN_MS); kuerzlich -= neu }
+                                }
+                            } else Modifier,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .border(2.dp, karte.farbe, CircleShape)
+                            .background(if (erledigt) karte.farbe else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (erledigt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).clickable { oeffne(z) }.padding(vertical = 6.dp).padding(start = 6.dp),
+                ) {
+                    Text(
+                        z.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (erledigt) Farben.TextLeise else Farben.Tinte,
+                        textDecoration = if (erledigt) TextDecoration.LineThrough else null,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    z.unter?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                if (eben != null) {
+                    TextButton(onClick = { z.abhaken?.invoke(false); kuerzlich -= eben }) { Text("Rückgängig") }
+                }
+            }
         }
     }
 }

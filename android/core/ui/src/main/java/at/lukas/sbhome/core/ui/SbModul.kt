@@ -12,13 +12,30 @@ const val ZIEL_SEITE = "sbhome_ziel_seite"
 /** Wo ein Modul in der Hülle erscheint. */
 enum class Platz { Leiste, Mehr }
 
-/** Eine Karte, die ein Modul auf „Heute“ zeigt. `ziel` geht beim Antippen an die Seite des Moduls. */
+/**
+ * Eine Zeile einer Heute-Karte, z. B. eine Aufgabe aus „Mein Tag“. Mit [abhaken] zeigt die Hülle ein
+ * Häkchen; das Modul erledigt über seine Warteschlange, also auch offline. `ziel` öffnet die Stelle im Modul.
+ */
+data class KartenZeile(
+    val id: String,
+    val text: String,
+    val unter: String? = null,
+    val erledigt: Boolean = false,
+    val ziel: String? = null,
+    val abhaken: ((Boolean) -> Unit)? = null,
+)
+
+/**
+ * Eine Karte, die ein Modul auf „Heute“ zeigt. `ziel` geht beim Antippen an die Seite des Moduls.
+ * Mit [zeilen] zeigt die Hülle darunter eine Liste (ab 5 Zeilen scrollbar); ohne bleibt es bei Titel und Text.
+ */
 data class HeuteKarte(
     val modul: String,
     val farbe: Color,
     val titel: String,
     val text: String,
     val ziel: String? = null,
+    val zeilen: List<KartenZeile> = emptyList(),
 )
 
 /**
