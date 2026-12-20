@@ -154,4 +154,11 @@ class KalenderRasterTest {
         assertEquals(morgen, folgetag.first)
         assertEquals(listOf(5L), folgetag.second.map { it.id })
     }
+
+    @Test
+    fun todoTextNurBeiOffenen() {
+        assertEquals(null, KalenderRaster.todoText(0))
+        assertEquals("1 To-do", KalenderRaster.todoText(1))
+        assertEquals("3 To-dos", KalenderRaster.todoText(3))
+    }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import at.lukas.sbhome.core.daten.ZeitEintrag
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.kalender.KalenderRaster
 import at.lukas.sbhome.kalender.Termin
@@ -62,6 +63,8 @@ internal fun Zeitraster(
     jetzt: ZonedDateTime,
     oeffne: (Termin) -> Unit,
     tagAntippen: (LocalDate) -> Unit,
+    todos: List<ZeitEintrag> = emptyList(),
+    todoAntippen: (ZeitEintrag) -> Unit = {},
 ) {
     val heute = jetzt.toLocalDate()
     val einTag = tage.size == 1
@@ -96,11 +99,13 @@ internal fun Zeitraster(
             }
         }
         val ganz = tage.map { d -> termine.filter { it.ganztags && KalenderRaster.amTag(it, d) } }
-        if (ganz.any { it.isNotEmpty() }) {
+        val todosJeTag = tage.map { d -> todos.filter { it.tag == d } }
+        if (ganz.any { it.isNotEmpty() } || todosJeTag.any { it.isNotEmpty() }) {
             Row(Modifier.fillMaxWidth().padding(start = RAND, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
-                ganz.forEach { liste ->
+                tage.indices.forEach { i ->
                     Column(Modifier.weight(1f).padding(horizontal = 1.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        liste.forEach { t -> Leiste(t, if (einTag) t.titel else t.titel, oeffne) }
+                        ganz[i].forEach { t -> Leiste(t, t.titel, oeffne) }
+                        todosJeTag[i].forEach { e -> ToDoKaestchen(e, todoAntippen) }
                     }
                 }
             }
@@ -220,6 +225,8 @@ internal fun ZweiWochen(
     jetzt: ZonedDateTime,
     oeffne: (Termin) -> Unit,
     tagAntippen: (LocalDate) -> Unit,
+    todos: List<ZeitEintrag> = emptyList(),
+    todoAntippen: (ZeitEintrag) -> Unit = {},
 ) {
     val heute = jetzt.toLocalDate()
     Column(
@@ -266,6 +273,7 @@ internal fun ZweiWochen(
                                     Text(t.titel, color = schriftAuf(grund), fontSize = 11.sp, lineHeight = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 }
                             }
+                            todos.filter { it.tag == d }.forEach { e -> ToDoKaestchen(e, todoAntippen) }
                         }
                     }
                 }
@@ -284,6 +292,8 @@ internal fun Monat(
     jetzt: ZonedDateTime,
     oeffne: (Termin) -> Unit,
     tagAntippen: (LocalDate) -> Unit,
+    todos: List<ZeitEintrag> = emptyList(),
+    todoAntippen: (ZeitEintrag) -> Unit = {},
 ) {
     val heute = jetzt.toLocalDate()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -304,6 +314,7 @@ internal fun Monat(
                     woche.forEach { d ->
                         val imMonat = d.month == datum.month
                         val amTag = KalenderRaster.termineAm(termine, d)
+                        val todosAmTag = todos.filter { it.tag == d }
                         Column(
                             Modifier
                                 .weight(1f)
@@ -311,7 +322,13 @@ internal fun Monat(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (d == gewaehlt) Farben.Auswahl else Color.Transparent)
                                 .clickable { tagAntippen(d) }
-                                .semantics { contentDescription = "${KalenderRaster.datumLang(d)}, ${amTag.size} Termine" }
+                                .semantics {
+                                    contentDescription = listOfNotNull(
+                                        KalenderRaster.datumLang(d),
+                                        "${amTag.size} Termine",
+                                        KalenderRaster.todoText(todosAmTag.count { !it.erledigt }),
+                                    ).joinToString(", ")
+                                }
                                 .padding(horizontal = 3.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -327,8 +344,14 @@ internal fun Monat(
                                     color = when { d == heute -> Farben.Weiss; imMonat -> Farben.Tinte; else -> Color(0xFF8D9BB8) },
                                 )
                             }
-                            amTag.take(3).forEach { t ->
+                            // Höchstens drei Striche; gibt es To-dos, bekommen sie mindestens einen davon.
+                            val termineGezeigt = amTag.take(if (todosAmTag.isEmpty()) 3 else 2)
+                            termineGezeigt.forEach { t ->
                                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(t.grund()))
+                            }
+                            // To-dos als hohler Strich, damit sie sich von Terminen abheben.
+                            todosAmTag.take(3 - termineGezeigt.size).forEach { e ->
+                                Box(Modifier.fillMaxWidth().height(5.dp).border(1.dp, Color(e.farbe), RoundedCornerShape(3.dp)))
                             }
                         }
                     }
@@ -340,8 +363,10 @@ internal fun Monat(
             Text(KalenderRaster.datumLang(gewaehlt), style = MaterialTheme.typography.titleLarge, color = Farben.Tinte)
             Spacer(Modifier.height(4.dp))
             val liste = KalenderRaster.termineAm(termine, gewaehlt)
-            if (liste.isEmpty()) Text("Keine Termine.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(vertical = 8.dp))
+            val todosGewaehlt = todos.filter { it.tag == gewaehlt }
+            if (liste.isEmpty() && todosGewaehlt.isEmpty()) Text("Keine Termine.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(vertical = 8.dp))
             liste.forEach { t -> TerminZeile(t, jetzt, oeffne) }
+            todosGewaehlt.forEach { e -> ToDoZeile(e, todoAntippen) }
         }
     }
 }

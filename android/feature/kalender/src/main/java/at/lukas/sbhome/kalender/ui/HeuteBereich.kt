@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.lukas.sbhome.core.daten.ZeitEintrag
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.HeuteKalenderZustand
@@ -173,6 +174,7 @@ fun KalenderHeuteTermine(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = 
     }
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.neuLaden() }
     var wocheOffen by remember { mutableStateOf(false) }
+    val todos by vm.todos.collectAsStateWithLifecycle()
     val tag = z.tag
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,7 +234,7 @@ fun KalenderHeuteTermine(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = 
         }
     }
     if (wocheOffen) {
-        WochenSchnellansicht(z, vm::woche, tagOeffnen = { wocheOffen = false; oeffne(KalenderZiel.tag(it)) }) { wocheOffen = false }
+        WochenSchnellansicht(z, todos, vm::woche, tagOeffnen = { wocheOffen = false; oeffne(KalenderZiel.tag(it)) }) { wocheOffen = false }
     }
 }
 
@@ -241,6 +243,7 @@ fun KalenderHeuteTermine(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = 
 @Composable
 private fun WochenSchnellansicht(
     z: HeuteKalenderZustand,
+    todos: List<ZeitEintrag>,
     woche: (Int) -> Unit,
     tagOeffnen: (LocalDate) -> Unit,
     schliessen: () -> Unit,
@@ -266,15 +269,16 @@ private fun WochenSchnellansicht(
                 Text("18", color = Farben.TextLeise, style = klein, modifier = Modifier.offset(x = breite * 2 / 3 - 6.dp))
                 Text("24", color = Farben.TextLeise, style = klein, modifier = Modifier.align(Alignment.CenterEnd))
             }
-            tage.forEach { d -> WochenZeile(d, z, tagOeffnen) }
+            tage.forEach { d -> WochenZeile(d, z, todos, tagOeffnen) }
         }
     }
 }
 
 @Composable
-private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, tagOeffnen: (LocalDate) -> Unit) {
+private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, todos: List<ZeitEintrag>, tagOeffnen: (LocalDate) -> Unit) {
     val heute = z.heute
-    val info = KalenderRaster.tagInfo(z.termine, d)
+    val offen = todos.count { it.tag == d && !it.erledigt }
+    val info = listOfNotNull(KalenderRaster.tagInfo(z.termine, d), KalenderRaster.todoText(offen)).joinToString(" · ")
     Row(
         Modifier
             .fillMaxWidth()

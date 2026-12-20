@@ -1,0 +1,2 @@
+Kalender: To-dos mit Datum erscheinen als kleine Kästchen in allen Ansichten. Antippen öffnet ein Blatt zum Abhaken oder Springen nach To-do.
+Im Kalender-Menü lassen sie sich mit „To-dos anzeigen“ ausblenden. Nach Google geht davon nichts.

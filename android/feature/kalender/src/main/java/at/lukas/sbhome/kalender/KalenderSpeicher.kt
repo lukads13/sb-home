@@ -19,6 +19,7 @@ class KalenderSpeicher private constructor(context: Context) {
         start = prefs.getString("start", null)?.let { n -> Ansicht.entries.firstOrNull { it.name == n } } ?: Ansicht.Woche,
         standard = prefs.getLong("standard", -1L).takeIf { it >= 0 },
         wochenbeginn = if (prefs.getString("wochenbeginn", null) == "SUNDAY") DayOfWeek.SUNDAY else DayOfWeek.MONDAY,
+        todos = prefs.getBoolean("todos", true),
     )
 
     fun aendern(neu: (KalenderEinstellungen) -> KalenderEinstellungen) {
@@ -28,6 +29,7 @@ class KalenderSpeicher private constructor(context: Context) {
             .putString("start", e.start.name)
             .putLong("standard", e.standard ?: -1L)
             .putString("wochenbeginn", e.wochenbeginn.name)
+            .putBoolean("todos", e.todos)
             .apply()
         _einstellungen.value = e
     }
