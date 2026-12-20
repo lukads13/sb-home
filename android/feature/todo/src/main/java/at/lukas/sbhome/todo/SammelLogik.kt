@@ -77,6 +77,28 @@ object SammelLogik {
     }
 
     /** Text der Karte auf „Heute“, oder null, wenn es nichts zu zeigen gibt. */
+    /** Eine Zeile der Heute-Karte: Aufgabe und was klein darunter steht. */
+    data class HeuteZeile(val aufgabe: Aufgabe, val unter: String?)
+
+    /**
+     * Zeilen der Heute-Karte: Mein Tag von heute (mit Listenname). Ist Mein Tag leer, die Vorschläge
+     * (Grund und Listenname), damit man auch dann direkt abhaken kann.
+     */
+    fun heuteZeilen(
+        eintraege: List<MeinTagEintrag>,
+        aufgaben: List<Aufgabe>,
+        listen: List<Liste>,
+        heute: LocalDate,
+        ichName: String?,
+    ): List<HeuteZeile> {
+        val name = listen.associate { it.id to it.name }
+        val meinTag = meinTag(eintraege, aufgaben, heute)
+        if (meinTag.isNotEmpty()) return meinTag.map { HeuteZeile(it.aufgabe, name[it.aufgabe.liste]) }
+        return vorschlaege(eintraege, aufgaben, heute, ichName).map { v ->
+            HeuteZeile(v.aufgabe, listOfNotNull(v.grund.titel, name[v.aufgabe.liste]).joinToString(" · "))
+        }
+    }
+
     fun heuteText(zeilen: List<MeinTagZeile>, vorschlaege: List<Vorschlag>): String? {
         val fertig = zeilen.count { it.aufgabe.erledigt }
         val ueberfaellig = vorschlaege.firstOrNull { it.grund == Grund.Ueberfaellig }

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeuteKarte
+import at.lukas.sbhome.core.ui.KartenZeile
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
@@ -34,13 +35,16 @@ object TodoModul : SbModul {
         LaunchedEffect(ziel) {
             when {
                 ziel == MEIN_TAG -> vm.listeOeffnen(Sammel.MEIN_TAG)
-                ziel != null && ziel.startsWith(TodoErinnerung.ZIEL_AUFGABE) -> vm.aufgabeOeffnen(ziel.removePrefix(TodoErinnerung.ZIEL_AUFGABE))
+                TodoZeit.aufgabeAusZiel(ziel) != null -> vm.aufgabeOeffnen(TodoZeit.aufgabeAusZiel(ziel))
             }
         }
         TodoSeite(modifier, vm, zurueck)
     }
 
-    /** Mein Tag auf „Heute“. Direkt abhaken kommt, sobald core Karten mit Aktionen kann; bis dahin öffnet die Karte Mein Tag. */
+    /**
+     * Mein Tag auf „Heute“, Aufgabe für Aufgabe zum Abhaken. Ist Mein Tag leer, stehen dort die
+     * Vorschläge. Das Häkchen zeichnet die Hülle; abgehakt wird über die Warteschlange, also auch offline.
+     */
     @Composable
     override fun heuteKarten(): List<HeuteKarte> {
         // Dasselbe ViewModel wie die Seite: Es gleicht beim App-Start mit dem Heimserver ab.
@@ -48,10 +52,20 @@ object TodoModul : SbModul {
         val z by vm.zustand.collectAsStateWithLifecycle()
         if (!z.ansicht.angemeldet) return emptyList()
         val heute = LocalDate.now()
-        val zeilen = SammelLogik.meinTag(z.stand.meinTag, z.stand.aufgaben, heute)
+        val meinTag = SammelLogik.meinTag(z.stand.meinTag, z.stand.aufgaben, heute)
         val vorschlaege = SammelLogik.vorschlaege(z.stand.meinTag, z.stand.aufgaben, heute, z.ansicht.profil?.anzeige)
-        val text = SammelLogik.heuteText(zeilen, vorschlaege) ?: return emptyList()
-        return listOf(HeuteKarte(modul = id, farbe = farbe, titel = "Mein Tag", text = text, ziel = MEIN_TAG))
+        val text = SammelLogik.heuteText(meinTag, vorschlaege) ?: return emptyList()
+        val zeilen = SammelLogik.heuteZeilen(z.stand.meinTag, z.stand.aufgaben, z.stand.listen, heute, z.ansicht.profil?.anzeige).map { r ->
+            KartenZeile(
+                id = r.aufgabe.id,
+                text = r.aufgabe.titel,
+                unter = r.unter,
+                erledigt = r.aufgabe.erledigt,
+                ziel = TodoZeit.ZIEL_AUFGABE + r.aufgabe.id,
+                abhaken = { erledigt -> vm.erledigtSetzen(r.aufgabe.id, erledigt) },
+            )
+        }
+        return listOf(HeuteKarte(modul = id, farbe = farbe, titel = "Mein Tag", text = text, ziel = MEIN_TAG, zeilen = zeilen))
     }
 
     private const val MEIN_TAG = "mein_tag"

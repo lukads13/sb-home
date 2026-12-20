@@ -1,11 +1,11 @@
 package at.lukas.sbhome.leseliste.ui
 
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.NichtAngemeldet
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.core.ui.Symbole
-import at.lukas.sbhome.core.daten.Profil
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -39,8 +39,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,8 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -110,14 +106,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 
-/** Das Modul Bibliothek: Anmeldung beim ersten Mal, danach Lesen und Videos, Leseansicht und Notizen. */
+/** Das Modul Bibliothek: Lesen und Videos, Leseansicht und Notizen. */
 @Composable
 fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Unit) {
     val z = vm.zustand.collectAsStateWithLifecycle().value
-    var abmeldenFragen by remember { mutableStateOf(false) }
-    if (abmeldenFragen) {
-        AbmeldenFrage(z.wartend, ja = { abmeldenFragen = false; vm.abmelden() }, nein = { abmeldenFragen = false })
-    }
     val video = z.offenesVideo?.let { id -> z.eintraege.firstOrNull { it.id == id } }
     if (video != null) {
         val context = LocalContext.current
@@ -152,14 +144,17 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
                 schliessen = vm::auswahlEnde,
             )
             z.suche != null -> SuchKopf(z.suche, vm::suchen, vm::sucheSchliessen)
-            else -> LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, vm::sucheOeffnen, vm::auswahlStarten, abmelden = { abmeldenFragen = true })
+            else -> LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, vm::sucheOeffnen, vm::auswahlStarten)
         }
         AbgleichLeiste(z, vm::abgleichen)
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize()) {
                 when {
                     !z.kontoGeprueft -> Unit
-                    z.profil == null -> Anmeldung(z, vm::anmelden)
+                    z.profil == null -> NichtAngemeldet(
+                        text = "Die Bibliothek liegt am Heimserver und als Kopie am Handy. Dafür braucht SB Home die Anmeldung, sie gilt für alle Module.",
+                        farbe = Farben.Tinte,
+                    )
                     z.suche != null -> SuchListe(z, vm)
                     z.ansicht == LeseAnsichtArt.Notizen -> NotizenSeite(z, vm)
                     else -> Liste(z, vm)
@@ -268,7 +263,6 @@ private fun LeseKopf(
     sortieren: (Sortierung) -> Unit,
     sucheOeffnen: () -> Unit,
     auswaehlen: () -> Unit,
-    abmelden: () -> Unit,
 ) {
     val notizen = z.ansicht == LeseAnsichtArt.Notizen
     Kopf(
@@ -286,9 +280,6 @@ private fun LeseKopf(
         if (z.profil != null) {
             TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
                 Text(if (notizen) "Zur Liste" else "Notizen", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
-            }
-            TextButton(onClick = abmelden) {
-                Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -413,22 +404,6 @@ private fun LoeschenFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit) {
 }
 
 @Composable
-private fun AbmeldenFrage(wartend: Int, ja: () -> Unit, nein: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = nein,
-        title = { Text("Von der Bibliothek abmelden?") },
-        text = {
-            Text(
-                if (wartend > 0) "$wartend Änderungen sind noch nicht beim Heimserver und gehen dabei verloren. Die Liste am Handy wird geleert."
-                else "Die Liste am Handy wird geleert. Am Heimserver bleibt alles erhalten.",
-            )
-        },
-        confirmButton = { TextButton(onClick = ja) { Text("Abmelden") } },
-        dismissButton = { TextButton(onClick = nein) { Text("Abbrechen") } },
-    )
-}
-
-@Composable
 private fun AbgleichLeiste(z: LeseZustand, nochmal: () -> Unit) {
     if (z.profil == null) return
     HeimserverLeiste(
@@ -438,43 +413,6 @@ private fun AbgleichLeiste(z: LeseZustand, nochmal: () -> Unit) {
         nochmal = nochmal,
         farbe = Farben.Leseliste,
     )
-}
-
-@Composable
-private fun Anmeldung(z: LeseZustand, anmelden: (Profil, String) -> Unit) {
-    var profil by rememberSaveable { mutableStateOf(Profil.Lukas) }
-    var passwort by remember { mutableStateOf("") }
-    if (z.anmeldungLaeuft) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Farben.Leseliste)
-    z.anmeldeFehler?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, modifier = Modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp))
-    }
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Wessen Handy ist das?", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Die Bibliothek liegt am Heimserver und als Kopie am Handy. Gib das Passwort deines Profils einmal ein, die App merkt es sich verschlüsselt.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Farben.TextLeise,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Profil.entries.forEach { p ->
-                FilterChip(selected = p == profil, onClick = { profil = p }, label = { Text(p.anzeige) }, colors = chipFarben())
-            }
-        }
-        OutlinedTextField(
-            value = passwort,
-            onValueChange = { passwort = it },
-            label = { Text("Passwort") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(
-            onClick = { anmelden(profil, passwort.trim()) },
-            enabled = passwort.isNotBlank() && !z.anmeldungLaeuft,
-            colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte),
-        ) { Text("Anmelden") }
-    }
 }
 
 /** Fragt einmal nach der Erlaubnis für Benachrichtigungen (ab Android 13), damit Wiedervorlagen erinnern können. */
@@ -1143,10 +1081,3 @@ private fun teilen(context: Context, text: String) {
     val senden = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     context.startActivity(Intent.createChooser(senden, "Notiz teilen"))
 }
-
-@Composable
-private fun chipFarben() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = Farben.Leseliste,
-    selectedLabelColor = Farben.Weiss,
-    labelColor = Farben.Tinte,
-)

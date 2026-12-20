@@ -4,15 +4,13 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import at.lukas.sbhome.core.daten.FalschesPasswort
+import at.lukas.sbhome.core.daten.AnmeldeStand
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
-import at.lukas.sbhome.core.daten.HeimserverKonto
+import at.lukas.sbhome.core.daten.HeimserverSitzung
 import at.lukas.sbhome.core.daten.HeimserverZustand
-import at.lukas.sbhome.core.daten.PocketBase
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.ProfilSpeicher
 import at.lukas.sbhome.core.daten.Warteschlange
-import at.lukas.sbhome.core.daten.Zugang
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.Liste
 import at.lukas.sbhome.todo.SammelLogik
@@ -27,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,11 +33,13 @@ import java.time.LocalDate
 
 /** Was die Seite neben dem Stand am Handy braucht. */
 data class TodoAnsicht(
+    /** Anmeldestand der Hülle ist gelesen. */
     val kontoGeprueft: Boolean = false,
+    /** Am Heimserver angemeldet (auch wenn der Pi das Passwort gerade ablehnt). */
     val angemeldet: Boolean = false,
+    /** Der Pi lehnt das gespeicherte Passwort ab; die Hülle fragt neu. */
+    val passwortFalsch: Boolean = false,
     val profil: Profil? = null,
-    val anmeldungLaeuft: Boolean = false,
-    val anmeldeFehler: String? = null,
     val offeneListe: String? = null,
     /** Aufgabe, deren Detailseite offen ist. */
     val offeneAufgabe: String? = null,
@@ -73,7 +72,6 @@ data class TodoZustand(
 class TodoViewModel(app: Application) : AndroidViewModel(app) {
     private val speicher = TodoSpeicher.von(app)
     private val aenderungen = TodoAenderungen(app)
-    private val konto = HeimserverKonto(app)
 
     private val sortSpeicher = app.getSharedPreferences("todo_sortierung", Context.MODE_PRIVATE)
     private val ansicht = MutableStateFlow(
@@ -92,10 +90,22 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             speicher.laden()
-            val zugang = konto.lesen()
-            val profil = zugang?.profil ?: ProfilSpeicher(app).profil.first()
-            ansicht.update { it.copy(kontoGeprueft = true, angemeldet = zugang != null, profil = profil, ich = speicher.meta(TodoSpeicher.ICH)) }
-            if (zugang != null) abgleichen()
+            ansicht.update { it.copy(ich = speicher.meta(TodoSpeicher.ICH)) }
+            // Anmelden und Abmelden macht die Hülle für alle Module; hier nur lesen.
+            combine(HeimserverSitzung.stand(app), ProfilSpeicher(app).profil) { stand, handy -> stand to handy }
+                .collect { (stand, handy) ->
+                    val vorher = ansicht.value.angemeldet
+                    val angemeldet = stand !is AnmeldeStand.Abgemeldet
+                    val profil = when (stand) {
+                        is AnmeldeStand.Angemeldet -> stand.profil
+                        is AnmeldeStand.PasswortFalsch -> stand.profil
+                        AnmeldeStand.Abgemeldet -> handy
+                    }
+                    ansicht.update {
+                        it.copy(kontoGeprueft = true, angemeldet = angemeldet, passwortFalsch = stand is AnmeldeStand.PasswortFalsch, profil = profil)
+                    }
+                    if (angemeldet && !vorher) abgleichen()
+                }
         }
     }
 
@@ -103,28 +113,6 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             HeimserverAbgleich.abgleichen(getApplication())
             ansicht.update { it.copy(ich = speicher.meta(TodoSpeicher.ICH)) }
-        }
-    }
-
-    fun profilWaehlen(p: Profil) = ansicht.update { it.copy(profil = p) }
-
-    /** Einmal mit dem Passwort des Profils anmelden; gilt dann für alle Module mit Heimserver. */
-    fun anmelden(passwort: String) {
-        val profil = ansicht.value.profil ?: return
-        viewModelScope.launch {
-            ansicht.update { it.copy(anmeldungLaeuft = true, anmeldeFehler = null) }
-            runCatching { PocketBase().anmelden(profil.konto, passwort) }
-                .onSuccess { a ->
-                    konto.speichern(Zugang(profil, passwort))
-                    speicher.metaSetzen(TodoSpeicher.ICH, a.record.id)
-                    HeimserverAbgleich.einrichten(getApplication())
-                    ansicht.update { it.copy(angemeldet = true, anmeldungLaeuft = false, ich = a.record.id) }
-                    abgleichen()
-                }
-                .onFailure { e ->
-                    val text = if (e is FalschesPasswort) e.message!! else "Heimserver nicht erreichbar. Für die erste Anmeldung muss Tailscale am Handy an sein."
-                    ansicht.update { it.copy(anmeldungLaeuft = false, anmeldeFehler = text) }
-                }
         }
     }
 
@@ -235,6 +223,11 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
                 aenderungen.aufgabeAendern(a.id) { it.copy(erledigt = a.erledigt, erledigtAm = a.erledigtAm) }
             }
         }
+    }
+
+    /** Häkchen von der Heute-Karte; „false“ direkt danach macht das Abhaken ganz rückgängig. */
+    fun erledigtSetzen(id: String, erledigt: Boolean) {
+        viewModelScope.launch { aenderungen.erledigtSetzen(id, erledigt) }
     }
 
     fun hinweisWeg() = ansicht.update { it.copy(zuletztErledigt = null, zuletztKopie = null) }
