@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
@@ -68,13 +69,23 @@ object HeimserverAbgleich {
     @Volatile var module: List<Abgleicher> = emptyList()
 
     /**
-     * Gleicht jetzt ab. Liefert true, wenn alles geklappt hat oder niemand angemeldet ist;
-     * false, wenn der Heimserver nicht erreichbar war.
+     * Gleicht jetzt ab. Liefert true, wenn alles geklappt hat, niemand angemeldet ist oder der Pi das
+     * Passwort ablehnt (dann zeigt [HeimserverSitzung] das an); false, wenn der Heimserver nicht erreichbar war.
      */
     suspend fun abgleichen(context: Context): Boolean = sperre.withLock {
         val zugang = HeimserverKonto(context).lesen() ?: return@withLock true
+        // Eine Anmeldung eines anderen Profils gilt nicht (siehe AnmeldeLogik); die Hülle fragt neu.
+        val handy = ProfilSpeicher(context).profil.first()
+        if (handy != null && handy != zugang.profil) return@withLock true
         _zustand.value = HeimserverZustand.Laeuft
-        val ok = runCatching { durchfuehren(context, zugang) }.isSuccess
+        val fehler = runCatching { durchfuehren(context, zugang) }.exceptionOrNull()
+        // Ein abgelehntes Passwort wird durch Wiederholen nicht besser: melden und aufhören.
+        HeimserverSitzung.passwortFalsch(fehler is FalschesPasswort)
+        if (fehler is FalschesPasswort) {
+            _zustand.value = HeimserverZustand.Ruhe
+            return@withLock true
+        }
+        val ok = fehler == null
         _zustand.value = if (ok) HeimserverZustand.Ruhe else HeimserverZustand.NichtErreichbar
         if (ok) {
             _letzter.value = Instant.now()
