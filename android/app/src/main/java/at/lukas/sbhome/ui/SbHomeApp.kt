@@ -49,7 +49,10 @@ import at.lukas.sbhome.core.daten.HeimserverZustand
 import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.ui.HeimserverLeiste
+import at.lukas.sbhome.core.ui.LocalAnmelden
 import at.lukas.sbhome.core.ui.LocalEinstellungen
+import at.lukas.sbhome.core.ui.PasswortFalschStreifen
+import at.lukas.sbhome.core.daten.AnmeldeStand
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.launch
 import at.lukas.sbhome.core.daten.Profil
@@ -62,6 +65,7 @@ private const val HEUTE = "heute"
 private const val MEHR = "mehr"
 private const val ANPASSEN = "anpassen"
 private const val KALENDER = "kalender"
+private const val ANMELDEN = "anmelden"
 
 /** Wurzel der App: untere Leiste aus Heute, den Modulen der Leiste und Mehr. */
 @Composable
@@ -71,6 +75,9 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     val profile: ProfilViewModel = viewModel()
     val profilStand by profile.stand.collectAsStateWithLifecycle()
     val auswahl by profile.auswahl.collectAsStateWithLifecycle()
+    val anmeldung by profile.anmeldung.collectAsStateWithLifecycle()
+    val anmeldungFragen by profile.anmeldungFragen.collectAsStateWithLifecycle()
+    val versuch by profile.versuch.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val heimserver by HeimserverAbgleich.zustand.collectAsStateWithLifecycle()
@@ -117,7 +124,15 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             }
             is ProfilStand.Gewaehlt -> p.profil
         }
-        if (auswahl == null) return@SbHomeTheme
+        val stand = anmeldung
+        if (auswahl == null || stand == null) return@SbHomeTheme
+        val passwortFalsch = stand is AnmeldeStand.PasswortFalsch
+        // Einmal nach der Profilfrage: das Passwort für den Heimserver, überspringbar.
+        if (anmeldungFragen) {
+            AnmeldeSeite(Modifier, profil, versuch.laeuft, versuch.fehler, erneut = false, anmelden = { profile.anmelden(it) {} }, spaeter = profile::ueberspringen, zurueck = null)
+            return@SbHomeTheme
+        }
+        CompositionLocalProvider(LocalAnmelden provides { offen = ANMELDEN; offenZiel = null; einstellungenVon = null }) {
         Scaffold(
             containerColor = Farben.Weiss,
             bottomBar = {
@@ -157,6 +172,12 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             }
             when {
                 einstellungenModul != null -> einstellungenModul.Einstellungen(m) { einstellungenVon = null }
+                offen == ANMELDEN -> AnmeldeSeite(
+                    m, profil, versuch.laeuft, versuch.fehler, erneut = passwortFalsch,
+                    anmelden = { profile.anmelden(it) { offen = null } },
+                    spaeter = { offen = null },
+                    zurueck = { offen = null },
+                )
                 offen == ANPASSEN -> ModuleAnpassenSeite(m, profil, module, anordnung, profile::modulAuswahl, einstellungen = { einstellungenVon = it }) { offen = null }
                 offenesModul != null -> offenesModul.SeiteMitKopf(offenZiel) { offen = null; offenZiel = null }
                 aktuell == HEUTE -> HeuteSeite(
@@ -166,6 +187,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                     kalenderAn = (leiste + unterMehr).any { it.id == KALENDER },
                     kalenderOeffnen = { oeffnen(KALENDER, it) },
                     hinweis = {
+                    if (passwortFalsch) PasswortFalschStreifen(Modifier.clip(RoundedCornerShape(14.dp)))
                     // Auf „Heute“ nur der Hinweis, wenn etwas wartet; den Ladebalken zeigen die Module.
                     if (heimserver == HeimserverZustand.NichtErreichbar && wartend > 0) {
                         HeimserverLeiste(
@@ -177,9 +199,10 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                         )
                     }
                 })
-                aktuell == MEHR -> MehrSeite(m, updates, profil, wartend, profile::waehlen, unterMehr, anpassen = { offen = ANPASSEN }) { oeffnen(it, null) }
+                aktuell == MEHR -> MehrSeite(m, updates, profil, wartend, profile::waehlen, stand, profile::abmelden, unterMehr, anpassen = { offen = ANPASSEN }) { oeffnen(it, null) }
                 else -> leiste.firstOrNull { it.id == aktuell }?.SeiteMitKopf(offenZiel) { bereich = HEUTE }
             }
+        }
         }
         UpdateDialoge(updates)
     }
@@ -192,6 +215,8 @@ private fun MehrSeite(
     profil: Profil,
     wartend: Int,
     profilWaehlen: (Profil) -> Unit,
+    anmeldung: AnmeldeStand,
+    abmelden: () -> Unit,
     module: List<SbModul>,
     anpassen: () -> Unit,
     oeffnen: (String) -> Unit,
@@ -204,6 +229,7 @@ private fun MehrSeite(
             ModulZeile("Module anpassen", "Was du siehst und was in der Leiste steht", Symbole.Raster, Farben.Tinte, anpassen)
             Text("Einstellungen und Updates", style = MaterialTheme.typography.titleLarge)
             ProfilBereich(profil, wartend, profilWaehlen)
+            HeimserverBereich(anmeldung, wartend, abmelden)
             UpdateBereich(updates)
         }
     }

@@ -32,11 +32,11 @@ class ProfilSpeicher(private val context: Context) {
      */
     suspend fun setzen(neu: Profil) {
         val angemeldet = profilAus(context.leseEinstellungen.data.first()[PROFIL])
-        if (anmeldungLoeschen(angemeldet, neu)) {
-            HeimserverKonto(context).loeschen()
-            HeimserverAbgleich.abmelden(context)
-        }
+        if (anmeldungLoeschen(angemeldet, neu)) HeimserverSitzung.abmelden(context)
+        val vorher = profil.first()
         context.sbhomeEinstellungen.edit { it[PROFIL] = neu.name }
+        // Neues Profil: die Hülle fragt einmal nach dessen Passwort.
+        if (vorher != null && vorher != neu) HeimserverSitzung.nochmalFragen(context)
     }
 
     companion object {

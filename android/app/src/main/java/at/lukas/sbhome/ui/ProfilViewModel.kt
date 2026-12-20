@@ -3,13 +3,19 @@ package at.lukas.sbhome.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import at.lukas.sbhome.core.daten.AnmeldeLogik
+import at.lukas.sbhome.core.daten.AnmeldeStand
+import at.lukas.sbhome.core.daten.FalschesPasswort
+import at.lukas.sbhome.core.daten.HeimserverSitzung
 import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.ModulEinstellungen
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.ProfilSpeicher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -23,7 +29,10 @@ sealed interface ProfilStand {
     data class Gewaehlt(val profil: Profil) : ProfilStand
 }
 
-/** Profil des Handys und die Auswahl der Module für dieses Profil. */
+/** Anmeldeseite: läuft gerade eine Prüfung, und was ist schiefgegangen? */
+data class AnmeldeVersuch(val laeuft: Boolean = false, val fehler: String? = null)
+
+/** Profil des Handys, die Auswahl der Module für dieses Profil und die Anmeldung am Heimserver. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfilViewModel(app: Application) : AndroidViewModel(app) {
     private val speicher = ProfilSpeicher(app)
@@ -38,8 +47,42 @@ class ProfilViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { p -> if (p == null) flowOf(null) else module.auswahl(p) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** null, solange sie noch lädt. */
+    val anmeldung: StateFlow<AnmeldeStand?> = HeimserverSitzung.stand(app)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Die Anmeldeseite von selbst zeigen (einmal, solange niemand angemeldet ist)? */
+    val anmeldungFragen: StateFlow<Boolean> = combine(HeimserverSitzung.stand(app), HeimserverSitzung.gefragt(app)) { s, g ->
+        AnmeldeLogik.fragen(s, g)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _versuch = MutableStateFlow(AnmeldeVersuch())
+    val versuch: StateFlow<AnmeldeVersuch> = _versuch
+
     init {
         viewModelScope.launch { speicher.uebernehmen() }
+    }
+
+    fun anmelden(passwort: String, fertig: () -> Unit) {
+        val p = (stand.value as? ProfilStand.Gewaehlt)?.profil ?: return
+        viewModelScope.launch {
+            _versuch.value = AnmeldeVersuch(laeuft = true)
+            runCatching { HeimserverSitzung.anmelden(getApplication(), p, passwort) }
+                .onSuccess { _versuch.value = AnmeldeVersuch(); fertig() }
+                .onFailure { e ->
+                    val text = if (e is FalschesPasswort) e.message!! else "Heimserver nicht erreichbar. Für die Anmeldung muss Tailscale am Handy an sein."
+                    _versuch.value = AnmeldeVersuch(fehler = text)
+                }
+        }
+    }
+
+    fun ueberspringen() {
+        _versuch.value = AnmeldeVersuch()
+        viewModelScope.launch { HeimserverSitzung.ueberspringen(getApplication()) }
+    }
+
+    fun abmelden() {
+        viewModelScope.launch { HeimserverSitzung.abmelden(getApplication()) }
     }
 
     fun waehlen(profil: Profil) {

@@ -1,0 +1,1 @@
+Eine Anmeldung für alle Module: Nach der Profilfrage fragt SB Home einmal nach dem Heimserver-Passwort (überspringbar). Anmelden und Abmelden findest du unter Mehr. Nimmt der Heimserver das Passwort nicht mehr an, zeigt Heute einen schmalen Streifen zum neu Eingeben.
