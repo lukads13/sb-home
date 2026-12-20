@@ -24,4 +24,6 @@ data class KalenderEinstellungen(
     val start: Ansicht = Ansicht.Woche,
     val standard: Long? = null,
     val wochenbeginn: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY,
+    /** To-dos anderer Module im Kalender zeigen (Menü „To-dos anzeigen“). */
+    val todos: Boolean = true,
 )

@@ -3,7 +3,17 @@ package at.lukas.sbhome.kalender
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import at.lukas.sbhome.core.daten.ZeitEintrag
+import at.lukas.sbhome.core.daten.ZeitQuellen
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,11 +37,20 @@ data class HeuteKalenderZustand(
 }
 
 /** Lädt die Termine für „Heute“: von Wochenbeginn bis zwei Wochen voraus, ohne ausgeblendete Kalender. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KalenderHeuteViewModel(app: Application) : AndroidViewModel(app) {
     private val quelle = KalenderQuelle(app)
     private val speicher = KalenderSpeicher.von(app)
     private val _zustand = MutableStateFlow(HeuteKalenderZustand())
     val zustand: StateFlow<HeuteKalenderZustand> = _zustand
+
+    /** To-dos für die Schnellansicht (diese und nächste Woche), leer wenn „To-dos anzeigen“ aus ist. */
+    val todos: StateFlow<List<ZeitEintrag>> = combine(
+        _zustand.map { KalenderRaster.wochenStart(it.heute, it.wochenbeginn) }.distinctUntilChanged(),
+        speicher.einstellungen.map { it.todos }.distinctUntilChanged(),
+    ) { von, an -> von to an }
+        .flatMapLatest { (von, an) -> if (an) ZeitQuellen.eintraege(von, von.plusDays(13)) else flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun neuLaden() {
         viewModelScope.launch {

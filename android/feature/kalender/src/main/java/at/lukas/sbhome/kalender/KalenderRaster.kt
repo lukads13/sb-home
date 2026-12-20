@@ -179,6 +179,13 @@ object KalenderRaster {
     }
 
     /** Kurzinfo für die Wochen-Schnellansicht: „4. Advent · 2 Termine, 3,5 h belegt“ oder „frei“. */
+    /** „1 To-do“, „3 To-dos“ oder null, wenn keine offen sind. */
+    fun todoText(offen: Int): String? = when (offen) {
+        0 -> null
+        1 -> "1 To-do"
+        else -> "$offen To-dos"
+    }
+
     fun tagInfo(termine: List<Termin>, tag: LocalDate): String {
         val am = termineAm(termine, tag)
         val ganz = am.filter { it.ganztags }.map { it.titel }

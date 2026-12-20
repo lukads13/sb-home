@@ -44,8 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
+import at.lukas.sbhome.core.ui.LocalModulOeffnen
 import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.core.ui.Symbole
+import at.lukas.sbhome.core.daten.ZeitEintrag
 import at.lukas.sbhome.kalender.Ansicht
 import at.lukas.sbhome.kalender.KalenderRaster
 import at.lukas.sbhome.kalender.KalenderViewModel
@@ -65,8 +67,14 @@ internal fun KalenderSeite(
     val einstellungen by vm.einstellungen.collectAsStateWithLifecycle()
     var auswahlOffen by remember { mutableStateOf(false) }
     var datumOffen by remember { mutableStateOf(false) }
+    val todos by vm.todos.collectAsStateWithLifecycle()
+    // Gemerkt wird nur, welcher Eintrag offen ist; der Stand kommt laufend aus der Quelle.
+    var todoOffen by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val modulOeffnen = LocalModulOeffnen.current
+    val todoAntippen: (ZeitEintrag) -> Unit = { todoOffen = it.modul to it.id }
     val eintraege = listOf(
         MenueEintrag("Kalender einblenden …") { auswahlOffen = true },
+        MenueEintrag("To-dos anzeigen", haken = einstellungen.todos) { vm.einstellen { it.copy(todos = !it.todos) } },
         MenueEintrag("Gehe zu Datum …") { datumOffen = true },
     ) + menue
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.neuLaden() }
@@ -90,9 +98,10 @@ internal fun KalenderSeite(
                     when (z.ansicht) {
                         Ansicht.Tag, Ansicht.Woche -> Zeitraster(
                             tage = z.tage, termine = z.termine, jetzt = z.jetzt, oeffne = oeffneTermin, tagAntippen = vm::tagGewaehlt,
+                            todos = todos, todoAntippen = todoAntippen,
                         )
-                        Ansicht.ZweiWochen -> ZweiWochen(z.tage, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt)
-                        Ansicht.Monat -> Monat(z.tage, z.datum, z.gewaehlt, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt)
+                        Ansicht.ZweiWochen -> ZweiWochen(z.tage, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt, todos, todoAntippen)
+                        Ansicht.Monat -> Monat(z.tage, z.datum, z.gewaehlt, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt, todos, todoAntippen)
                     }
                 }
             }
@@ -101,6 +110,15 @@ internal fun KalenderSeite(
     }
     if (auswahlOffen) KalenderAuswahl(kalender, einstellungen.aus, vm::kalenderZeigen) { auswahlOffen = false }
     if (datumOffen) GeheZuDatum(z.gewaehlt, vm::gehe) { datumOffen = false }
+    val offenerTodo = todoOffen?.let { (modul, id) -> todos.firstOrNull { it.modul == modul && it.id == id } }
+    if (offenerTodo != null) {
+        ToDoBlatt(
+            offenerTodo,
+            abhaken = { vm.abhaken(offenerTodo, it) },
+            oeffnen = offenerTodo.ziel?.let { ziel -> { todoOffen = null; modulOeffnen(offenerTodo.modul, ziel) } },
+            schliessen = { todoOffen = null },
+        )
+    }
 }
 
 internal val KALENDER_RECHTE = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
