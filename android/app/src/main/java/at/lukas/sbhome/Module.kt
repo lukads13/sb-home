@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import android.content.Context
 import at.lukas.sbhome.core.daten.Abgleicher
+import at.lukas.sbhome.core.daten.ZeitQuelle
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Platz
@@ -42,6 +43,12 @@ fun alleAbgleicher(context: Context): List<Abgleicher> = listOf(
     LeseAbgleich(context),
     TodoAbgleicher(context),
 )
+
+/**
+ * Module, die Einträge mit Datum für andere anbieten (z. B. To-do für den Kalender).
+ * Die Hülle meldet davon nur die an, deren Modul im Profil eingeblendet ist.
+ */
+fun alleZeitquellen(context: Context): List<ZeitQuelle> = listOf()
 
 /** Modul, das es noch nicht gibt: zeigt nur einen Hinweis. */
 private class PlatzhalterModul(

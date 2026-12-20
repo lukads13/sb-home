@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.dp
  * Öffnet die Einstellungen des Moduls, dessen Seite gerade zu sehen ist; null, wenn es keine hat.
  * Die Hülle setzt das, darum steht „Einstellungen“ im Menü jedes Modul-Kopfs ohne eigenes Zutun.
  */
+/**
+ * Öffnet ein anderes Modul an einer Stelle, z. B. ("todo", "aufgabe/<id>") aus dem Kalender.
+ * Die Hülle setzt es; so springen Module zueinander, ohne sich zu kennen.
+ */
+val LocalModulOeffnen = staticCompositionLocalOf<(modul: String, ziel: String?) -> Unit> { { _, _ -> } }
+
 val LocalEinstellungen = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**

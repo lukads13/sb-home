@@ -1,6 +1,10 @@
 package at.lukas.sbhome.ui
 
 import at.lukas.sbhome.alleModule
+import at.lukas.sbhome.alleZeitquellen
+import at.lukas.sbhome.core.daten.ZeitQuellen
+import at.lukas.sbhome.core.ui.LocalModulOeffnen
+import androidx.compose.runtime.remember
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
@@ -93,6 +97,10 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     )
     val leiste = anordnung.leiste.mapNotNull(nachId::get)
     val unterMehr = anordnung.mehr.mapNotNull(nachId::get)
+    // Einträge mit Datum (z. B. To-dos im Kalender) nur von Modulen, die das Profil zeigt.
+    val zeitquellen = remember { alleZeitquellen(context.applicationContext) }
+    val eingeblendet = (leiste + unterMehr).map { it.id }.toSet()
+    LaunchedEffect(eingeblendet) { ZeitQuellen.setzen(zeitquellen.filter { it.modul in eingeblendet }) }
     // Gewählter Eintrag der Leiste; fällt auf Heute zurück, wenn das Modul die Leiste verlassen hat.
     var bereich by rememberSaveable { mutableStateOf(HEUTE) }
     val aktuell = if (bereich == HEUTE || bereich == MEHR || leiste.any { it.id == bereich }) bereich else HEUTE
@@ -168,7 +176,10 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             @Composable
             fun SbModul.SeiteMitKopf(ziel: String?, zurueck: () -> Unit) {
                 val zahnrad: (() -> Unit)? = if (hatEinstellungen) ({ einstellungenVon = id }) else null
-                CompositionLocalProvider(LocalEinstellungen provides zahnrad) { Seite(m, ziel, zurueck) }
+                CompositionLocalProvider(
+                    LocalEinstellungen provides zahnrad,
+                    LocalModulOeffnen provides { modul, stelle -> if (module.any { it.id == modul }) oeffnen(modul, stelle) },
+                ) { Seite(m, ziel, zurueck) }
             }
             when {
                 einstellungenModul != null -> einstellungenModul.Einstellungen(m) { einstellungenVon = null }
