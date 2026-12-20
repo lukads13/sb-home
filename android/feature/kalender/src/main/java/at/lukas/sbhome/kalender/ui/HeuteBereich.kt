@@ -201,11 +201,31 @@ fun KalenderHeuteTermine(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = 
             }
             z.laedt -> Text("Termine werden geladen …", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
             else -> {
-                val liste = KalenderRaster.heuteListe(z.termine, tag, z.jetzt)
                 HorizontalDivider(color = Farben.Linie)
                 Column(Modifier.fillMaxWidth().heightIn(max = 236.dp).verticalScroll(rememberScrollState())) {
-                    if (liste.isEmpty()) Text("Keine Termine. Der Tag ist frei.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(vertical = 16.dp))
-                    liste.forEach { t -> TerminZeile(t, z.jetzt) { oeffne(KalenderZiel.termin(it)) } }
+                    if (z.versatz == 0) {
+                        KalenderRaster.alsNaechstesAb(z.termine, z.jetzt).forEachIndexed { i, (d, liste) ->
+                            Text(
+                                if (i == 0) "Heute" else "Morgen, ${KalenderRaster.wochentagKurz(d)} ${d.dayOfMonth}.",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Farben.TextLeise,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                            )
+                            if (liste.isEmpty()) {
+                                Text(
+                                    if (i == 0) "Heute keine Termine mehr." else "Morgen ist frei.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Farben.TextLeise,
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                            }
+                            liste.forEach { t -> TerminZeile(t, z.jetzt) { oeffne(KalenderZiel.termin(it)) } }
+                        }
+                    } else {
+                        val liste = KalenderRaster.heuteListe(z.termine, tag, z.jetzt)
+                        if (liste.isEmpty()) Text("Keine Termine. Der Tag ist frei.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(vertical = 16.dp))
+                        liste.forEach { t -> TerminZeile(t, z.jetzt) { oeffne(KalenderZiel.termin(it)) } }
+                    }
                 }
                 HorizontalDivider(color = Farben.Linie)
             }

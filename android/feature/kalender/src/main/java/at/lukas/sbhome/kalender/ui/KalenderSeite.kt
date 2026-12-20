@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -82,13 +83,18 @@ internal fun KalenderSeite(
             Umschalter(z.ansicht, vm::ansicht)
             Periode(z.titel, zurueck = { vm.blaettern(-1) }, vor = { vm.blaettern(1) })
             HorizontalDivider(color = Farben.Linie)
-            when {
-                !z.erlaubt && !z.laedt -> KeineErlaubnis { erlaubnis.launch(KALENDER_RECHTE) }
-                z.ansicht == Ansicht.Tag || z.ansicht == Ansicht.Woche -> Zeitraster(
-                    tage = z.tage, termine = z.termine, jetzt = z.jetzt, oeffne = oeffneTermin, tagAntippen = vm::tagGewaehlt,
-                )
-                z.ansicht == Ansicht.ZweiWochen -> ZweiWochen(z.tage, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt)
-                else -> Monat(z.tage, z.datum, z.gewaehlt, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt)
+            if (!z.erlaubt && !z.laedt) {
+                KeineErlaubnis { erlaubnis.launch(KALENDER_RECHTE) }
+            } else {
+                Box(Modifier.fillMaxSize().clipToBounds().wischen(vm::blaettern)) {
+                    when (z.ansicht) {
+                        Ansicht.Tag, Ansicht.Woche -> Zeitraster(
+                            tage = z.tage, termine = z.termine, jetzt = z.jetzt, oeffne = oeffneTermin, tagAntippen = vm::tagGewaehlt,
+                        )
+                        Ansicht.ZweiWochen -> ZweiWochen(z.tage, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt)
+                        Ansicht.Monat -> Monat(z.tage, z.datum, z.gewaehlt, z.termine, z.jetzt, oeffneTermin, vm::tagGewaehlt)
+                    }
+                }
             }
         }
         unten()

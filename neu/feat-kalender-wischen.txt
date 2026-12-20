@@ -1,0 +1,2 @@
+Kalender: Seitlich wischen blättert zum nächsten oder vorigen Zeitraum, in jeder Ansicht.
+Heute: „Als Nächstes“ zeigt nur noch, was ab jetzt kommt, und dazu die Termine von morgen.

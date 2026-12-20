@@ -136,4 +136,22 @@ class KalenderRasterTest {
         assertEquals(listOf(3L, 2L, 1L), KalenderRaster.heuteListe(liste, do17, um(15)).map { it.id })
         assertEquals(listOf(3L, 1L, 2L), KalenderRaster.heuteListe(liste, do17, um(15, tag = do17.minusDays(1))).map { it.id })
     }
+
+    @Test
+    fun alsNaechstesAbJetztMitMorgen() {
+        val morgen = do17.plusDays(1)
+        val liste = listOf(
+            t(1, um(8), um(12)),
+            t(2, um(14), um(16)),
+            t(3, um(18), um(19)),
+            t(4, do17.atStartOfDay(zone), morgen.atStartOfDay(zone), true),
+            t(5, um(9, tag = morgen), um(10, tag = morgen)),
+            t(6, um(9, tag = morgen.plusDays(1)), um(10, tag = morgen.plusDays(1))),
+        )
+        val (heute, folgetag) = KalenderRaster.alsNaechstesAb(liste, um(15))
+        assertEquals(do17, heute.first)
+        assertEquals(listOf(4L, 2L, 3L), heute.second.map { it.id })
+        assertEquals(morgen, folgetag.first)
+        assertEquals(listOf(5L), folgetag.second.map { it.id })
+    }
 }

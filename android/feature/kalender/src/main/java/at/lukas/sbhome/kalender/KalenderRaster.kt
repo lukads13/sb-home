@@ -203,4 +203,15 @@ object KalenderRaster {
         val (vorbei, offen) = am.partition { !it.ganztags && !it.ende.isAfter(jetzt) }
         return offen + vorbei
     }
+
+    /**
+     * „Als Nächstes“ auf „Heute“: geht von jetzt aus. Vom heutigen Tag nur, was noch nicht vorbei ist
+     * (ganztägige bleiben), dazu alle Termine von morgen. Ergebnis: heute und morgen, je mit Liste.
+     */
+    fun alsNaechstesAb(termine: List<Termin>, jetzt: ZonedDateTime): List<Pair<LocalDate, List<Termin>>> {
+        val heute = jetzt.toLocalDate()
+        val offen = termineAm(termine, heute).filter { it.ganztags || it.ende.isAfter(jetzt) }
+        val morgen = heute.plusDays(1)
+        return listOf(heute to offen, morgen to termineAm(termine, morgen))
+    }
 }
