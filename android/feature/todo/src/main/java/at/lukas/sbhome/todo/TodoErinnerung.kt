@@ -40,7 +40,7 @@ object TodoErinnerung {
     private const val KANAL = "todo_erinnerung"
     private const val ABLAGE = "todo_erinnerung_geplant"
     private const val ARBEIT = "todo_erinnerung_"
-    const val ZIEL_AUFGABE = "aufgabe:"
+    const val ZIEL_AUFGABE = TodoZeit.ZIEL_AUFGABE
     private val sperre = Mutex()
 
     /** Plant alle Erinnerungen nach dem Stand am Handy neu; nur, was sich geändert hat. */

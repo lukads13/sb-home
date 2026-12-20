@@ -23,6 +23,7 @@ import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeselisteModul
 import at.lukas.sbhome.todo.TodoAbgleicher
 import at.lukas.sbhome.todo.TodoModul
+import at.lukas.sbhome.todo.TodoZeitQuelle
 
 /**
  * Alle eingebauten Module, in der Reihenfolge der Leiste und von „Mehr“.
@@ -48,7 +49,9 @@ fun alleAbgleicher(context: Context): List<Abgleicher> = listOf(
  * Module, die Einträge mit Datum für andere anbieten (z. B. To-do für den Kalender).
  * Die Hülle meldet davon nur die an, deren Modul im Profil eingeblendet ist.
  */
-fun alleZeitquellen(context: Context): List<ZeitQuelle> = listOf()
+fun alleZeitquellen(context: Context): List<ZeitQuelle> = listOf(
+    TodoZeitQuelle(context),
+)
 
 /** Modul, das es noch nicht gibt: zeigt nur einen Hinweis. */
 private class PlatzhalterModul(
