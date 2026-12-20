@@ -1,0 +1,1 @@
+Grundlage, damit Module Einträge mit Datum füreinander anbieten können, zum Beispiel To-dos im Kalender. Sichtbar wird das mit den nächsten Modul-Updates.
