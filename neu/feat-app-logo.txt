@@ -1,0 +1,1 @@
+SB Home hat jetzt ein eigenes Logo: farbige Bögen auf Dunkelblau. Auf Android 13 und neuer passt es sich auch an farbige Design-Symbole an.
