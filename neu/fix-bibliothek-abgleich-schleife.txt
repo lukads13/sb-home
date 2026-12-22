@@ -1,0 +1,1 @@
+Bibliothek: Der Abgleich läuft nach einer Änderung nicht mehr endlos weiter (Akku), und an Einträgen steht kein „wartet auf Abgleich“ mehr.
