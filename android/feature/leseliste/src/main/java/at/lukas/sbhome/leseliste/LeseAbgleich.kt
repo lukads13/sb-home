@@ -37,8 +37,12 @@ class LeseAbgleich(context: Context) : Abgleicher {
     }
 
     override suspend fun holen(sitzung: Sitzung, wartend: Map<String, Set<String>>) {
+        // Nachreichen nur, solange der Besitzer unbekannt war (erste Anmeldung, Zeit vor dem gemeinsamen
+        // Abgleich). Danach landet jede Änderung sofort in der Warteschlange. Gerade gesendete Einträge
+        // tragen bis zum Holen noch offen = true; würde man sie hier wieder ablegen, gliche das Handy
+        // ohne Ende ab.
+        val nachgereicht = if (speicher.meta(BESITZER) == null) nachreichen(sitzung.besitzer) else emptyMap()
         speicher.metaSetzen(BESITZER, sitzung.besitzer)
-        val nachgereicht = nachreichen(sitzung.besitzer)
         val wartendE = wartend[EINTRAEGE].orEmpty() + nachgereicht[EINTRAEGE].orEmpty()
         val wartendN = wartend[NOTIZEN].orEmpty() + nachgereicht[NOTIZEN].orEmpty()
 
@@ -54,7 +58,7 @@ class LeseAbgleich(context: Context) : Abgleicher {
 
     /**
      * Änderungen am Handy, die noch nicht in der Warteschlange stehen: aus der Zeit vor dem gemeinsamen
-     * Abgleich, oder entstanden, bevor der Besitzer bekannt war. Sie kommen jetzt hinein.
+     * Abgleich, oder entstanden, bevor der Besitzer bekannt war. Sie kommen einmal hinein.
      */
     private suspend fun nachreichen(besitzer: String): Map<String, Set<String>> {
         val schlange = Warteschlange.von(app)

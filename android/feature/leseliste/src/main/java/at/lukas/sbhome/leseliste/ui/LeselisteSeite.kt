@@ -692,7 +692,6 @@ private fun zeilenAktionen(e: Eintrag, vm: LeselisteViewModel) = ZeilenAktionen(
 private fun unterzeileMitStand(e: Eintrag): String {
     val teile = mutableListOf(LeseLogik.unterzeile(e))
     if (e.status == Status.Wiedervorlage.text && e.wiedervorlage.isNotBlank()) teile += "wieder am ${LeseLogik.datumText(e.wiedervorlage)}"
-    if (e.offen || e.neu) teile += "wartet auf Abgleich"
     return teile.filter { it.isNotEmpty() }.joinToString(", ")
 }
 
