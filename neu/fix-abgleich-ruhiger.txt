@@ -1,0 +1,1 @@
+Ruhigerer Abgleich: Der Ladebalken erscheint nur noch, wenn du selbst auf „Offline“ tippst, danach kurz „Abgeglichen“. Änderungen kurz hintereinander gehen gesammelt in einem Abgleich raus.

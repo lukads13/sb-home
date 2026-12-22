@@ -15,6 +15,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,10 +36,16 @@ fun nichtErreichbarText(wartend: Int): String = when (wartend) {
     else -> "Offline · $wartend Änderungen warten"
 }
 
+/** Wie lange „Abgeglichen“ nach einem angetippten Abgleich stehen bleibt. */
+private const val ERFOLG_MS = 2_500L
+
+/** Nach so langer Zeit ohne Ergebnis gilt ein angetippter Abgleich als vorbei (z. B. Prozess pausiert). */
+private const val MANUELL_MS = 60_000L
+
 /**
- * Abgleich mit dem Heimserver (Entwurf D2), bewusst unauffällig: ein dünner Ladebalken, solange er
- * läuft, und ein schmaler Streifen „Offline“, wenn der Pi nicht erreichbar war. Antippen versucht es
- * nochmal. Sonst nichts.
+ * Hinweis zum Heimserver (Entwurf D2), bewusst ruhig. Abgleiche im Hintergrund zeigt er nicht.
+ * Er zeigt nur den schmalen Streifen „Offline“, wenn der Pi nicht erreichbar war. Antippen gleicht
+ * einmal ab: Solange das läuft, steht ein dünner Balken da, danach kurz „Abgeglichen“, dann nichts mehr.
  */
 @Composable
 fun HeimserverLeiste(
@@ -44,25 +56,69 @@ fun HeimserverLeiste(
     modifier: Modifier = Modifier,
     farbe: Color = Farben.Tinte,
 ) {
-    when {
-        laeuft -> LinearProgressIndicator(modifier.fillMaxWidth().height(2.dp), color = farbe, trackColor = Color.Transparent)
-        nichtErreichbar -> Row(
-            modifier
-                .fillMaxWidth()
-                .background(Farben.Warnung.copy(alpha = 0.45f))
-                .clickable(onClickLabel = "Nochmal versuchen", role = Role.Button, onClick = nochmal)
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(Farben.TextLeise))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                nichtErreichbarText(wartend),
-                style = MaterialTheme.typography.labelSmall,
-                color = Farben.Tinte,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    var manuell by remember { mutableStateOf(false) }
+    var gestartet by remember { mutableStateOf(false) }
+    var erfolg by remember { mutableStateOf(false) }
+    LaunchedEffect(laeuft, nichtErreichbar, manuell) {
+        if (!manuell) return@LaunchedEffect
+        when {
+            laeuft -> {
+                gestartet = true
+                delay(MANUELL_MS)
+                manuell = false
+            }
+            // Fertig: lief schon, oder war so schnell, dass nur „wieder erreichbar“ ankam.
+            gestartet || !nichtErreichbar -> {
+                erfolg = !nichtErreichbar
+                gestartet = false
+                manuell = false
+            }
+            else -> {
+                // Angetippt, aber noch nicht gestartet: nicht ewig warten.
+                delay(MANUELL_MS)
+                manuell = false
+            }
         }
+    }
+    LaunchedEffect(erfolg) {
+        if (erfolg) {
+            delay(ERFOLG_MS)
+            erfolg = false
+        }
+    }
+    when {
+        manuell && (laeuft || !gestartet) ->
+            LinearProgressIndicator(modifier.fillMaxWidth().height(2.dp), color = farbe, trackColor = Color.Transparent)
+        erfolg -> Streifen(modifier, Farben.Verbunden.copy(alpha = 0.35f), "Abgeglichen")
+        nichtErreichbar -> Streifen(
+            modifier.clickable(onClickLabel = "Nochmal versuchen", role = Role.Button) {
+                manuell = true
+                gestartet = false
+                nochmal()
+            },
+            Farben.Warnung.copy(alpha = 0.45f),
+            nichtErreichbarText(wartend),
+        )
+    }
+}
+
+@Composable
+private fun Streifen(modifier: Modifier, hintergrund: Color, text: String) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(hintergrund)
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(Farben.TextLeise))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = Farben.Tinte,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

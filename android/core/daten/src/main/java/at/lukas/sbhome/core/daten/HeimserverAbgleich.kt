@@ -138,9 +138,13 @@ object HeimserverAbgleich {
 
     private val mitNetz = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Bald abgleichen, sobald Netz da ist. Bei Fehlern wiederholt WorkManager mit wachsendem Abstand. */
+    /**
+     * Bald abgleichen, sobald Netz da ist. Mehrere Änderungen kurz hintereinander gehen in einem Lauf raus
+     * (der Auftrag wartet [SAMMELN_S] Sekunden). Bei Fehlern wiederholt WorkManager mit wachsendem Abstand.
+     */
     fun bald(context: Context) {
         val arbeit = OneTimeWorkRequestBuilder<HeimserverArbeit>()
+            .setInitialDelay(SAMMELN_S, TimeUnit.SECONDS)
             .setConstraints(mitNetz)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .build()
@@ -164,6 +168,7 @@ object HeimserverAbgleich {
         Warteschlange.von(context).leeren()
     }
 
+    private const val SAMMELN_S = 20L
     private const val BALD = "heimserver_abgleich"
     private const val REGEL = "heimserver_abgleich_regel"
 }
