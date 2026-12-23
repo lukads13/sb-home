@@ -251,6 +251,12 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
     fun merker(n: Notiz, an: Boolean) =
         aendern(n, if (an) "Archiviert sich in ${NotizLogik.MERKER_TAGE} Tagen" else "Bleibt jetzt stehen") { NotizLogik.merker(it, an, Instant.now()) }
 
+    /** Nur für eigene Notizen; das prüft auch der Heimserver. */
+    fun teilen(n: Notiz, an: Boolean) {
+        val partner = NotizLogik.partner(ansicht.value.profil)
+        aendern(n, if (an) "$partner sieht die Notiz ab dem nächsten Abgleich" else "$partner sieht die Notiz nicht mehr") { it.copy(geteilt = an) }
+    }
+
     /** Nur Lage und Schalter, nie der Text: Der kann inzwischen weitergeschrieben sein. */
     fun rueckgaengig() {
         val v = ansicht.value.hinweis?.vorher ?: return
@@ -259,7 +265,7 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
             aenderungen.aendern(v.id) {
                 it.copy(
                     archiviertAm = v.archiviertAm, geloeschtAm = v.geloeschtAm, merkerBis = v.merkerBis,
-                    angeheftet = v.angeheftet, nachschlagen = v.nachschlagen,
+                    angeheftet = v.angeheftet, nachschlagen = v.nachschlagen, geteilt = v.geteilt,
                 )
             }
         }

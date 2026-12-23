@@ -1,5 +1,6 @@
 package at.lukas.sbhome.notizen
 
+import at.lukas.sbhome.core.daten.Profil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -99,5 +100,15 @@ class NotizLogikTest {
         assertEquals("Plan (andere Fassung)", k.titel)
         assertEquals(false, k.geteilt)
         assertEquals("b", k.id)
+    }
+
+    @Test
+    fun teilTextNenntDieAnderePerson() {
+        val n = Notiz("a", besitzer = "ich")
+        assertNull(NotizLogik.teilText(n, "ich", Profil.Lukas))
+        assertEquals("Geteilt mit Juliane", NotizLogik.teilText(n.copy(geteilt = true), "ich", Profil.Lukas))
+        assertEquals("Von Lukas", NotizLogik.teilText(n.copy(geteilt = true, besitzer = "du"), "ich", Profil.Juliane))
+        // Vor dem ersten Abgleich kennt das Handy sein Konto noch nicht
+        assertNull(NotizLogik.teilText(Notiz("b"), null, Profil.Lukas))
     }
 }

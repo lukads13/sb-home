@@ -1,5 +1,6 @@
 package at.lukas.sbhome.notizen
 
+import at.lukas.sbhome.core.daten.Profil
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -78,6 +79,16 @@ object NotizLogik {
     )
 
     // --- Anzeige ---
+
+    /** Die andere Person im Haushalt. */
+    fun partner(ich: Profil?): String = Profil.entries.firstOrNull { it != ich }?.anzeige ?: "dem Haushalt"
+
+    /** „Geteilt mit …“ bei eigenen, „Von …“ bei fremden Notizen, null bei privaten. */
+    fun teilText(n: Notiz, ich: String?, profil: Profil?): String? = when {
+        !istEigene(n, ich) -> "Von ${partner(profil)}"
+        n.geteilt -> "Geteilt mit ${partner(profil)}"
+        else -> null
+    }
 
     /** „noch 3 Tage“, am letzten Tag „noch heute“. */
     fun merkerText(bis: Instant, jetzt: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
