@@ -1,0 +1,21 @@
+{
+  "name": "sb-home-notiz-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bauen": "node bauen.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/markdown": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

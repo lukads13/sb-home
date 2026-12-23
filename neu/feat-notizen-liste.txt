@@ -1,0 +1,1 @@
+Neues Modul Notizen (unter Mehr): schreiben mit Fett, Listen, Haken und Tabellen, auch ohne Netz. Eine Notiz zur Seite wischen legt sie ins Archiv, Dauerhaftes liegt unter „Nachschlagen“.

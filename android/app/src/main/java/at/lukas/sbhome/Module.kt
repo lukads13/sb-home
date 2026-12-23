@@ -21,6 +21,8 @@ import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.KalenderModul
 import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeselisteModul
+import at.lukas.sbhome.notizen.NotizAbgleicher
+import at.lukas.sbhome.notizen.NotizModul
 import at.lukas.sbhome.todo.TodoAbgleicher
 import at.lukas.sbhome.todo.TodoModul
 import at.lukas.sbhome.todo.TodoZeitQuelle
@@ -34,6 +36,7 @@ val alleModule: List<SbModul> = listOf(
     TodoModul,
     KalenderModul,
     LeselisteModul,
+    NotizModul,
 )
 
 /**
@@ -43,6 +46,7 @@ val alleModule: List<SbModul> = listOf(
 fun alleAbgleicher(context: Context): List<Abgleicher> = listOf(
     LeseAbgleich(context),
     TodoAbgleicher(context),
+    NotizAbgleicher(context),
 )
 
 /**
