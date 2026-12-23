@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.notizen.Label
 import at.lukas.sbhome.notizen.Notiz
 import at.lukas.sbhome.notizen.NotizLogik
 import at.lukas.sbhome.notizen.NotizModul
@@ -47,10 +48,10 @@ import kotlin.math.roundToInt
 /** Eine Notiz in einer Liste: Titel, Anfang des Texts und eine Zeile mit Datum und Merkmalen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun NotizZeile(n: Notiz, jetzt: Instant, unter: String?, oeffnen: () -> Unit, lang: () -> Unit) {
+internal fun NotizZeile(n: Notiz, jetzt: Instant, unter: String?, oeffnen: () -> Unit, lang: () -> Unit, labels: List<Label> = emptyList(), fund: String? = null) {
     // Der Text kann lang sein; nur neu umwandeln, wenn sich die Notiz ändert
     val titel = remember(n) { NotizLogik.anzeigeTitel(n) }
-    val vorschau = remember(n) { NotizLogik.vorschau(n) }
+    val vorschau = remember(n, fund) { fund ?: NotizLogik.vorschau(n) }
     val haken = remember(n) { NotizLogik.hakenStand(n.text) }
     Column(
         Modifier.fillMaxWidth().background(Farben.Weiss)
@@ -75,6 +76,7 @@ internal fun NotizZeile(n: Notiz, jetzt: Instant, unter: String?, oeffnen: () ->
                 n.merkerBis?.takeIf { it.isAfter(jetzt) && n.archiviertAm == null && n.geloeschtAm == null }?.let { "Merker, " + NotizLogik.merkerText(it, jetzt) },
                 "Angeheftet".takeIf { n.angeheftet },
                 haken?.let { "$it erledigt" },
+                n.labels.mapNotNull { id -> labels.firstOrNull { it.id == id }?.name }.joinToString(", ").ifEmpty { null },
             )
             if (merkmale.isNotEmpty()) {
                 Text(

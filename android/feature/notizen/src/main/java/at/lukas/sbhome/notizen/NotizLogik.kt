@@ -26,6 +26,8 @@ object NotizLogik {
 
     fun istEigene(n: Notiz, ich: String?): Boolean = n.besitzer.isEmpty() || n.besitzer == ich
 
+    fun istEigenes(l: Label, ich: String?): Boolean = l.besitzer.isEmpty() || l.besitzer == ich
+
     /** Laufende Merker zuerst (der älteste oben), dann Angeheftetes, dann das zuletzt Geänderte. */
     fun uebersicht(alle: List<Notiz>, nachschlagen: Boolean, jetzt: Instant): List<Notiz> =
         alle.filter { ort(it, jetzt) == Ort.Uebersicht && it.nachschlagen == nachschlagen }
