@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Symbol lange drücken (im Niagara Launcher nach rechts wischen) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="notiz_neu"
+        android:icon="@drawable/notiz_neu"
+        android:shortcutShortLabel="@string/notiz_neu">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="at.lukas.sbhome"
+            android:targetClass="at.lukas.sbhome.notizen.ui.SchnellnotizActivity" />
+    </shortcut>
+</shortcuts>

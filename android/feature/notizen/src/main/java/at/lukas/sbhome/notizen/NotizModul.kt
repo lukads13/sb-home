@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
+import at.lukas.sbhome.notizen.ui.EinstellungenSeite
 import at.lukas.sbhome.notizen.ui.NotizSeite
 import at.lukas.sbhome.notizen.ui.NotizViewModel
 
@@ -34,6 +35,11 @@ object NotizModul : SbModul {
         }
         NotizSeite(modifier, vm, zurueck)
     }
+
+    override val hatEinstellungen = true
+
+    @Composable
+    override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) = EinstellungenSeite(modifier, zurueck)
 
     const val ZIEL_NOTIZ = "notiz/"
 }

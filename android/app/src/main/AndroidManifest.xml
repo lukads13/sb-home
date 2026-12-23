@@ -22,6 +22,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- „Neue Notiz“ ist ein zweites Launcher-Symbol. INFO sucht Android zuerst, damit
+                 getLaunchIntentForPackage (Benachrichtigungen) weiter diese Seite öffnet. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/kurzbefehle" />
         </activity>
 
         <provider

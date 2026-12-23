@@ -17,19 +17,18 @@ import at.lukas.sbhome.notizen.NotizJson
 import at.lukas.sbhome.notizen.NotizLogik
 import at.lukas.sbhome.notizen.NotizSpeicher
 import at.lukas.sbhome.notizen.NotizStand
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 
 /** Was außer dem Editor zu sehen ist. */
@@ -73,6 +72,7 @@ data class NotizZustand(
 class NotizViewModel(app: Application) : AndroidViewModel(app) {
     private val speicher = NotizSpeicher.von(app)
     private val aenderungen = NotizAenderungen(app)
+    private val hintergrund = NotizAenderungen.hintergrund
     private val ansicht = MutableStateFlow(NotizAnsicht())
 
     val zustand: StateFlow<NotizZustand> = combine(
@@ -142,8 +142,10 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
     fun oeffnen(id: String) {
         if (ansicht.value.editor?.id == id) return
         viewModelScope.launch {
-            // Von einem Sprungziel aus kann der Speicher noch laden
-            val n = speicher.stand.first { it.geladen }.notizen.firstOrNull { it.id == id } ?: return@launch
+            // Von einem Sprungziel aus kann der Speicher noch laden oder die Schnellnotiz gerade entstehen
+            val n = withTimeoutOrNull(3000) {
+                speicher.stand.mapNotNull { s -> s.notizen.firstOrNull { it.id == id } }.first()
+            } ?: return@launch
             zeigen(n)
         }
     }
@@ -278,11 +280,5 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val PAUSE_MS = 700L
-
-        /**
-         * Speichern läuft weiter, wenn die Seite zugeht. Ein Faden nacheinander, damit ein älterer Text
-         * keinen neueren überholt.
-         */
-        val hintergrund = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     }
 }
