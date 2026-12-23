@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -252,17 +254,21 @@ internal fun NotizAktionen(n: Notiz, z: NotizZustand, vm: NotizViewModel, schlie
         LabelBlatt(n.id, z, vm, schliessen)
         return
     }
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
+    // Gleich ganz offen, sonst stehen die letzten Zeilen unter dem Bildschirmrand
+    val blatt = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = schliessen, sheetState = blatt, containerColor = Farben.Weiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel(NotizLogik.anzeigeTitel(n))
-            notizMenue(n, vm).forEach { e -> BlattZeile(e.text, e.haken) { schliessen(); e.aktion() } }
-            BlattZeile("Labels …") { labels = true }
+            val oeffnen = { labels = true }
+            notizMenue(n, vm, oeffnen).forEach { e ->
+                BlattZeile(e.text, e.haken) { if (e.aktion !== oeffnen) schliessen(); e.aktion() }
+            }
         }
     }
 }
 
 /** Die Aktionen einer Notiz, im Menü des Editors und beim langen Drücken dieselben. */
-internal fun notizMenue(n: Notiz, vm: NotizViewModel): List<MenueEintrag> = buildList {
+internal fun notizMenue(n: Notiz, vm: NotizViewModel, labels: () -> Unit): List<MenueEintrag> = buildList {
     val jetzt = Instant.now()
     if (NotizLogik.ort(n, jetzt) == Ort.Archiv) {
         add(MenueEintrag("Hervorholen") { vm.hervorholen(n) })
@@ -272,6 +278,7 @@ internal fun notizMenue(n: Notiz, vm: NotizViewModel): List<MenueEintrag> = buil
         add(MenueEintrag("Merker (${NotizLogik.MERKER_TAGE} Tage)", n.merkerBis != null) { vm.merker(n, n.merkerBis == null) })
         add(MenueEintrag("Archivieren") { vm.archivieren(n); vm.schliessen() })
     }
+    add(MenueEintrag("Labels …", aktion = labels))
     if (NotizLogik.istEigene(n, vm.zustand.value.ansicht.ich)) {
         add(MenueEintrag("Mit ${NotizLogik.partner(vm.zustand.value.ansicht.profil)} teilen", n.geteilt) { vm.teilen(n, !n.geteilt) })
         add(MenueEintrag("In den Papierkorb") { vm.loeschen(n); vm.schliessen() })

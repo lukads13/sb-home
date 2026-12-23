@@ -44,7 +44,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
-import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.notizen.Notiz
 import at.lukas.sbhome.notizen.NotizLogik
 import at.lukas.sbhome.notizen.Ort
@@ -74,7 +73,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
             "Notiz",
             unter = n?.let { listOfNotNull(statusText(it, jetzt), NotizLogik.teilText(it, z.ansicht.ich, z.ansicht.profil)).joinToString(" · ").ifEmpty { null } },
             zurueck = vm::schliessen,
-            menue = if (n == null) emptyList() else notizMenue(n, vm) + MenueEintrag("Labels …") { labels = true },
+            menue = if (n == null) emptyList() else notizMenue(n, vm) { labels = true },
             einstellungen = null,
         )
         Leiste(z, vm)
