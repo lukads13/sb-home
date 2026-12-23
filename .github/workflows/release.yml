@@ -16,6 +16,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Wartet auf die Freigabe des Besitzers (GitHub: Settings → Environments → release)
+    environment: release
     timeout-minutes: 30
     defaults:
       run:
