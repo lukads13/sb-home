@@ -102,7 +102,7 @@ internal fun Leiste(z: NotizZustand, vm: NotizViewModel) {
     if (z.ansicht.passwortFalsch) PasswortFalschStreifen()
     HeimserverLeiste(
         laeuft = z.heimserver == HeimserverZustand.Laeuft,
-        nichtErreichbar = z.heimserver == HeimserverZustand.NichtErreichbar,
+        nichtErreichbar = z.offline,
         wartend = z.wartend,
         nochmal = vm::abgleichen,
         farbe = NotizModul.farbe,

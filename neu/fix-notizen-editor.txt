@@ -1,0 +1,3 @@
+Notizen: Der Editor nutzt jetzt den ganzen Platz über der Tastatur. Vorher blieb nur eine Zeile.
+
+Ohne Verbindung zum Heimserver springt die Seite der Notizen nicht mehr.
