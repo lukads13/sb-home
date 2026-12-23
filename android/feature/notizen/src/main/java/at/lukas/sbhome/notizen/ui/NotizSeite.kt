@@ -3,6 +3,7 @@ package at.lukas.sbhome.notizen.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +16,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -50,6 +54,7 @@ import at.lukas.sbhome.notizen.Notiz
 import at.lukas.sbhome.notizen.NotizLogik
 import at.lukas.sbhome.notizen.NotizModul
 import at.lukas.sbhome.notizen.Ort
+import at.lukas.sbhome.notizen.SuchLogik
 import kotlinx.coroutines.delay
 import java.time.Instant
 
@@ -58,8 +63,13 @@ import java.time.Instant
 internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> Unit) {
     val z by vm.zustand.collectAsStateWithLifecycle()
     val a = z.ansicht
-    BackHandler(enabled = a.editor != null || a.bereich != Bereich.Notizen) {
-        if (a.editor != null) vm.schliessen() else vm.bereichZeigen(Bereich.Notizen)
+    BackHandler(enabled = a.editor != null || a.suche != null || a.labelFilter != null || a.bereich != Bereich.Notizen) {
+        when {
+            a.editor != null -> vm.schliessen()
+            a.suche != null -> vm.suchen(null)
+            a.labelFilter != null -> vm.labelFiltern(null)
+            else -> vm.bereichZeigen(Bereich.Notizen)
+        }
     }
     when {
         !a.kontoGeprueft -> Column(modifier.fillMaxSize()) { Kopf(TITEL, null, zurueck) }
@@ -72,10 +82,12 @@ internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> U
         }
         a.editor != null -> EditorSeite(modifier, z, a.editor, vm)
         else -> Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-            when (a.bereich) {
+            if (a.suche != null) SuchSeite(z, a.suche, vm)
+            else when (a.bereich) {
                 Bereich.Notizen, Bereich.Nachschlagen -> Uebersicht(z, vm, zurueck)
                 Bereich.Archiv -> ArchivSeite(z, vm)
                 Bereich.Papierkorb -> PapierkorbSeite(z, vm)
+                Bereich.Labels -> LabelSeite(z, vm)
             }
         }
     }
@@ -99,21 +111,36 @@ internal fun Leiste(z: NotizZustand, vm: NotizViewModel) {
 private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel, zurueck: () -> Unit) {
     val jetzt = jetzt()
     val nachschlagen = z.ansicht.bereich == Bereich.Nachschlagen
-    val liste = NotizLogik.uebersicht(z.stand.notizen, nachschlagen, jetzt)
+    val alle = NotizLogik.uebersicht(z.stand.notizen, nachschlagen, jetzt)
+    val labels = SuchLogik.benutzt(z.stand.labels, alle)
+    // Ist das gefilterte Label hier nicht (mehr) in Gebrauch, zählt der Filter nicht
+    val filter = z.ansicht.labelFilter?.takeIf { id -> labels.any { it.id == id } }
+    val liste = if (filter == null) alle else alle.filter { filter in it.labels }
     var aktionenFuer by remember { mutableStateOf<Notiz?>(null) }
-    aktionenFuer?.let { NotizAktionen(it, vm) { aktionenFuer = null } }
+    aktionenFuer?.let { NotizAktionen(it, z, vm) { aktionenFuer = null } }
 
     Kopf(
         TITEL, null, zurueck,
         menue = listOf(
             MenueEintrag("Archiv") { vm.bereichZeigen(Bereich.Archiv) },
             MenueEintrag("Papierkorb") { vm.bereichZeigen(Bereich.Papierkorb) },
+            MenueEintrag("Labels verwalten") { vm.bereichZeigen(Bereich.Labels) },
         ),
-    )
+    ) {
+        IconButton(onClick = { vm.suchen("") }) { Icon(Lupe, contentDescription = "In allen Notizen suchen", tint = Farben.Weiss) }
+    }
     Leiste(z, vm)
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BereichChip("Notizen", !nachschlagen) { vm.bereichZeigen(Bereich.Notizen) }
         BereichChip("Nachschlagen", nachschlagen) { vm.bereichZeigen(Bereich.Nachschlagen) }
+    }
+    if (labels.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            labels.forEach { l -> BereichChip(l.name, l.id == filter) { vm.labelFiltern(if (l.id == filter) null else l.id) } }
+        }
     }
     HorizontalDivider(color = Farben.Linie)
     Box(Modifier.weight(1f)) {
@@ -130,7 +157,7 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel, zurueck:
                 WischZeile(
                     text = "Archivieren", gewischt = { vm.archivieren(n) },
                     modifier = Modifier.animateItem(),
-                ) { NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n }) }
+                ) { NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n }, labels = z.stand.labels) }
             }
             // Platz, damit der Knopf die letzte Notiz nicht verdeckt
             item { Box(Modifier.heightIn(min = 88.dp)) }
@@ -160,14 +187,14 @@ private fun ColumnScope.ArchivSeite(z: NotizZustand, vm: NotizViewModel) {
     val jetzt = jetzt()
     val liste = NotizLogik.archiv(z.stand.notizen, jetzt)
     var aktionenFuer by remember { mutableStateOf<Notiz?>(null) }
-    aktionenFuer?.let { NotizAktionen(it, vm) { aktionenFuer = null } }
+    aktionenFuer?.let { NotizAktionen(it, z, vm) { aktionenFuer = null } }
     Kopf("Archiv", anzahlText(liste.size), { vm.bereichZeigen(Bereich.Notizen) }, einstellungen = null)
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (liste.isEmpty()) item { Leer("Leer. Wische eine Notiz zur Seite, dann liegt sie hier. Gelöscht wird im Archiv nichts.") }
             items(liste, key = { it.id }) { n ->
                 WischZeile("Hervorholen", gewischt = { vm.hervorholen(n) }, modifier = Modifier.animateItem()) {
-                    NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n })
+                    NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n }, labels = z.stand.labels)
                 }
             }
         }
@@ -219,11 +246,17 @@ private fun ColumnScope.PapierkorbSeite(z: NotizZustand, vm: NotizViewModel) {
 /** Lange drücken auf eine Notiz: alles, was ohne Öffnen geht. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NotizAktionen(n: Notiz, vm: NotizViewModel, schliessen: () -> Unit) {
+internal fun NotizAktionen(n: Notiz, z: NotizZustand, vm: NotizViewModel, schliessen: () -> Unit) {
+    var labels by remember { mutableStateOf(false) }
+    if (labels) {
+        LabelBlatt(n.id, z, vm, schliessen)
+        return
+    }
     ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel(NotizLogik.anzeigeTitel(n))
             notizMenue(n, vm).forEach { e -> BlattZeile(e.text, e.haken) { schliessen(); e.aktion() } }
+            BlattZeile("Labels …") { labels = true }
         }
     }
 }

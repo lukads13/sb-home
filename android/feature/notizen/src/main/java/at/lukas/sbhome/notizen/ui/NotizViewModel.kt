@@ -11,12 +11,14 @@ import at.lukas.sbhome.core.daten.HeimserverZustand
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.ProfilSpeicher
 import at.lukas.sbhome.core.daten.Warteschlange
+import at.lukas.sbhome.notizen.Label
 import at.lukas.sbhome.notizen.Notiz
 import at.lukas.sbhome.notizen.NotizAenderungen
 import at.lukas.sbhome.notizen.NotizJson
 import at.lukas.sbhome.notizen.NotizLogik
 import at.lukas.sbhome.notizen.NotizSpeicher
 import at.lukas.sbhome.notizen.NotizStand
+import at.lukas.sbhome.notizen.SuchLogik
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 
 /** Was außer dem Editor zu sehen ist. */
-enum class Bereich { Notizen, Nachschlagen, Archiv, Papierkorb }
+enum class Bereich { Notizen, Nachschlagen, Archiv, Papierkorb, Labels }
 
 /** Eine Meldung unten, mit „Rückgängig“, wenn [vorher] gesetzt ist. */
 data class Hinweis(val text: String, val vorher: Notiz? = null)
@@ -58,6 +60,10 @@ data class NotizAnsicht(
     val bereich: Bereich = Bereich.Notizen,
     val editor: EditorStand? = null,
     val hinweis: Hinweis? = null,
+    /** Suchtext, null = Suche zu. */
+    val suche: String? = null,
+    /** Nur Notizen mit diesem Label zeigen. */
+    val labelFilter: String? = null,
 )
 
 data class NotizZustand(
@@ -118,7 +124,11 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun bereichZeigen(b: Bereich) = ansicht.update { it.copy(bereich = b, hinweis = null) }
+    fun bereichZeigen(b: Bereich) = ansicht.update { it.copy(bereich = b, hinweis = null, labelFilter = null) }
+
+    fun suchen(text: String?) = ansicht.update { it.copy(suche = text, hinweis = null) }
+
+    fun labelFiltern(id: String?) = ansicht.update { it.copy(labelFilter = id) }
 
     fun hinweisWeg() = ansicht.update { it.copy(hinweis = null) }
 
@@ -163,6 +173,8 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
         val n = Notiz(
             id = AbgleichLogik.neueId(), erstelltAm = jetzt, geaendertAm = jetzt,
             nachschlagen = ansicht.value.bereich == Bereich.Nachschlagen,
+            // Aus einer gefilterten Liste heraus gehört die neue Notiz dorthin
+            labels = listOfNotNull(ansicht.value.labelFilter),
         )
         entwurf = Entwurf(n, neu = true)
         ansicht.update { it.copy(editor = EditorStand(n.id, "", "", neu = true), hinweis = null) }
@@ -204,7 +216,7 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
     private fun verwerfen() {
         sichern?.cancel()
         entwurf = null
-        ansicht.update { it.copy(editor = null, hinweis = null, bereich = Bereich.Notizen) }
+        ansicht.update { it.copy(editor = null, hinweis = null, bereich = Bereich.Notizen, suche = null, labelFilter = null) }
     }
 
     /** Der Abgleich kann die offene Notiz geändert haben. Solange hier etwas zu speichern ist, gilt der Editor. */
@@ -269,6 +281,26 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    // --- Labels ---
+
+    fun labelUmschalten(n: Notiz, label: String) = aendern(n, null) { SuchLogik.umschalten(it, label) }
+
+    fun labelAnlegen(name: String, geteilt: Boolean, fuer: Notiz?) {
+        if (name.isBlank()) return
+        hintergrund.launch {
+            val l = aenderungen.labelAnlegen(name, geteilt)
+            if (fuer != null) aenderungen.aendern(fuer.id) { if (l.id in it.labels) it else SuchLogik.umschalten(it, l.id) }
+        }
+    }
+
+    fun labelAendern(l: Label) {
+        if (l.name.isNotBlank()) hintergrund.launch { aenderungen.labelAendern(l.copy(name = l.name.trim())) }
+    }
+
+    fun labelLoeschen(l: Label) {
+        hintergrund.launch { aenderungen.labelLoeschen(l.id) }
     }
 
     fun endgueltigLoeschen(n: Notiz) {

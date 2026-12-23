@@ -1,6 +1,7 @@
 package at.lukas.sbhome.notizen
 
 import android.content.Context
+import at.lukas.sbhome.core.daten.AbgleichLogik
 import at.lukas.sbhome.core.daten.Art
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +77,34 @@ class NotizAenderungen(private val context: Context) {
     private suspend fun weg(id: String) {
         speicher.vomHandy(Sammlung.NOTIZEN, emptyList(), listOf(id))
         HeimserverAbgleich.aendern(context, Sammlung.NOTIZEN, id, Art.Loeschen)
+    }
+
+    // --- Labels ---
+
+    /** Legt ein Label an; gibt es den Namen schon, liefert es das vorhandene. */
+    suspend fun labelAnlegen(name: String, geteilt: Boolean): Label = gesperrt {
+        SuchLogik.mitName(speicher.stand.value.labels, name) ?: run {
+            val l = Label(AbgleichLogik.neueId(), speicher.meta(NotizSpeicher.ICH).orEmpty(), name.trim(), geteilt)
+            val felder = NotizJson.felder(l)
+            speicher.vomHandy(Sammlung.LABELS, listOf(NotizJson.mitId(l.id, felder)))
+            HeimserverAbgleich.aendern(context, Sammlung.LABELS, l.id, Art.Anlegen, felder)
+            l
+        }
+    }
+
+    suspend fun labelAendern(l: Label): Unit = gesperrt {
+        val roh = speicher.roh(Sammlung.LABELS, l.id) ?: return@gesperrt
+        val felder = NotizJson.felder(l)
+        val diff = NotizJson.unterschied(roh, felder)
+        if (diff.isEmpty()) return@gesperrt
+        speicher.vomHandy(Sammlung.LABELS, listOf(NotizJson.mitId(l.id, JsonObject(roh + felder))))
+        HeimserverAbgleich.aendern(context, Sammlung.LABELS, l.id, Art.Aendern, diff)
+    }
+
+    /** Die Notizen bleiben unberührt; eine Id ohne Label zeigt niemand an. */
+    suspend fun labelLoeschen(id: String): Unit = gesperrt {
+        speicher.vomHandy(Sammlung.LABELS, emptyList(), listOf(id))
+        HeimserverAbgleich.aendern(context, Sammlung.LABELS, id, Art.Loeschen)
     }
 
     private suspend fun <T> gesperrt(block: suspend () -> T): T = withContext(NonCancellable) { sperre.withLock { block() } }

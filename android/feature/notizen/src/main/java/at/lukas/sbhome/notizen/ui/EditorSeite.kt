@@ -44,6 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
+import at.lukas.sbhome.core.ui.MenueEintrag
 import at.lukas.sbhome.notizen.Notiz
 import at.lukas.sbhome.notizen.NotizLogik
 import at.lukas.sbhome.notizen.Ort
@@ -56,6 +57,8 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
     val context = LocalContext.current
     val n = z.offen
     val jetzt = jetzt()
+    var labels by remember { mutableStateOf(false) }
+    if (labels && n != null) LabelBlatt(n.id, z, vm) { labels = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.festhalten() }
 
     // Unter der Seite liegt die Leiste der App. Die Tastatur verdeckt sie zuerst, also zählt nur der Rest.
@@ -71,7 +74,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
             "Notiz",
             unter = n?.let { listOfNotNull(statusText(it, jetzt), NotizLogik.teilText(it, z.ansicht.ich, z.ansicht.profil)).joinToString(" · ").ifEmpty { null } },
             zurueck = vm::schliessen,
-            menue = if (n == null) emptyList() else notizMenue(n, vm),
+            menue = if (n == null) emptyList() else notizMenue(n, vm) + MenueEintrag("Labels …") { labels = true },
             einstellungen = null,
         )
         Leiste(z, vm)

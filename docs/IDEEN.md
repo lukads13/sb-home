@@ -8,6 +8,13 @@
 - Leseliste (Wunsch 14.12.): Chromes Leseliste und gespeicherte Tab-Gruppen auslesen und bewerten wie beim Aufräumen der Lesezeichen (lesen, Video, Lesezeichen, löschen), Gutes in die Leseliste übernehmen. Wie bei den Lesezeichen über Chrome selbst ändern, sonst holt Chrome-Sync alles zurück. Dazu (Wunsch 18.12.): gespeicherte Beiträge aus Reddit und Instagram auslesen und genauso bewerten.
 - Leseliste (Wunsch 14.12.): Suche über Titel, Quelle und Notizen.
 - Leseliste (Wunsch 14.12.): Mehrfachauswahl, um mehrere Einträge auf einmal abzuhaken, Status oder Kategorie zu ändern oder zu löschen.
+- Notizen, Paket B: aus einer Notizzeile ein verknüpftes To-do machen, Notiz aus einem To-do oder Bibliothekseintrag anlegen (mit Quelle), reine Links in die Bibliothek verschieben. Braucht kleine Verträge in core.
+- Notizen, Paket C: Label „Für Claude“ gibt Notizen und To-dos zum Lesen frei.
+- Notizen: Schreiben am PC im Browser, nach Paket A und B.
+- Suche über alle Module mit Sammlung der Treffer als Notiz, je Modul gegliedert und verlinkt (ohne KI).
+- Labels nach core heben, damit auch andere Module sie nutzen. Die Sammlung `labels` am Pi ist dafür schon allgemein.
+- Eigenes Modul für Tanken und Kilometerstände.
+- Eigene Sprachaufnahme für Notizen (sehr niedrige Priorität, das Mikrofon der Tastatur reicht).
 
 ## Push-Backlog
 
@@ -87,3 +94,13 @@ Plan: https://claude.ai/artifact/4UxWnrxz2ER8Pt8JAMHMiB (Lukas: Offline-Abgleich
 1. `feat/heimserver-abgleich` – `core:daten`: Warteschlange (Anlegen, Ändern, Löschen, zusammengefasst je Datensatz), `HeimserverAbgleich` (eine Anmeldung, Warteschlange senden, dann holt jedes Modul über `Abgleicher`), gemeinsamer WorkManager-Auftrag, `AbgleichLogik.neueId()`, Zustand des Heimservers. `core:ui`: `HeimserverLeiste` (Entwurf D2). Hülle: Module melden sich in `alleAbgleicher` an, Hinweis auf „Heute“, Profilwechsel leert die Warteschlange.
 2. `feat/leseliste-abgleich-core` (Leseliste-Thread) – Leseliste zieht auf core um, alte Aufträge `lese_abgleich` und `lese_abgleich_regel` werden einmalig beendet, wartende Zeilen gehen in die Warteschlange.
 3. To-do auf PocketBase baut direkt darauf auf.
+
+### Paket 5: Notizen
+Plan: https://claude.ai/artifact/R6GqGf6nVLwE1zh9YroDFB (von Lukas freigegeben am 23.12.2026).
+Vor dem ersten Merge muss der Teil für den Pi eingespielt sein (`1798000000_notizen.js`, `notizen.pb.js`), sonst
+bricht der Abgleich aller Module ab.
+1. `feat/notizen-liste` – Sammlungen und Hook, Speicher und Abgleich, Übersicht, Editor mit Formaten, Listen, Haken und
+   Tabellen (`web/notiz-editor`), Archiv per Wisch, Papierkorb, Nachschlagen, Merker.
+2. `feat/notizen-schnell` – Schnellnotiz über eigenes Launcher-Symbol und Kurzbefehl, „Teilen → Notiz“ mit Quelle.
+3. `feat/notizen-teilen` – einzelne Notizen im Haushalt teilen.
+4. `feat/notizen-suche` – Suche über alles samt Archiv, Labels.
