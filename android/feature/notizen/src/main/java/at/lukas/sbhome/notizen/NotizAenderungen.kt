@@ -3,7 +3,10 @@ package at.lukas.sbhome.notizen
 import android.content.Context
 import at.lukas.sbhome.core.daten.Art
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -77,8 +80,14 @@ class NotizAenderungen(private val context: Context) {
 
     private suspend fun <T> gesperrt(block: suspend () -> T): T = withContext(NonCancellable) { sperre.withLock { block() } }
 
-    private companion object {
+    companion object {
         /** Eine für alle: Seite, Schnellnotiz und Abgleich ändern denselben Speicher. */
-        val sperre = Mutex()
+        private val sperre = Mutex()
+
+        /**
+         * Zum Speichern, wenn die Seite schon zugeht. Einer nach dem anderen, damit ein älterer Text
+         * keinen neueren überholt.
+         */
+        internal val hintergrund = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     }
 }

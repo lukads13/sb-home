@@ -3,4 +3,36 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <application>
+        <!-- Schnellnotiz als Blatt über der gerade offenen App, dazu „Teilen → Notiz“ -->
+        <activity
+            android:name="at.lukas.sbhome.notizen.ui.SchnellnotizActivity"
+            android:exported="true"
+            android:label="Notiz"
+            android:icon="@drawable/notiz_neu"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:windowSoftInputMode="stateVisible|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Eigenes Symbol „Neue Notiz“ im Launcher, abschaltbar in den Einstellungen des Moduls -->
+        <activity-alias
+            android:name="at.lukas.sbhome.notizen.NeueNotiz"
+            android:exported="true"
+            android:icon="@drawable/notiz_neu"
+            android:roundIcon="@drawable/notiz_neu"
+            android:label="@string/notiz_neu"
+            android:targetActivity="at.lukas.sbhome.notizen.ui.SchnellnotizActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
 </manifest>

@@ -1,0 +1,1 @@
+Schnelle Notiz: eigenes Symbol „Neue Notiz“ im Launcher (abschaltbar) und „Teilen → Notiz“ aus jeder App. Als „Merker“ gespeichert, wandert sie nach 7 Tagen von selbst ins Archiv.
