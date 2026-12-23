@@ -69,7 +69,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
     ) {
         Kopf(
             "Notiz",
-            unter = n?.let { statusText(it, jetzt) },
+            unter = n?.let { listOfNotNull(statusText(it, jetzt), NotizLogik.teilText(it, z.ansicht.ich, z.ansicht.profil)).joinToString(" · ").ifEmpty { null } },
             zurueck = vm::schliessen,
             menue = if (n == null) emptyList() else notizMenue(n, vm),
             einstellungen = null,

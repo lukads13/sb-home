@@ -130,7 +130,7 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel, zurueck:
                 WischZeile(
                     text = "Archivieren", gewischt = { vm.archivieren(n) },
                     modifier = Modifier.animateItem(),
-                ) { NotizZeile(n, jetzt, unter = null, oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n }) }
+                ) { NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n }) }
             }
             // Platz, damit der Knopf die letzte Notiz nicht verdeckt
             item { Box(Modifier.heightIn(min = 88.dp)) }
@@ -167,7 +167,7 @@ private fun ColumnScope.ArchivSeite(z: NotizZustand, vm: NotizViewModel) {
             if (liste.isEmpty()) item { Leer("Leer. Wische eine Notiz zur Seite, dann liegt sie hier. Gelöscht wird im Archiv nichts.") }
             items(liste, key = { it.id }) { n ->
                 WischZeile("Hervorholen", gewischt = { vm.hervorholen(n) }, modifier = Modifier.animateItem()) {
-                    NotizZeile(n, jetzt, unter = null, oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n })
+                    NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n })
                 }
             }
         }
@@ -240,6 +240,7 @@ internal fun notizMenue(n: Notiz, vm: NotizViewModel): List<MenueEintrag> = buil
         add(MenueEintrag("Archivieren") { vm.archivieren(n); vm.schliessen() })
     }
     if (NotizLogik.istEigene(n, vm.zustand.value.ansicht.ich)) {
+        add(MenueEintrag("Mit ${NotizLogik.partner(vm.zustand.value.ansicht.profil)} teilen", n.geteilt) { vm.teilen(n, !n.geteilt) })
         add(MenueEintrag("In den Papierkorb") { vm.loeschen(n); vm.schliessen() })
     }
 }
