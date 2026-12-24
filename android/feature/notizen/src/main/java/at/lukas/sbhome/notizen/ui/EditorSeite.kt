@@ -7,22 +7,26 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,6 +44,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import at.lukas.sbhome.core.ui.Farben
@@ -51,6 +57,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 
 /** Eine offene Notiz. Gespeichert wird beim Tippen von selbst. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm: NotizViewModel) {
     val context = LocalContext.current
@@ -60,10 +67,13 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
     if (labels && n != null) LabelBlatt(n.id, z, vm) { labels = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.festhalten() }
 
+    OhneSchieben()
+
     // Unter der Seite liegt die Leiste der App. Die Tastatur verdeckt sie zuerst, also zählt nur der Rest.
+    // Es zählt gleich die Zielhöhe der Tastatur: Der Editor ändert seine Größe einmal, nicht bei jedem Bild.
     val dichte = LocalDensity.current
     var unten by remember { mutableIntStateOf(0) }
-    val tastatur = (WindowInsets.ime.getBottom(dichte) - unten).coerceAtLeast(0)
+    val tastatur = (WindowInsets.imeAnimationTarget.getBottom(dichte) - unten).coerceAtLeast(0)
     Column(
         modifier.fillMaxSize().background(Farben.Weiss)
             .onGloballyPositioned { unten = (it.findRootCoordinates().size.height - it.boundsInWindow().bottom).toInt().coerceAtLeast(0) }
@@ -100,6 +110,21 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
             )
         }
         HinweisLeiste(z, vm)
+    }
+}
+
+/**
+ * Solange der Editor offen ist, schiebt Android die Seite nicht hoch, wenn die Tastatur aufgeht. Den Platz
+ * macht die Seite selbst. Andere Seiten brauchen das Schieben noch, darum gilt es nicht für die ganze App.
+ */
+@Suppress("DEPRECATION") // SOFT_INPUT_ADJUST_RESIZE: ohne Ersatz, solange nicht die ganze App umgestellt ist
+@Composable
+private fun OhneSchieben() {
+    val fenster = LocalActivity.current?.window ?: return
+    DisposableEffect(fenster) {
+        val vorher = fenster.attributes.softInputMode
+        fenster.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { fenster.setSoftInputMode(vorher) }
     }
 }
 
@@ -140,6 +165,9 @@ private fun NotizEditor(
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(AndroidColor.WHITE)
+                // Den Platz für die Tastatur macht die Seite. Neuere WebViews (ab 139) ziehen ihn sonst noch
+                // einmal ab, und vom Editor bleibt nur ein schmaler Streifen über einer weißen Fläche.
+                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = false
                 settings.allowContentAccess = false

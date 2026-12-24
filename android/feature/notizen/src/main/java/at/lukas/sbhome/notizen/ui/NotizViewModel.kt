@@ -71,6 +71,8 @@ data class NotizZustand(
     val stand: NotizStand,
     val heimserver: HeimserverZustand,
     val wartend: Int,
+    /** Der letzte Abgleich kam nicht durch. Bleibt während des nächsten Versuchs stehen, sonst springt die Seite. */
+    val offline: Boolean = false,
 ) {
     val offen: Notiz? get() = ansicht.editor?.let { e -> stand.notizen.firstOrNull { it.id == e.id } }
 }
@@ -81,9 +83,14 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
     private val hintergrund = NotizAenderungen.hintergrund
     private val ansicht = MutableStateFlow(NotizAnsicht())
 
+    private var offline = false
+
     val zustand: StateFlow<NotizZustand> = combine(
         ansicht, speicher.stand, HeimserverAbgleich.zustand, Warteschlange.von(app).anzahl,
-    ) { a, s, h, w -> NotizZustand(a, s, h, w) }
+    ) { a, s, h, w ->
+        if (h != HeimserverZustand.Laeuft) offline = h == HeimserverZustand.NichtErreichbar
+        NotizZustand(a, s, h, w, offline)
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, NotizZustand(NotizAnsicht(), NotizStand(), HeimserverZustand.Ruhe, 0))
 
     /** Was im Editor steht. Bleibt nach dem Schließen, bis die nächste Notiz aufgeht, denn der Editor meldet sich noch einmal. */
