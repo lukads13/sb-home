@@ -12,6 +12,7 @@
 - Notizen, Paket C: Label „Für Claude“ gibt Notizen und To-dos zum Lesen frei.
 - Notizen: Schreiben am PC im Browser, nach Paket A und B.
 - Suche über alle Module mit Sammlung der Treffer als Notiz, je Modul gegliedert und verlinkt (ohne KI).
+- Offline-Streifen: In To-do, Bibliothek und auf Heute verschwindet er bei jedem Verbindungsversuch kurz, dabei springt die Seite. In den Notizen behoben (`fix/notizen-editor`). Empfehlung: einmal zentral in core lösen.
 - Labels nach core heben, damit auch andere Module sie nutzen. Die Sammlung `labels` am Pi ist dafür schon allgemein.
 - Eigenes Modul für Tanken und Kilometerstände.
 - Eigene Sprachaufnahme für Notizen (sehr niedrige Priorität, das Mikrofon der Tastatur reicht).
