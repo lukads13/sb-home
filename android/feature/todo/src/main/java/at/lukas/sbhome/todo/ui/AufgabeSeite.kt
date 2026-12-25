@@ -1,5 +1,7 @@
 package at.lukas.sbhome.todo.ui
 
+import at.lukas.sbhome.todo.TodoModul
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,7 +101,7 @@ internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: 
         )
     }
 
-    Kopf(l.name, null, { vm.aufgabeOeffnen(null) }) {
+    Kopf(l.name, null, { vm.aufgabeOeffnen(null) }, menue = listOf(pinnwandEintrag(TodoModul.id, a.id))) {
         IconButton(onClick = { aendern { it.copy(wichtig = !it.wichtig) } }) {
             Text(
                 if (a.wichtig) "★" else "☆",
@@ -207,10 +209,10 @@ private fun TitelZeile(a: Aufgabe, vm: TodoViewModel) {
 @Composable
 private fun Kreis(erledigt: Boolean, groesse: Int, farbe: Color = Farben.Todo) {
     Box(
-        Modifier.size(groesse.dp).border(2.dp, farbe, CircleShape).background(if (erledigt) Farben.TodoHell else Farben.Weiss, CircleShape),
+        Modifier.size(groesse.dp).border(2.dp, farbe, CircleShape).background(if (erledigt) Farben.TodoHell else Farben.Blatt, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (erledigt) Text("✓", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge)
+        if (erledigt) Text("✓", color = Farben.AufFarbe, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -346,7 +348,7 @@ internal fun Avatar(name: String?) {
         return
     }
     Box(Modifier.size(26.dp).background(if (name == Profil.Juliane.anzeige) Farben.Leseliste else Farben.Fotos, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.take(1), color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
+        Text(name.take(1), color = Farben.Blatt, style = MaterialTheme.typography.labelMedium)
     }
 }
 

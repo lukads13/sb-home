@@ -1,5 +1,6 @@
 package at.lukas.sbhome.leseliste.ui
 
+import kotlinx.coroutines.flow.first
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
 import at.lukas.sbhome.core.daten.AnmeldeStand
 import at.lukas.sbhome.core.daten.HeimserverSitzung
@@ -25,6 +26,7 @@ import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
 import at.lukas.sbhome.leseliste.VideoLogik
+import at.lukas.sbhome.leseliste.VideoQuelle
 import at.lukas.sbhome.leseliste.VideoStand
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -205,11 +207,14 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun linkAufnehmen(url: String) {
         viewModelScope.launch {
-            val e = speicher.eintragNachUrl(url) ?: LeseAbgleich.linkAufnehmen(getApplication(), url, "")
+            val e = linkSpeichern(url)
             blatt(LeseLogik.bereichVon(e))
             _zustand.update { it.copy(kategorie = null, status = it.bereich.reiter.firstOrNull { s -> s.text == LeseLogik.anzeigeStatus(e) } ?: Status.Neu) }
         }
     }
+
+    /** Nimmt einen Link auf; gibt es ihn schon, kommt der vorhandene Eintrag. */
+    suspend fun linkSpeichern(url: String): Eintrag = speicher.eintragNachUrl(url) ?: LeseAbgleich.linkAufnehmen(getApplication(), url, "")
 
     /** Ziel von außen, etwa die Heute-Karte: Wiedervorlage gibt es nur unter Lesen. */
     fun zeigeWiedervorlage() {
@@ -217,9 +222,31 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         reiter(Status.Wiedervorlage)
     }
 
+    /** Ziel von außen: ein bestimmter Eintrag, sobald die Liste geladen ist. */
+    fun zeigeEintrag(id: String) {
+        viewModelScope.launch {
+            val e = speicher.eintrag(id) ?: return@launch
+            zustand.first { z -> z.eintraege.any { it.id == id } }
+            videoSchliessen()
+            when {
+                LeseLogik.bereichVon(e) == Bereich.Lesen -> lesen(e)
+                VideoLogik.quelle(e.url) != VideoQuelle.Extern -> { lesenSchliessen(); videoAnsehen(e) }
+                // Diese Videos laufen nur in ihrer eigenen App: die Liste zeigen, in der es steht.
+                else -> { lesenSchliessen(); blatt(Bereich.Videos) }
+            }
+        }
+    }
+
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie, auswahl = null) }
 
-    fun sucheOeffnen() = _zustand.update { it.copy(suche = "", artikelTreffer = emptySet()) }
+    /** Die Suche mit einem Text aus der gemeinsamen Suche. */
+    fun sucheOeffnen(text: String) {
+        videoSchliessen()
+        lesenSchliessen()
+        suchen(text)
+    }
+
+    suspend fun artikelMit(frage: String): Set<String> = speicher.artikelSuchen(frage)
 
     fun sucheSchliessen() = _zustand.update { it.copy(suche = null, artikelTreffer = emptySet()) }
 

@@ -11,6 +11,8 @@ import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.ModulEinstellungen
 import at.lukas.sbhome.core.daten.Profil
 import at.lukas.sbhome.core.daten.ProfilSpeicher
+import at.lukas.sbhome.core.ui.ThemaWahl
+import at.lukas.sbhome.core.ui.UmschlagWahl
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,6 +98,12 @@ class ProfilViewModel(app: Application) : AndroidViewModel(app) {
     fun stickerSetzen(an: Boolean) {
         val p = (stand.value as? ProfilStand.Gewaehlt)?.profil ?: return
         viewModelScope.launch { module.stickerSetzen(p, an) }
+    }
+
+    /** Zeigen tut es die Application, sobald es gespeichert ist. */
+    fun aussehen(thema: ThemaWahl, umschlag: UmschlagWahl) {
+        val p = (stand.value as? ProfilStand.Gewaehlt)?.profil ?: return
+        viewModelScope.launch { module.aussehenSetzen(p, thema.name, umschlag.name) }
     }
 
     fun modulAuswahl(neu: ModulAuswahl) {

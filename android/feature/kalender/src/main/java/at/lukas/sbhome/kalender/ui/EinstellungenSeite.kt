@@ -34,7 +34,7 @@ import java.time.DayOfWeek
 internal fun EinstellungenSeite(modifier: Modifier, vm: KalenderViewModel, zurueck: () -> Unit) {
     val e by vm.einstellungen.collectAsStateWithLifecycle()
     val kalender by vm.kalender.collectAsStateWithLifecycle()
-    Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt)) {
         Kopf("Einstellungen", unter = "Kalender", zurueck = zurueck)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -53,7 +53,7 @@ internal fun EinstellungenSeite(modifier: Modifier, vm: KalenderViewModel, zurue
                         selected = aktuell == k.id,
                         onClick = { vm.einstellen { it.copy(standard = k.id) } },
                         label = { Text(k.name) },
-                        leadingIcon = { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(Color(k.farbe))) },
+                        leadingIcon = { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(farbeVon(k.farbe))) },
                     )
                 }
             }

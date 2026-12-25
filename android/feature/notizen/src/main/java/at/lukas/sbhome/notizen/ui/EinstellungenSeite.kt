@@ -35,7 +35,7 @@ import at.lukas.sbhome.notizen.NotizModul
 internal fun EinstellungenSeite(modifier: Modifier, zurueck: () -> Unit) {
     val context = LocalContext.current
     var symbol by remember { mutableStateOf(LauncherSymbol.an(context)) }
-    Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt)) {
         Kopf("Einstellungen", unter = "Notizen", zurueck = zurueck)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Row(

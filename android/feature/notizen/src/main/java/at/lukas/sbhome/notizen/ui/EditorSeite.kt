@@ -1,9 +1,10 @@
 package at.lukas.sbhome.notizen.ui
 
+import at.lukas.sbhome.notizen.NotizModul
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -48,6 +49,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.graphics.toArgb
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.notizen.Notiz
@@ -75,7 +77,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
     var unten by remember { mutableIntStateOf(0) }
     val tastatur = (WindowInsets.imeAnimationTarget.getBottom(dichte) - unten).coerceAtLeast(0)
     Column(
-        modifier.fillMaxSize().background(Farben.Weiss)
+        modifier.fillMaxSize().background(Farben.Blatt)
             .onGloballyPositioned { unten = (it.findRootCoordinates().size.height - it.boundsInWindow().bottom).toInt().coerceAtLeast(0) }
             .padding(bottom = with(dichte) { tastatur.toDp() }),
     ) {
@@ -84,7 +86,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
             unter = n?.let { listOfNotNull(statusText(it, jetzt), NotizLogik.teilText(it, z.ansicht.ich, z.ansicht.profil)).joinToString(" · ").ifEmpty { null } }
                 ?: if (n == null && z.ansicht.bereich == Bereich.Geteilt) "Geteilt mit ${NotizLogik.partner(z.ansicht.profil)}" else null,
             zurueck = vm::schliessen,
-            menue = if (n == null) emptyList() else notizMenue(n, vm) { labels = true },
+            menue = if (n == null) emptyList() else listOf(pinnwandEintrag(NotizModul.id, n.id)) + notizMenue(n, vm) { labels = true },
         )
         Leiste(z, vm)
         if (n != null && (n.quelleUrl.isNotEmpty() || n.quelleTitel.isNotEmpty())) {
@@ -164,7 +166,7 @@ private fun NotizEditor(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
-                setBackgroundColor(AndroidColor.WHITE)
+                setBackgroundColor(Farben.Blatt.toArgb())
                 // Den Platz für die Tastatur macht die Seite. Neuere WebViews (ab 139) ziehen ihn sonst noch
                 // einmal ab, und vom Editor bleibt nur ein schmaler Streifen über einer weißen Fläche.
                 ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
@@ -205,6 +207,12 @@ private fun NotizEditor(
         // Bei langen Notizen meldet der Editor verzögert; vor dem Schließen noch einmal nachfragen.
         onRelease = { w -> w.evaluateJavascript("window.notiz && notiz.jetzt()") { w.destroy() } },
     )
+    val farben = editorFarben()
+    LaunchedEffect(ansicht, bereit, farben) {
+        val w = ansicht ?: return@LaunchedEffect
+        w.setBackgroundColor(Farben.Blatt.toArgb())
+        if (bereit) w.evaluateJavascript("notiz.farben($farben, ${Farben.dunkel})", null)
+    }
     LaunchedEffect(ansicht, bereit, e.ladung) {
         val w = ansicht ?: return@LaunchedEffect
         if (!bereit) return@LaunchedEffect
@@ -218,6 +226,12 @@ private fun NotizEditor(
         }
     }
 }
+
+/** Das Theme als CSS-Werte für den Editor. */
+private fun editorFarben(): String = mapOf(
+    "blatt" to Farben.Blatt, "tinte" to Farben.Tinte, "leise" to Farben.TextLeise, "linie" to Farben.Linie,
+    "nebel" to Farben.Nebel, "auswahl" to Farben.Auswahl, "modul" to Farben.Notizen,
+).entries.joinToString(prefix = "{", postfix = "}") { (name, f) -> "$name:'#%06X'".format(f.toArgb() and 0xFFFFFF) }
 
 /** Als JavaScript-Zeichenkette. JSON reicht dafür, bis auf die Zeilentrenner U+2028 und U+2029. */
 internal fun js(text: String): String = JsonPrimitive(text).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")

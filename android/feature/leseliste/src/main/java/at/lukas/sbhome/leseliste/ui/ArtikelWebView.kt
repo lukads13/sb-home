@@ -25,24 +25,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import at.lukas.sbhome.leseliste.Artikel
 import at.lukas.sbhome.leseliste.Eintrag
+import at.lukas.sbhome.leseliste.LeseFarben
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LeseSeite
 
 /**
  * Zeigt den gespeicherten Artikel als HTML. Die Seite wird pro Artikel einmal geladen;
- * hell/dunkel, Schriftgröße und Markierungen ändert ein kurzer Skript-Aufruf ohne Neuladen.
+ * Farben, Schriftgröße und Markierungen ändert ein kurzer Skript-Aufruf ohne Neuladen.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun ArtikelWebView(
     eintrag: Eintrag,
     artikel: Artikel,
-    dunkel: Boolean,
+    farben: LeseFarben,
     groesse: Int,
     zitate: List<String>,
     markieren: (String) -> Unit,
     markierungAntippen: (String) -> Unit,
     fortschritt: (Float) -> Unit,
+    /** Bei jedem Rollen: wie weit, und ob Kopf und Leiste zu sehen sein sollen. */
+    stelle: (Float, Boolean) -> Unit,
     link: (String) -> Unit,
     start: Float = 0f,
     modifier: Modifier = Modifier,
@@ -50,6 +53,7 @@ internal fun ArtikelWebView(
     val aktuellMarkieren by rememberUpdatedState(markieren)
     val aktuellAntippen by rememberUpdatedState(markierungAntippen)
     val aktuellFortschritt by rememberUpdatedState(fortschritt)
+    val aktuelleStelle by rememberUpdatedState(stelle)
     val aktuellLink by rememberUpdatedState(link)
     var geladen by remember { mutableStateOf(false) }
     var ansicht by remember { mutableStateOf<WebView?>(null) }
@@ -81,6 +85,11 @@ internal fun ArtikelWebView(
                         fun fortschritt(anteil: Float) {
                             haupt.post { aktuellFortschritt(anteil) }
                         }
+
+                        @JavascriptInterface
+                        fun stelle(anteil: Float, leiste: Boolean) {
+                            haupt.post { aktuelleStelle(anteil, leiste) }
+                        }
                     },
                     "Leseliste",
                 )
@@ -108,14 +117,14 @@ internal fun ArtikelWebView(
         geladen = false
         w.loadDataWithBaseURL(
             "file:///android_res/",
-            LeseSeite.html(LeseLogik.anzeigeTitel(eintrag), eintrag.seite, artikel.html, dunkel, groesse, start),
+            LeseSeite.html(LeseLogik.anzeigeTitel(eintrag), eintrag.seite, artikel.html, farben, groesse, start),
             "text/html",
             "utf-8",
             null,
         )
     }
-    LaunchedEffect(ansicht, geladen, dunkel, groesse) {
-        if (geladen) ansicht?.evaluateJavascript(LeseSeite.einstellenAufruf(dunkel, groesse), null)
+    LaunchedEffect(ansicht, geladen, farben, groesse) {
+        if (geladen) ansicht?.evaluateJavascript(LeseSeite.einstellenAufruf(farben, groesse), null)
     }
     LaunchedEffect(ansicht, geladen, zitate) {
         if (geladen) ansicht?.evaluateJavascript(LeseSeite.markierenAufruf(zitate), null)

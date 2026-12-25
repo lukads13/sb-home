@@ -13,4 +13,4 @@ Die gebaute Datei liegt im Repo, damit Gradle und CI kein Node brauchen. Nach je
 und mit einchecken. Lizenzen: `docs/lizenzen/Notiz-Editor.txt`.
 
 Schnittstelle: Die App stellt `window.NotizApp` bereit (`geaendert(titel, text)`, `linkOeffnen(url)`, `bereit()`)
-und ruft `window.notiz.laden(titel, text, neu)` und `window.notiz.jetzt()` auf.
+und ruft `window.notiz.laden(titel, text, neu)`, `window.notiz.farben(werte, dunkel)` und `window.notiz.jetzt()` auf.

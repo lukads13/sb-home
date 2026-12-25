@@ -68,7 +68,7 @@ private fun NeueAufgabeBlatt(listen: List<Liste>, vorschlag: Liste, start: Wann,
             text = ""
         }
     }
-    ModalBottomSheet(onDismissRequest = schliessen, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = text,
@@ -86,7 +86,7 @@ private fun NeueAufgabeBlatt(listen: List<Liste>, vorschlag: Liste, start: Wann,
                 Text(zuletzt?.let { "„$it“ ist dabei." }.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 12.dp))
                 Button(
                     onClick = { if (text.isBlank()) schliessen() else dazu() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte, contentColor = Farben.Weiss),
+                    colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte, contentColor = Farben.Blatt),
                 ) { Text(if (text.isBlank()) "Fertig" else "Dazu") }
             }
         }

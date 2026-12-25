@@ -48,7 +48,7 @@ private fun ZeitEintrag.beschreibung(): String =
 /** Kleines Häkchen-Kästchen in der Farbe der Liste, gefüllt wenn erledigt. */
 @Composable
 private fun Haekchen(e: ZeitEintrag, groesse: Int) {
-    val farbe = Color(e.farbe)
+    val farbe = farbeVon(e.farbe)
     Box(
         Modifier
             .size(groesse.dp)
@@ -65,8 +65,8 @@ internal fun ToDoKaestchen(e: ZeitEintrag, antippen: (ZeitEintrag) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(4.dp))
-            .background(Farben.Weiss)
-            .border(1.dp, Color(e.farbe), RoundedCornerShape(4.dp))
+            .background(Farben.Blatt)
+            .border(1.dp, farbeVon(e.farbe), RoundedCornerShape(4.dp))
             .clickable { antippen(e) }
             .semantics { contentDescription = e.beschreibung() }
             .padding(horizontal = 3.dp, vertical = 2.dp),
@@ -118,7 +118,7 @@ internal fun ToDoZeile(e: ZeitEintrag, antippen: (ZeitEintrag) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ToDoBlatt(e: ZeitEintrag, abhaken: (Boolean) -> Unit, oeffnen: (() -> Unit)?, schliessen: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -146,7 +146,7 @@ internal fun ToDoBlatt(e: ZeitEintrag, abhaken: (Boolean) -> Unit, oeffnen: (() 
                     Checkbox(
                         checked = e.erledigt,
                         onCheckedChange = null,
-                        colors = CheckboxDefaults.colors(checkedColor = Color(e.farbe), uncheckedColor = Color(e.farbe)),
+                        colors = CheckboxDefaults.colors(checkedColor = farbeVon(e.farbe), uncheckedColor = farbeVon(e.farbe)),
                     )
                     Text("erledigt", style = MaterialTheme.typography.titleMedium, color = Farben.Tinte)
                 }

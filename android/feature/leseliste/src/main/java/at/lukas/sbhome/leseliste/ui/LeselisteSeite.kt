@@ -1,5 +1,7 @@
 package at.lukas.sbhome.leseliste.ui
 
+import at.lukas.sbhome.leseliste.LeselisteModul
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.focus.focusRequester
@@ -12,13 +14,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxScope
 import at.lukas.sbhome.core.ui.Wahl
-import at.lukas.sbhome.core.ui.SucheAnbieten
 import at.lukas.sbhome.core.ui.Stand
 import at.lukas.sbhome.core.ui.Reiter
 import at.lukas.sbhome.core.ui.NeuKnopfPlatz
 import at.lukas.sbhome.core.ui.NeuKnopf
 import at.lukas.sbhome.core.ui.SuchKopf
 import at.lukas.sbhome.core.ui.Farben
+import at.lukas.sbhome.core.ui.GanzeBreite
+import at.lukas.sbhome.core.ui.Palette
+import at.lukas.sbhome.core.ui.Welle
+import at.lukas.sbhome.leseliste.LeseFarben
+import at.lukas.sbhome.leseliste.LeseSeite
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import at.lukas.sbhome.core.ui.NichtAngemeldet
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.Kopf
@@ -140,7 +156,7 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
     }
     BackHandler(enabled = z.suche != null) { vm.sucheSchliessen() }
     BackHandler(enabled = z.auswahl != null) { vm.auswahlEnde() }
-    Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt)) {
         when {
             z.auswahl != null -> AuswahlKopf(
                 anzahl = z.auswahl.size,
@@ -197,10 +213,10 @@ private fun FertigFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit, modifier: 
             .padding(12.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Farben.Tinte)
+            .background(Farben.Leiste)
             .padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp),
     ) {
-        Text("Fertig geschaut?", color = Farben.Weiss, style = MaterialTheme.typography.titleMedium)
+        Text("Fertig geschaut?", color = Farben.AufDunkel, style = MaterialTheme.typography.titleMedium)
         Text(
             LeseLogik.anzeigeTitel(e),
             color = Farben.TinteGedaempft,
@@ -252,11 +268,11 @@ private fun RueckgaengigHinweis(text: String, rueckgaengig: () -> Unit, weg: () 
             .padding(12.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Farben.Tinte)
+            .background(Farben.Leiste)
             .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, color = Farben.Weiss, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(text, color = Farben.AufDunkel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.LeselisteHell) }
     }
 }
@@ -286,7 +302,6 @@ private fun LeseKopf(z: LeseZustand, vm: LeselisteViewModel) {
         },
     )
     Reiter(REITER, if (notizen) null else z.bereich, Farben.LeselisteHell, text = { it?.text ?: "Notizen" }, waehlen = vm::blatt)
-    if (z.eintraege.isNotEmpty()) SucheAnbieten(vm::sucheOeffnen)
 }
 
 /** „Neu“ in der Bibliothek: ein Link von Hand. Meist kommt er über „Teilen“ aus einer anderen App. */
@@ -302,7 +317,7 @@ private fun BoxScope.NeuerLink(aufnehmen: (String) -> Unit) {
     val fokus = remember { FocusRequester() }
     LaunchedEffect(Unit) { fokus.requestFocus() }
     val fertig = { if (url != null) { offen = false; aufnehmen(url) } }
-    ModalBottomSheet(onDismissRequest = { offen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = { offen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, label = { Text("Neuer Link") }, singleLine = true,
@@ -313,7 +328,7 @@ private fun BoxScope.NeuerLink(aufnehmen: (String) -> Unit) {
             Text("Schneller geht es aus jeder App mit „Teilen“ und „Bibliothek“.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { zwischenablage.getText()?.text?.let { text = it } }, contentPadding = PaddingValues(0.dp)) { Text("Kopiertes einfügen", color = Farben.Leseliste) }
-                Button(onClick = fertig, enabled = url != null, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte, contentColor = Farben.Weiss)) { Text("Speichern") }
+                Button(onClick = fertig, enabled = url != null, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte, contentColor = Farben.Blatt)) { Text("Speichern") }
             }
         }
     }
@@ -520,7 +535,7 @@ private fun AuswahlLeiste(
     var loeschenFragen by remember { mutableStateOf(false) }
     val an = anzahl > 0
     HorizontalDivider(color = Farben.Linie)
-    Row(Modifier.fillMaxWidth().background(Farben.Weiss).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
+    Row(Modifier.fillMaxWidth().background(Farben.Blatt).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
         listOf<Pair<String, () -> Unit>>(
             bereich.fertig.text to fertig,
             "Status" to { blatt = "status" },
@@ -528,7 +543,7 @@ private fun AuswahlLeiste(
             "Löschen" to { loeschenFragen = true },
         ).forEach { (text, aktion) ->
             TextButton(onClick = aktion, enabled = an, modifier = Modifier.weight(1f)) {
-                Text(text, color = if (!an) Farben.Linie else if (text == "Löschen") Color(0xFFB3261E) else Farben.Tinte, maxLines = 1)
+                Text(text, color = if (!an) Farben.Linie else if (text == "Löschen") Farben.Fehler else Farben.Tinte, maxLines = 1)
             }
         }
     }
@@ -549,7 +564,7 @@ private fun AuswahlLeiste(
             waehlen = { k -> blatt = null; if (k != null) kategorie(k) },
             schliessen = { blatt = null },
         )
-        "status" -> ModalBottomSheet(onDismissRequest = { blatt = null }, containerColor = Farben.Weiss) {
+        "status" -> ModalBottomSheet(onDismissRequest = { blatt = null }, containerColor = Farben.Blatt) {
             Text(
                 "Status für ${LeseLogik.anzahlText(anzahl)}",
                 style = MaterialTheme.typography.titleLarge,
@@ -583,7 +598,7 @@ private fun KategorieAuswahl(
     waehlen: (String?) -> Unit,
     schliessen: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Text(titel, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
         val zeilen = (if (mitAlle) listOf<String?>(null) else emptyList()) + kategorien
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -592,7 +607,7 @@ private fun KategorieAuswahl(
                     Modifier
                         .fillMaxWidth()
                         .clickable { waehlen(k) }
-                        .background(if (k == gewaehlt) Farben.Auswahl else Farben.Weiss)
+                        .background(if (k == gewaehlt) Farben.Auswahl else Farben.Blatt)
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -661,7 +676,7 @@ private fun EintragZeile(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (gewaehlt == true) Farben.Auswahl else Farben.Weiss)
+                .background(if (gewaehlt == true) Farben.Auswahl else Farben.Blatt)
                 .combinedClickable(
                     onClick = {
                         when {
@@ -693,7 +708,7 @@ private fun EintragZeile(
                         .border(2.dp, if (gewaehlt) Farben.Leseliste else Farben.TextLeise, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (gewaehlt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
+                    if (gewaehlt) Text("✓", color = Farben.Blatt, style = MaterialTheme.typography.labelMedium)
                 }
             } else Box(
                 Modifier.padding(top = 7.dp, end = 12.dp).size(8.dp).background(
@@ -740,6 +755,8 @@ private fun EintragZeile(
                 DropdownMenuItem(text = { Text("Original öffnen") }, onClick = { menu = false; runCatching { uri.openUri(e.url) } })
             }
             DropdownMenuItem(text = { Text("Kategorie ändern") }, onClick = { menu = false; kategorieAendern() })
+            val pin = pinnwandEintrag(LeselisteModul.id, e.id)
+            DropdownMenuItem(text = { Text(if (pin.haken == true) "Von der Pinnwand nehmen" else "An die Pinnwand") }, onClick = { menu = false; pin.aktion() })
             HorizontalDivider(color = Farben.Linie)
             if (video) {
                 if (stand != Status.Neu.text) DropdownMenuItem(text = { Text("Zurück auf „Neu“") }, onClick = { menu = false; status(Status.Neu, null) })
@@ -769,9 +786,13 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
     val uri = LocalUriHandler.current
     val context = LocalContext.current
     val erlaubnis = rememberErinnerungsErlaubnis()
-    val hinter = if (z.dunkel) Color(0xFF111827) else Farben.Weiss
-    val schrift = if (z.dunkel) Color(0xFFE5E7EB) else Farben.Tinte
-    val leise = if (z.dunkel) Color(0xFF9CA3AF) else Farben.TextLeise
+    GanzeBreite()
+    // „Dunkel lesen“ gibt es zusätzlich, für den Abend in einer sonst hellen App.
+    val dunkel = z.dunkel || Farben.dunkel
+    val p = if (dunkel) Palette.Dunkel else Farben.palette
+    val akzent = if (dunkel && !Farben.dunkel) Farben.LeselisteHell else Farben.Leseliste
+    var anteil by remember(e.id) { mutableStateOf((z.artikel as? ArtikelZustand.Da)?.start ?: 0f) }
+    var bedienung by remember(e.id) { mutableStateOf(true) }
     val notiz = z.notizen[e.id]
     var notizOffen by rememberSaveable { mutableStateOf(false) }
     var entfernenFrage by remember { mutableStateOf<String?>(null) }
@@ -785,71 +806,91 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
         )
     }
 
-    Column(modifier.fillMaxSize().background(hinter)) {
-        Kopf(
-            titel = e.seite.ifBlank { "Lesen" },
-            zurueck = vm::lesenSchliessen,
-            menue = listOf(
-                MenueEintrag("Dunkel lesen", haken = z.dunkel) { vm.dunkelUmschalten() },
-                MenueEintrag("Original öffnen") { runCatching { uri.openUri(e.url) } },
-            ),
-            grund = hinter,
-            schrift = schrift,
-        ) {
-            IconButton(onClick = { vm.schrift(z.schriftgroesse - 2) }) { Text("A−", fontSize = 15.sp) }
-            IconButton(onClick = { vm.schrift(z.schriftgroesse + 2) }) { Text("A+", fontSize = 19.sp) }
-        }
+    // Kopf und Leiste liegen über dem Artikel, damit er beim Ein- und Ausblenden nicht springt.
+    Box(modifier.fillMaxSize().background(p.blatt)) {
         when (val a = z.artikel) {
-            is ArtikelZustand.Da -> ArtikelWebView(
-                eintrag = e,
-                artikel = a.artikel,
-                dunkel = z.dunkel,
-                groesse = z.schriftgroesse,
-                zitate = notiz?.zitate.orEmpty(),
-                markieren = { text -> vm.zitatHinzufuegen(e.id, text) },
-                markierungAntippen = { zitat -> entfernenFrage = zitat },
-                fortschritt = { anteil -> vm.fortschritt(e.id, anteil) },
-                start = a.start,
-                link = { ziel -> runCatching { uri.openUri(ziel) } },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            else -> Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Text(LeseLogik.anzeigeTitel(e), color = schrift, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight(800)))
-                Text(e.seite, color = leise, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
+            is ArtikelZustand.Da -> {
+                val farben = remember(p, akzent) {
+                    LeseFarben(hinter = css(p.blatt), schrift = css(p.tinte), leise = css(p.textLeise), linie = css(p.linie), mark = css(p.auswahl), link = css(akzent))
+                }
+                ArtikelWebView(
+                    eintrag = e,
+                    artikel = a.artikel,
+                    farben = farben,
+                    groesse = z.schriftgroesse,
+                    zitate = notiz?.zitate.orEmpty(),
+                    markieren = { text -> vm.zitatHinzufuegen(e.id, text) },
+                    markierungAntippen = { zitat -> entfernenFrage = zitat },
+                    fortschritt = { anteil -> vm.fortschritt(e.id, anteil) },
+                    stelle = { wo, zeigen -> anteil = wo; bedienung = zeigen },
+                    start = a.start,
+                    link = { ziel -> runCatching { uri.openUri(ziel) } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            else -> Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = LeseSeite.OBEN.dp)) {
+                Text(LeseLogik.anzeigeTitel(e), color = p.tinte, style = MaterialTheme.typography.headlineLarge)
+                Text(e.seite, color = p.textLeise, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
                 if (a == ArtikelZustand.Laedt) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Farben.Leseliste)
-                    Text("Artikel wird geladen …", color = leise, modifier = Modifier.padding(top = 12.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = akzent)
+                    Text("Artikel wird geladen …", color = p.textLeise, modifier = Modifier.padding(top = 12.dp))
                 } else {
                     Text(
                         "Diese Seite lässt sich nicht als Text aufbereiten, oder das Handy ist offline. Öffne das Original.",
-                        color = schrift,
+                        color = p.tinte,
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Button(
                         onClick = { runCatching { uri.openUri(e.url) } },
-                        colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.Tinte),
+                        colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.AufFarbe),
                         modifier = Modifier.padding(top = 12.dp),
                     ) { Text("Original öffnen") }
                 }
             }
         }
-        HorizontalDivider(color = if (z.dunkel) Color(0xFF374151) else Farben.Linie)
-        Row(
-            Modifier.fillMaxWidth().background(hinter).padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.align(Alignment.TopCenter).background(p.blatt)) {
+            AnimatedVisibility(bedienung) {
+                Kopf(
+                    titel = (z.artikel as? ArtikelZustand.Da)?.let { LeseLogik.restText(z.artikelInfos[e.id]?.woerter ?: 0, anteil) } ?: "Lesen",
+                    zurueck = vm::lesenSchliessen,
+                    menue = listOfNotNull(
+                        pinnwandEintrag(LeselisteModul.id, e.id),
+                        // In einer dunklen App ist es das ohnehin.
+                        if (Farben.dunkel) null else MenueEintrag("Dunkel lesen", haken = z.dunkel) { vm.dunkelUmschalten() },
+                        MenueEintrag("Original öffnen") { runCatching { uri.openUri(e.url) } },
+                    ),
+                    grund = p.blatt,
+                    schrift = p.tinte,
+                ) {
+                    IconButton(onClick = { vm.schrift(z.schriftgroesse - 2) }) { Text("A−", fontSize = 15.sp, modifier = Modifier.semantics { contentDescription = "Schrift kleiner" }) }
+                    IconButton(onClick = { vm.schrift(z.schriftgroesse + 2) }) { Text("A+", fontSize = 19.sp, modifier = Modifier.semantics { contentDescription = "Schrift größer" }) }
+                }
+            }
+            // Das Einzige, was beim Lesen stehen bleibt
+            Box(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).semantics {
+                    contentDescription = "Lesefortschritt"
+                    progressBarRangeInfo = ProgressBarRangeInfo(anteil, 0f..1f)
+                },
+            ) {
+                Welle(p.linie)
+                Welle(Farben.strich(Farben.LeselisteHell), Modifier.fillMaxWidth(anteil.coerceIn(0f, 1f)))
+            }
+        }
+        AnimatedVisibility(
+            bedienung, Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it }, exit = slideOutVertically { it },
         ) {
-            // Vier Knöpfe nebeneinander, auch neben den Laschen
-            val eng = PaddingValues(horizontal = 6.dp)
-            val anzahl = notiz?.zitate?.size ?: 0
-            TextButton(contentPadding = eng, onClick = { notizOffen = true }) {
-                Text(if (anzahl > 0) "Notiz ($anzahl)" else "Notiz", color = if (z.dunkel) Farben.LeselisteHell else Farben.Leseliste)
-            }
-            Spacer(Modifier.weight(1f))
-            TextButton(contentPadding = eng, onClick = { erlaubnis(); vm.statusAendern(e, Status.Wiedervorlage, Wann.Woche); vm.lesenSchliessen() }) {
-                Text("Später", color = schrift)
-            }
-            TextButton(contentPadding = eng, onClick = { vm.statusAendern(e, Status.Weiterverwenden); vm.lesenSchliessen() }) { Text("Weiterverwenden", color = schrift) }
-            TextButton(contentPadding = eng, onClick = { vm.statusAendern(e, Status.Gelesen); vm.lesenSchliessen() }) { Text("Gelesen", color = schrift) }
+            Leseende(
+                amEnde = anteil >= 0.98f && z.artikel is ArtikelZustand.Da,
+                markiert = notiz?.zitate?.size ?: 0,
+                p = p,
+                akzent = akzent,
+                notiz = { notizOffen = true },
+                spaeter = { erlaubnis(); vm.statusAendern(e, Status.Wiedervorlage, Wann.Woche); vm.lesenSchliessen() },
+                weiterverwenden = { vm.statusAendern(e, Status.Weiterverwenden); vm.lesenSchliessen() },
+                gelesen = { vm.statusAendern(e, Status.Gelesen); vm.lesenSchliessen() },
+            )
         }
     }
     if (notizOffen) {
@@ -862,6 +903,50 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
         )
     }
 }
+
+/** Leiste unter dem Artikel. Am Ende wächst sie: erst die Frage, was bleibt, dann „Gelesen“ als Hauptsache. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Leseende(
+    amEnde: Boolean,
+    markiert: Int,
+    p: Palette,
+    akzent: Color,
+    notiz: () -> Unit,
+    spaeter: () -> Unit,
+    weiterverwenden: () -> Unit,
+    gelesen: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().background(p.blatt)) {
+        HorizontalDivider(color = p.linie)
+        if (amEnde) {
+            Text(
+                "Was nimmst du mit? Ein Gedanke reicht.",
+                color = p.textLeise,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.nebel)
+                    .clickable(onClickLabel = "Notiz schreiben", onClick = notiz).padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+            Button(
+                onClick = gelesen,
+                colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.AufFarbe),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth().heightIn(min = 52.dp),
+            ) {
+                Icon(Symbole.Ok, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text("Gelesen", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            val eng = PaddingValues(horizontal = 10.dp)
+            TextButton(contentPadding = eng, onClick = notiz) { Text(if (markiert > 0) "Notiz ($markiert)" else "Notiz", color = akzent) }
+            TextButton(contentPadding = eng, onClick = spaeter) { Text("Später", color = p.tinte) }
+            TextButton(contentPadding = eng, onClick = weiterverwenden) { Text("Weiterverwenden", color = p.tinte) }
+            if (!amEnde) TextButton(contentPadding = eng, onClick = gelesen) { Text("Gelesen", color = p.tinte) }
+        }
+    }
+}
+
+private fun css(farbe: Color): String = "#%06X".format(farbe.toArgb() and 0xFFFFFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -879,7 +964,7 @@ internal fun NotizBearbeiten(
     var zitate by remember { mutableStateOf(notiz?.zitate.orEmpty()) }
     var feld by remember { mutableStateOf(TextFieldValue(notiz?.gedanke.orEmpty())) }
     val gedanke = feld.text
-    ModalBottomSheet(onDismissRequest = { speichern(zitate, gedanke); schliessen() }, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = { speichern(zitate, gedanke); schliessen() }, containerColor = Farben.Blatt) {
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Text(if (video) "Notiz dazu?" else "Notiz für später", style = MaterialTheme.typography.titleLarge)

@@ -49,9 +49,9 @@ interface SbModul {
     /** Eine Zeile für „Module anordnen“. */
     val beschreibung: String
     val symbol: ImageVector
-    /** Dunkle Modulfarbe für Schrift und Symbole auf dem Blatt. */
+    /** Modulfarbe für Schrift und Symbole auf dem Blatt. Beide als `get()`, sie wechseln mit dem Theme. */
     val farbe: Color
-    /** Helle Modulfarbe als Fläche, z. B. für die Lasche; darauf steht `Farben.Tinte`. */
+    /** Helle Modulfarbe als Fläche, z. B. für die Lasche; darauf steht `Farben.AufFarbe`. */
     val flaeche: Color
     /** false = gemergt, aber am Handy noch ausgeblendet. */
     val sichtbar: Boolean get() = true
@@ -73,6 +73,31 @@ interface SbModul {
     /** Optional: Karten für „Heute“, z. B. fällige Wiedervorlagen. */
     @Composable
     fun heuteKarten(): List<HeuteKarte> = emptyList()
+
+    /** Optional: Karten, die ohne Anheften an der Pinnwand hängen, z. B. „Irgendwann“. */
+    @Composable
+    fun pinnKarten(): List<PinnKarte> = emptyList()
+
+    /**
+     * Optional: die angehefteten Einträge [eintraege] dieses Moduls. Was es nicht (mehr) gibt oder diese Person
+     * nicht sehen darf, fehlt einfach im Ergebnis.
+     */
+    @Composable
+    fun pinnZettel(eintraege: Set<String>): List<PinnZettel> = emptyList()
+
+    /**
+     * Optional: Treffer für die gemeinsame Suche und die Sammlungen, die besten zuerst. Nur, was die Person auch
+     * sonst sieht. [frage] ist nie leer.
+     */
+    @Composable
+    fun suchen(frage: String): List<SuchTreffer> = emptyList()
+
+    /** true = das Modul hat dazu eine eigene, ausführliche Suche ([ZIEL_SUCHE]). */
+    val hatSuche: Boolean get() = false
+
+    /** Optional: der Eintrag, den das gemeinsame „Neu“ hier anlegen kann; null, solange es nicht geht. */
+    @Composable
+    fun neuArt(): NeuArt? = null
 
     /** Optional: kleine Zahl an der Lasche für das, was heute noch offen ist. 0 = keine. */
     @Composable

@@ -99,4 +99,10 @@ class SammelLogikTest {
         assertEquals("g", SammelLogik.vorgeschlageneListe(listOf(geteilt), null)?.id)
         assertEquals(null, SammelLogik.vorgeschlageneListe(emptyList(), null))
     }
+
+    @Test
+    fun irgendwannOhneDatumOhneMeinTagWichtigesZuerst() {
+        val alle = listOf(a("1"), a("2", wichtig = true), a("3", faellig = heute), a("4", erledigt = true), a("5"))
+        assertEquals(listOf("2", "1"), SammelLogik.irgendwann(alle, listOf(e("m", "5", heute), e("n", "1", heute.minusDays(1))), heute).map { it.id })
+    }
 }

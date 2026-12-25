@@ -213,11 +213,15 @@ object LeseLogik {
         else -> neu.copy(fertigAm = heute.toString())
     }
 
-    /** Was man zuletzt angefangen hat und noch nicht fertig ist: für den Stand im Kopf. */
-    fun angefangen(eintraege: List<Eintrag>, infos: Map<String, ArtikelInfo>, videos: Map<String, VideoStand>): Eintrag? = eintraege
+    /** Was angefangen und noch nicht fertig ist, mit dem Stand (0..1), zuletzt Gespeichertes zuerst. */
+    fun angefangenes(eintraege: List<Eintrag>, infos: Map<String, ArtikelInfo>, videos: Map<String, VideoStand>): List<Pair<Eintrag, Float>> = eintraege
         .filter { it.status !in fertig }
-        .filter { (if (bereichVon(it) == Bereich.Videos) videos[it.id]?.anteil ?: 0f else infos[it.id]?.fortschritt ?: 0f) in 0.02f..0.97f }
-        .maxByOrNull { it.gespeichert }
+        .map { it to ((if (bereichVon(it) == Bereich.Videos) videos[it.id]?.anteil else infos[it.id]?.fortschritt) ?: 0f) }
+        .filter { it.second in 0.02f..0.97f }
+        .sortedByDescending { it.first.gespeichert }
+
+    fun angefangen(eintraege: List<Eintrag>, infos: Map<String, ArtikelInfo>, videos: Map<String, VideoStand>): Eintrag? =
+        angefangenes(eintraege, infos, videos).firstOrNull()?.first
 
     /** Öffnen eines Videos: aus „Neu“ wird „Angefangen“, sonst bleibt alles. */
     fun beimOeffnen(e: Eintrag): Eintrag =
@@ -423,6 +427,10 @@ object LeseLogik {
         if (info == null) return null
         return listOfNotNull(lesedauer(info.woerter), fortschrittText(info.fortschritt)).joinToString(", ").ifEmpty { null }
     }
+
+    /** Kopf der Leseansicht, z. B. „noch 4 Min.“. */
+    fun restText(woerter: Int, anteil: Float): String =
+        if (anteil >= 0.98f) "Fertig" else "noch ${maxOf(1, ((woerter * (1 - anteil)).toInt() + WOERTER_PRO_MINUTE / 2) / WOERTER_PRO_MINUTE)} Min."
 
     // ---------- Mehrfachauswahl ----------
 

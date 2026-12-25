@@ -1,5 +1,16 @@
 package at.lukas.sbhome.kalender
 
+import at.lukas.sbhome.core.ui.NeuErgebnis
+import at.lukas.sbhome.core.ui.NeuArt
+import at.lukas.sbhome.core.ui.SuchTreffer
+import at.lukas.sbhome.core.ui.SprungZurueck
+import kotlinx.coroutines.CompletableDeferred
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import at.lukas.sbhome.core.ui.PinnZettel
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,8 +45,8 @@ object KalenderModul : SbModul {
     override val titel = "Kalender"
     override val beschreibung = "Termine aus dem Google Kalender"
     override val symbol = Symbole.Kalender
-    override val farbe = Farben.Kalender
-    override val flaeche = Farben.KalenderHell
+    override val farbe get() = Farben.Kalender
+    override val flaeche get() = Farben.KalenderHell
     override val hatEinstellungen = true
 
     /** Termine, die heute noch kommen oder laufen. */
@@ -48,6 +59,48 @@ object KalenderModul : SbModul {
         }
         val z by vm.zustand.collectAsStateWithLifecycle()
         return KalenderRaster.alsNaechstesAb(z.termine, z.jetzt).first().second.size
+    }
+
+    /** Angeheftete Termine zählen an der Pinnwand die Tage, wiederkehrende bis zum nächsten Mal. */
+    @Composable
+    override fun pinnZettel(eintraege: Set<String>): List<PinnZettel> {
+        val context = LocalContext.current
+        var termine by remember { mutableStateOf<Map<String, Termin>>(emptyMap()) }
+        val scope = rememberCoroutineScope()
+        LifecycleResumeEffect(eintraege) {
+            val laden = scope.launch { termine = KalenderQuelle(context).angeheftete(eintraege, LocalDate.now()) }
+            onPauseOrDispose { laden.cancel() }
+        }
+        val heute = LocalDate.now()
+        return termine.filterKeys { it in eintraege }.map { (s, t) ->
+            PinnZettel(s, t.titel, ziel = KalenderZiel.termin(t), tag = maxOf(t.beginn.toLocalDate(), heute))
+        }
+    }
+
+    @Composable
+    override fun suchen(frage: String): List<SuchTreffer> {
+        val vm: KalenderViewModel = viewModel()
+        val alle by vm.suchbar.collectAsStateWithLifecycle()
+        val heute = LocalDate.now()
+        return remember(alle, frage) {
+            SuchLogik.suchen(alle, frage).map { f -> SuchTreffer(f.schluessel, f.termin.titel, SuchLogik.wann(f.termin, heute), KalenderZiel.termin(f.termin)) }
+        }
+    }
+
+    /** Ein Termin braucht noch Kalender und Dauer, darum geht damit das ausgefüllte Formular auf. */
+    @Composable
+    override fun neuArt(): NeuArt {
+        val vm: KalenderViewModel = viewModel()
+        var warten by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+        val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { e -> warten?.complete(e.values.all { it }) }
+        return NeuArt(
+            name = "Termin", passt = { if (it.zeit != null) 3 else 0 }, mitZeit = true, knopf = "Weiter",
+            anlegen = { text, _ ->
+                val darf = vm.darfSchreiben() || CompletableDeferred<Boolean>().let { d -> warten = d; erlaubnis.launch(KALENDER_RECHTE); d.await() }
+                if (darf) vm.neu(text)
+                NeuErgebnis(angelegt = darf, oeffnen = darf)
+            },
+        )
     }
 
     @Composable
@@ -66,6 +119,7 @@ object KalenderModul : SbModul {
         }
         val offen by vm.offen.collectAsStateWithLifecycle()
         val formular by vm.formular.collectAsStateWithLifecycle()
+        SprungZurueck(ziel?.takeIf { KalenderZiel.termin(it) != null }, offen = offen != null || formular != null, zurueck = zurueck)
         val kalender by vm.kalender.collectAsStateWithLifecycle()
         var loeschFrage by remember { mutableStateOf<TerminDetails?>(null) }
         // Schreibrecht erst fragen, wenn jemand etwas ändern will
@@ -88,7 +142,7 @@ object KalenderModul : SbModul {
             offen != null -> {
                 BackHandler { vm.schliessen() }
                 TerminSeite(modifier, vm, zurueck = vm::schliessen, menue = { d ->
-                    if (!d.schreibbar || d.wiederkehrend) emptyList()
+                    listOf(pinnwandEintrag(id, TerminPin.schluessel(d))) + if (!d.schreibbar || d.wiederkehrend) emptyList()
                     else listOf(
                         MenueEintrag("Bearbeiten") { mitSchreibrecht { vm.bearbeiten(d) } },
                         MenueEintrag("Löschen") { mitSchreibrecht { loeschFrage = d } },

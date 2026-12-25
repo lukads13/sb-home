@@ -82,7 +82,7 @@ fun Kopf(
     zurueck: (() -> Unit)? = null,
     menue: List<MenueEintrag> = emptyList(),
     /** Nur für Seiten mit eigenem Grund, z. B. Video oder dunkles Lesen. */
-    grund: Color = Farben.Weiss,
+    grund: Color = Farben.Blatt,
     schrift: Color = Farben.Tinte,
     /** Kurzer Stand des Moduls ([Stand]); er bekommt den Platz, den der Name übrig lässt. */
     stand: (@Composable () -> Unit)? = null,
@@ -132,7 +132,7 @@ private fun KopfMenue(menue: List<MenueEintrag>) {
     var offen by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { offen = true }) { Icon(Symbole.Punkte, contentDescription = "Menü") }
-        DropdownMenu(expanded = offen, onDismissRequest = { offen = false }, containerColor = Farben.Weiss) {
+        DropdownMenu(expanded = offen, onDismissRequest = { offen = false }, containerColor = Farben.Blatt) {
             menue.forEach { e ->
                 DropdownMenuItem(
                     text = { Text(e.text, style = MaterialTheme.typography.bodyLarge, color = Farben.Tinte) },
@@ -153,7 +153,7 @@ fun SuchKopf(text: String, platzhalter: String, suchen: (String) -> Unit, schlie
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Farben.Weiss)
+            .background(Farben.Blatt)
             .statusBarsPadding()
             .heightIn(min = 60.dp)
             .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
@@ -197,7 +197,7 @@ fun Stand(text: String, unter: String, farbe: Color, oeffnen: (() -> Unit)? = nu
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(5.dp).fillMaxHeight().background(farbe))
+        Box(Modifier.width(5.dp).fillMaxHeight().background(Farben.strich(farbe)))
         Column(Modifier.padding(start = 9.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) {
             Text(text, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.sp), color = Farben.Tinte, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(unter, style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)

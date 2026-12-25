@@ -1,5 +1,6 @@
 package at.lukas.sbhome.notizen.ui
 
+import at.lukas.sbhome.notizen.EingangLogik
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -143,6 +144,25 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
 
     fun suchen(text: String?) = ansicht.update { it.copy(suche = text, hinweis = null) }
 
+    /** Die Suche mit einem Text aus der gemeinsamen Suche. */
+    fun sucheOeffnen(text: String) {
+        if (ansicht.value.editor != null) schliessen()
+        suchen(text)
+    }
+
+    /** Eine private Notiz aus bloßem Text: Die erste Zeile ist der Titel, wenn darunter noch etwas steht. */
+    suspend fun anlegen(text: String): String {
+        val zeilen = text.trim().split("\n", limit = 2)
+        val jetzt = Instant.now()
+        val titel = if (zeilen.size > 1 || text.length <= 80) zeilen[0].trim() else ""
+        return aenderungen.anlegen(
+            Notiz(
+                id = AbgleichLogik.neueId(), erstelltAm = jetzt, geaendertAm = jetzt, titel = titel,
+                text = EingangLogik.alsMarkdown(if (titel.isEmpty()) text else zeilen.getOrElse(1) { "" }),
+            ),
+        ).id
+    }
+
     fun labelFiltern(id: String?) = ansicht.update { it.copy(labelFilter = id) }
 
     fun hinweisWeg() = ansicht.update { it.copy(hinweis = null) }
@@ -282,7 +302,7 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
     /** Nur für eigene Notizen; das prüft auch der Heimserver. */
     fun teilen(n: Notiz, an: Boolean) {
         val partner = NotizLogik.partner(ansicht.value.profil)
-        aendern(n, if (an) "$partner sieht die Notiz ab dem nächsten Abgleich" else "$partner sieht die Notiz nicht mehr") { it.copy(geteilt = an) }
+        aendern(n, if (an) "Mit $partner geteilt" else "$partner sieht die Notiz nicht mehr") { it.copy(geteilt = an) }
     }
 
     /** Nur Lage und Schalter, nie der Text: Der kann inzwischen weitergeschrieben sein. */

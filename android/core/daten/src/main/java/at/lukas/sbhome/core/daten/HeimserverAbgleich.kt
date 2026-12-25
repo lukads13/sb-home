@@ -160,12 +160,14 @@ object HeimserverAbgleich {
         )
     }
 
-    /** Beim Abmelden vom Heimserver oder Profilwechsel: Aufträge beenden, Warteschlange leeren. */
+    /** Beim Abmelden vom Heimserver oder Profilwechsel: Aufträge beenden, Warteschlange und Pinnwand leeren. */
     suspend fun abmelden(context: Context) {
         val wm = WorkManager.getInstance(context)
         wm.cancelUniqueWork(BALD)
         wm.cancelUniqueWork(REGEL)
         Warteschlange.von(context).leeren()
+        PinnwandSpeicher.von(context).leeren()
+        SammlungSpeicher.von(context).leeren()
     }
 
     private const val SAMMELN_S = 20L

@@ -14,12 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +31,7 @@ fun BoxScope.NeuKnopf(was: String, flaeche: Color, neu: () -> Unit) {
         onClick = neu,
         shape = CircleShape,
         containerColor = flaeche,
-        contentColor = Farben.Tinte,
+        contentColor = Farben.AufFarbe,
         modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).size(60.dp),
     ) { Icon(Symbole.Plus, contentDescription = was, modifier = Modifier.size(28.dp)) }
 }
@@ -50,29 +44,9 @@ fun Wahl(text: String, an: Boolean, flaeche: Color, modifier: Modifier = Modifie
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (an) flaeche else Farben.Weiss)
+            Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (an) flaeche else Farben.Blatt)
                 .then(if (an) Modifier else Modifier.border(1.5.dp, Farben.Linie, CircleShape)).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(text, style = MaterialTheme.typography.labelLarge, color = Farben.Tinte, maxLines = 1) }
-    }
-}
-
-/** Was die Lupe oben im Umschlag öffnet; null blendet sie aus. */
-class SucheZugang {
-    var oeffnen by mutableStateOf<(() -> Unit)?>(null)
-}
-
-/** Die Hülle setzt es und zeigt die Lupe. */
-val LocalSuche = staticCompositionLocalOf { SucheZugang() }
-
-/** Meldet die Suche der gezeigten Seite an, damit die Lupe in jedem Modul am selben Platz sitzt. */
-@Composable
-fun SucheAnbieten(oeffnen: () -> Unit) {
-    val zugang = LocalSuche.current
-    val jetzt by rememberUpdatedState(oeffnen)
-    DisposableEffect(zugang) {
-        val meine = { jetzt() }
-        zugang.oeffnen = meine
-        onDispose { if (zugang.oeffnen === meine) zugang.oeffnen = null }
+        ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (an) Farben.AufFarbe else Farben.Tinte, maxLines = 1) }
     }
 }

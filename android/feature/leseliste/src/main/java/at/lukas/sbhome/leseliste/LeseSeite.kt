@@ -1,5 +1,11 @@
 package at.lukas.sbhome.leseliste
 
+import kotlinx.serialization.Serializable
+
+/** Farben des Artikels als CSS-Werte (#RRGGBB). Die Namen sind zugleich die der CSS-Variablen. */
+@Serializable
+data class LeseFarben(val hinter: String, val schrift: String, val leise: String, val linie: String, val mark: String, val link: String)
+
 /**
  * Baut die Seite für die WebView der Leseansicht: Titel, Quelle und der gespeicherte Artikel,
  * dazu Schrift, hell/dunkel und ein kleines Skript fürs Markieren.
@@ -7,27 +13,32 @@ package at.lukas.sbhome.leseliste
  * Markieren: Langes Drücken wählt den ganzen Absatz aus, die Android-Griffe passen die Auswahl an
  * (einzelne Sätze oder über Absätze hinweg), „Markieren“ im Auswahlmenü holt den Text über
  * `auswahlText()`. Ein Tipp auf Markiertes ruft `Leseliste.markierung(zitat)` auf.
- * `einstellen(dunkel, groesse)` und `markieren([zitate])` ändern die Seite ohne Neuladen.
+ * `einstellen(farben, groesse)` und `markieren([zitate])` ändern die Seite ohne Neuladen.
  */
 object LeseSeite {
-    fun html(titel: String, seite: String, inhalt: String, dunkel: Boolean, groesse: Int, start: Float = 0f): String {
+    /** So viel Platz (dp) lässt die Seite oben und unten für Kopf und Leiste, die über ihr liegen. */
+    const val OBEN = 88
+    const val UNTEN = 280
+
+    fun html(titel: String, seite: String, inhalt: String, farben: LeseFarben, groesse: Int, start: Float = 0f): String {
         val e = ArtikelAufbereitung::escape
         return """<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-@font-face { font-family: Atkinson; src: url('file:///android_res/font/atkinson_next.ttf'); font-weight: 200 800; }
-:root { --groesse: ${groesse}px; --hinter: #FFFFFF; --schrift: #14213D; --leise: #4A5672; --linie: #DCE2EA; --mark: #F3E3F1; --link: #8E3A86; }
-html.dunkel { --hinter: #111827; --schrift: #E5E7EB; --leise: #9CA3AF; --linie: #374151; --mark: #4A2346; --link: #E9A8E1; }
+@font-face { font-family: Figtree; src: url('file:///android_res/font/figtree.ttf'); font-weight: 300 900; }
+@font-face { font-family: Gabarito; src: url('file:///android_res/font/gabarito.ttf'); font-weight: 400 900; }
+:root { --groesse: ${groesse}px; ${farben.css()} }
 html, body { margin: 0; background: var(--hinter); color: var(--schrift); }
-body { font-family: Atkinson, sans-serif; font-size: var(--groesse); line-height: 1.6; padding: 18px 20px 40px;
+body { font-family: Figtree, sans-serif; font-size: var(--groesse); line-height: 1.6; padding: ${OBEN}px 22px ${UNTEN}px;
   overflow-wrap: break-word; }
 h1.titel, .quelle, .hinweis { -webkit-user-select: none; user-select: none; }
-h1.titel { font-size: 1.4em; line-height: 1.25; font-weight: 800; margin: 0 0 4px; }
+h1, h2, h3, h4, h5, h6 { font-family: Gabarito, sans-serif; font-weight: 600; }
+h1.titel { font-size: 1.6em; line-height: 1.2; margin: 0 0 6px; }
 .quelle { color: var(--leise); font-size: 0.8em; margin: 0 0 8px; }
 .hinweis { color: var(--leise); font-size: 0.7em; margin: 0 0 20px; }
-h2 { font-size: 1.25em; line-height: 1.3; font-weight: 800; margin: 1.4em 0 0.4em; }
-h3, h4, h5, h6 { font-size: 1.05em; line-height: 1.35; font-weight: 800; margin: 1.2em 0 0.3em; }
+h2 { font-size: 1.25em; line-height: 1.3; margin: 1.4em 0 0.4em; }
+h3, h4, h5, h6 { font-size: 1.05em; line-height: 1.35; margin: 1.2em 0 0.3em; }
 p, li, figcaption, blockquote, pre { margin: 0 0 0.9em; }
 ul, ol { padding-left: 1.3em; margin: 0 0 0.9em; }
 blockquote { border-left: 3px solid var(--link); padding-left: 12px; color: var(--leise); }
@@ -40,12 +51,10 @@ table { border-collapse: collapse; font-size: 0.85em; display: block; overflow-x
 th, td { border: 1px solid var(--linie); padding: 4px 8px; }
 hr { border: 0; border-top: 1px solid var(--linie); margin: 1.5em 0; }
 a { color: var(--link); }
-#fortschritt { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--link); z-index: 9; }
 mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
-::selection { background: rgba(142, 58, 134, 0.35); }
+::selection { background: rgba(185, 140, 242, 0.45); }
 </style></head>
 <body>
-<div id="fortschritt"></div>
 <h1 class="titel">${e(titel)}</h1>
 <p class="quelle">${e(seite)}</p>
 <p class="hinweis">Lange drücken wählt einen Absatz aus. Mit den Griffen anpassen, dann „Markieren“.</p>
@@ -55,8 +64,8 @@ mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
   var BLOECKE = 'p, li, h2, h3, h4, h5, h6, blockquote, pre, figcaption, td, dd';
   var artikel = document.getElementById('artikel');
   function norm(t) { return (t || '').replace(/\s+/g, ' ').trim(); }
-  window.einstellen = function (dunkel, groesse) {
-    document.documentElement.classList.toggle('dunkel', !!dunkel);
+  window.einstellen = function (farben, groesse) {
+    Object.keys(farben).forEach(function (f) { document.documentElement.style.setProperty('--' + f, farben[f]); });
     document.documentElement.style.setProperty('--groesse', groesse + 'px');
   };
 
@@ -169,24 +178,28 @@ mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
     var sel = window.getSelection();
     if (m && (!sel || sel.isCollapsed)) Leseliste.markierung(m.getAttribute('data-zitat'));
   });
-  // ---- Lesefortschritt: Balken oben, höchstens einmal pro Sekunde an die App melden ----
-  var balken = document.getElementById('fortschritt'), gemeldet = 0, wartet = null;
+  // ---- Lesefortschritt: beim Rollen an die Anzeige, höchstens einmal pro Sekunde zum Merken ----
+  // Beim Weiterlesen verschwindet die Bedienung, beim Zurückrollen und am Ende kommt sie wieder.
+  var zuletzt = 0, leiste = true, gemeldet = 0, wartet = null;
   function anteil() {
     var max = document.documentElement.scrollHeight - window.innerHeight;
     return max <= 0 ? 1 : Math.min(1, Math.max(0, window.scrollY / max));
   }
   function melden() { wartet = null; gemeldet = Date.now(); Leseliste.fortschritt(anteil()); }
   window.addEventListener('scroll', function () {
-    balken.style.width = (anteil() * 100) + '%';
+    var y = window.scrollY, a = anteil();
+    if (a >= 0.98 || y < 24) { leiste = true; zuletzt = y; }
+    else if (Math.abs(y - zuletzt) > 16) { leiste = y < zuletzt; zuletzt = y; }
+    Leseliste.stelle(a, leiste);
     if (wartet) return;
     wartet = setTimeout(melden, Math.max(0, 1000 - (Date.now() - gemeldet)));
   }, { passive: true });
   window.springen = function (a) {
     var max = document.documentElement.scrollHeight - window.innerHeight;
     if (a > 0 && a < 0.98 && max > 0) window.scrollTo(0, a * max);
-    balken.style.width = (anteil() * 100) + '%';
+    zuletzt = window.scrollY;
+    Leseliste.stelle(anteil(), true);
   };
-  window.einstellen(${dunkel}, $groesse);
   window.addEventListener('load', function () { window.springen($start); });
 })();
 </script>
@@ -197,7 +210,9 @@ mark.markiert { background: var(--mark); color: inherit; border-radius: 2px; }
     fun markierenAufruf(zitate: List<String>): String =
         "window.markieren(" + LeseLogik.json.encodeToString(zitate) + ");"
 
-    fun einstellenAufruf(dunkel: Boolean, groesse: Int): String = "window.einstellen($dunkel, $groesse);"
+    fun einstellenAufruf(farben: LeseFarben, groesse: Int): String = "window.einstellen(${LeseLogik.json.encodeToString(farben)}, $groesse);"
+
+    private fun LeseFarben.css() = "--hinter: $hinter; --schrift: $schrift; --leise: $leise; --linie: $linie; --mark: $mark; --link: $link;"
 
     const val AUSWAHL_AUFRUF = "window.auswahlText();"
 }

@@ -81,7 +81,7 @@ fun Umschlag(blatt: @Composable () -> Unit) {
         Modifier.fillMaxSize().background(Farben.Umschlag).statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = Rundung)).background(Farben.Weiss).navigationBarsPadding()) { Beschrieben(blatt) }
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = Rundung)).background(Farben.Blatt).navigationBarsPadding()) { Beschrieben(blatt) }
     }
 }
 
@@ -97,6 +97,8 @@ private fun Beschrieben(blatt: @Composable () -> Unit) = CompositionLocalProvide
 @Composable
 fun HeftRahmen(
     laschen: List<Lasche>,
+    /** So viele Laschen am Anfang gehören keinem Modul. */
+    allgemein: Int,
     aktiv: String?,
     offen: Boolean,
     klappen: (Boolean) -> Unit,
@@ -104,6 +106,8 @@ fun HeftRahmen(
     einstellungen: () -> Unit,
     /** null = hier gibt es nichts zu durchsuchen. */
     suche: (() -> Unit)?,
+    /** true = das Blatt braucht gerade die ganze Breite (beim Lesen), auch der Pfeil verschwindet. */
+    ganz: Boolean,
     blatt: @Composable () -> Unit,
 ) {
     val rollen = rememberScrollState()
@@ -114,29 +118,30 @@ fun HeftRahmen(
     ) {
         Box(
             Modifier
-                .padding(end = if (offen) StreifenBreite else 0.dp)
+                .padding(end = if (offen && !ganz) StreifenBreite else 0.dp)
                 .fillMaxSize()
                 .blaettern(aktiv)
                 .clip(
-                    if (!offen) RoundedCornerShape(0.dp)
+                    if (!offen || ganz) RoundedCornerShape(0.dp)
                     // Laufen die Laschen unten weiter, geht auch das Blatt gerade weiter.
                     else RoundedCornerShape(topEnd = Rundung, bottomEnd = if (passt) Rundung else 0.dp),
                 )
-                .background(Farben.Weiss)
+                .background(Farben.Blatt)
                 .navigationBarsPadding(),
         ) { Beschrieben(blatt) }
+        if (ganz) return@Box
         if (offen) {
             Column(
                 Modifier.align(Alignment.CenterEnd).width(StreifenBreite).fillMaxHeight().navigationBarsPadding().padding(top = 4.dp, bottom = 6.dp),
             ) {
-                if (suche != null) IconButton(onClick = suche) { Icon(Symbole.Lupe, contentDescription = "Suchen", tint = Farben.Weiss) }
-                IconButton(onClick = einstellungen) { Icon(Symbole.Regler, contentDescription = "Einstellungen", tint = Farben.Weiss) }
+                if (suche != null) IconButton(onClick = suche) { Icon(Symbole.Lupe, contentDescription = "Suchen", tint = Farben.AufDunkel) }
+                IconButton(onClick = einstellungen) { Icon(Symbole.Regler, contentDescription = "Einstellungen", tint = Farben.AufDunkel) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Laschen(laschen, aktiv, rollen, waehlen)
+                    Laschen(laschen, allgemein, aktiv, rollen, waehlen)
                     if (!passt) VerborgeneLaschen(rollen)
                 }
                 IconButton(onClick = { klappen(false) }) {
-                    Icon(Symbole.Zurueck, contentDescription = "Laschen einklappen", tint = Farben.Weiss, modifier = Modifier.rotate(180f))
+                    Icon(Symbole.Zurueck, contentDescription = "Laschen einklappen", tint = Farben.AufDunkel, modifier = Modifier.rotate(180f))
                 }
             }
         } else {
@@ -146,21 +151,21 @@ fun HeftRahmen(
                     .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).background(Farben.Umschlag)
                     .clickable(onClickLabel = "Laschen ausklappen", role = Role.Button) { klappen(true) },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Symbole.Zurueck, contentDescription = "Laschen ausklappen", tint = Farben.Weiss) }
+            ) { Icon(Symbole.Zurueck, contentDescription = "Laschen ausklappen", tint = Farben.AufDunkel) }
         }
     }
 }
 
 @Composable
-private fun Laschen(laschen: List<Lasche>, aktiv: String?, rollen: ScrollState, waehlen: (String) -> Unit) {
+private fun Laschen(laschen: List<Lasche>, allgemein: Int, aktiv: String?, rollen: ScrollState, waehlen: (String) -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rollen).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(LaschenAbstand, Alignment.Bottom),
     ) {
         laschen.forEachIndexed { i, l ->
             LaschenKnopf(l, l.id == aktiv) { waehlen(l.id) }
-            // „Heute“ gehört allen, darum ein kleiner Abstand zu den Modulen.
-            if (i == 0) Spacer(Modifier.height(7.dp))
+            // Heute und Pinnwand gehören allen, darum ein kleiner Abstand zu den Modulen.
+            if (i + 1 == allgemein) Spacer(Modifier.height(7.dp))
         }
     }
 }
@@ -170,20 +175,22 @@ private fun LaschenKnopf(l: Lasche, an: Boolean, waehlen: () -> Unit) {
     val form = RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp)
     Box(
         Modifier.fillMaxWidth().height(LaschenHoehe).padding(end = if (an) 0.dp else 3.dp).clip(form)
-            .background(if (an) Farben.Weiss else l.flaeche)
+            .background(if (an) Farben.Blatt else l.flaeche)
             // Ein Schatten vom Blatt: Die anderen Laschen liegen darunter.
             .then(if (an) Modifier else Modifier.background(Brush.horizontalGradient(0f to Color(0x40000000), 0.15f to Color.Transparent)))
             .selectable(selected = an, role = Role.Tab, onClick = waehlen)
             .semantics { contentDescription = if (l.zahl > 0) "${l.titel}, ${l.zahl} offen" else l.titel },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(l.symbol, contentDescription = null, tint = Farben.Tinte, modifier = Modifier.size(23.dp))
+        Icon(l.symbol, contentDescription = null, tint = if (an) Farben.Tinte else Farben.AufFarbe, modifier = Modifier.size(23.dp))
         if (l.zahl > 0) {
+            // Wächst nicht mit der Systemschrift, sonst passt sie nicht in den Kreis; vorgelesen wird sie ohnehin.
+            val zahl = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.copy(fontSize = 12.dp.toSp(), lineHeight = 16.dp.toSp()) }
             Box(
                 Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = 5.dp).height(18.dp).widthIn(min = 18.dp)
-                    .clip(CircleShape).background(Farben.Tinte).padding(horizontal = 4.dp).clearAndSetSemantics {},
+                    .clip(CircleShape).background(Farben.Leiste).padding(horizontal = 4.dp).clearAndSetSemantics {},
                 contentAlignment = Alignment.Center,
-            ) { Text(if (l.zahl > 99) "99" else "${l.zahl}", color = Farben.Weiss, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+            ) { Text(if (l.zahl > 99) "99" else "${l.zahl}", color = Farben.AufDunkel, style = zahl, maxLines = 1) }
         }
     }
 }
@@ -213,7 +220,7 @@ private fun Marke(anzahl: Int, hoch: Boolean, modifier: Modifier, rollen: () -> 
         contentAlignment = if (hoch) Alignment.TopCenter else Alignment.BottomCenter,
     ) {
         Row(
-            Modifier.height(26.dp).clip(CircleShape).background(Farben.Weiss).padding(start = 4.dp, end = 8.dp).clearAndSetSemantics {},
+            Modifier.height(26.dp).clip(CircleShape).background(Farben.Blatt).padding(start = 4.dp, end = 8.dp).clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Symbole.Runter, contentDescription = null, tint = Farben.Tinte, modifier = Modifier.size(18.dp).rotate(if (hoch) 180f else 0f))
