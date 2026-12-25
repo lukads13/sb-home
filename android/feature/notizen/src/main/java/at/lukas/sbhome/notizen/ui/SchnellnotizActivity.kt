@@ -173,7 +173,7 @@ class SchnellnotizActivity : ComponentActivity() {
                     TextButton(onClick = ::imEditor, enabled = !leer) { Text("Editor", color = if (leer) Farben.TextLeise else Farben.Tinte) }
                     Box(Modifier.weight(1f))
                     OutlinedButton(onClick = { speichern(merker = true) }, enabled = !leer) { Text("Merker, ${NotizLogik.MERKER_TAGE} Tage") }
-                    Button(onClick = { speichern(merker = false) }, colors = ButtonDefaults.buttonColors(containerColor = NotizModul.farbe)) { Text("Fertig") }
+                    Button(onClick = { speichern(merker = false) }, colors = ButtonDefaults.buttonColors(containerColor = NotizModul.flaeche, contentColor = Farben.Tinte)) { Text("Fertig") }
                 }
             }
         }

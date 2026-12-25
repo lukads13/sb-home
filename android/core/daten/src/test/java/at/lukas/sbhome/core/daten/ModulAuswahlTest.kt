@@ -4,71 +4,60 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ModulAuswahlTest {
-    private val alle = listOf("fotos", "todo", "kalender", "leseliste")
-    private val vorgabe = setOf("fotos", "todo", "kalender")
+    private val alle = listOf("todo", "kalender", "notizen", "leseliste", "fotos")
 
-    private fun ModulAuswahl.ordnen() = anordnen(alle, vorgabe)
+    private fun ModulAuswahl.ordnen() = anordnen(alle)
 
     @Test
-    fun ohneAnpassungGeltenDieVorgaben() {
+    fun ohneAnpassungGiltDieReihenfolgeDesCodes() {
         val a = ModulAuswahl().ordnen()
-        assertEquals(listOf("fotos", "todo", "kalender"), a.leiste)
-        assertEquals(listOf("leseliste"), a.mehr)
+        assertEquals(alle, a.laschen)
         assertEquals(emptyList<String>(), a.aus)
     }
 
     @Test
-    fun hoechstensDreiInDerLeiste() {
-        val a = ModulAuswahl(leiste = listOf("leseliste", "fotos", "todo", "kalender")).ordnen()
-        assertEquals(listOf("leseliste", "fotos", "todo"), a.leiste)
-        assertEquals(listOf("kalender"), a.mehr)
+    fun alteLeisteStehtObenDerRestFolgt() {
+        val a = ModulAuswahl(reihe = listOf("fotos", "kalender"), aus = setOf("notizen")).ordnen()
+        assertEquals(listOf("fotos", "kalender", "todo", "leseliste"), a.laschen)
+        assertEquals(listOf("notizen"), a.aus)
     }
 
     @Test
-    fun volleLeisteNimmtNichtsAuf() {
-        val a = ModulAuswahl().ordnen()
-        assertEquals(a.leiste, a.inLeiste("leseliste", true).ordnen().leiste)
-    }
-
-    @Test
-    fun ausblendenNimmtAusDerLeiste() {
+    fun ausblendenUndWiederEinblenden() {
         val a = ModulAuswahl().ordnen().anzeigen("todo", false).ordnen()
-        assertEquals(listOf("fotos", "kalender"), a.leiste)
-        assertEquals(listOf("leseliste"), a.mehr)
+        assertEquals(listOf("kalender", "notizen", "leseliste", "fotos"), a.laschen)
         assertEquals(listOf("todo"), a.aus)
         val b = a.anzeigen("todo", true).ordnen()
-        assertEquals(listOf("todo", "leseliste"), b.mehr)
+        assertEquals(listOf("kalender", "notizen", "leseliste", "fotos", "todo"), b.laschen)
+        assertEquals(emptyList<String>(), b.aus)
     }
 
     @Test
-    fun nachMehrUndZurueckInDieLeiste() {
-        val a = ModulAuswahl().ordnen().inLeiste("fotos", false).ordnen()
-        assertEquals(listOf("todo", "kalender"), a.leiste)
-        val b = a.inLeiste("leseliste", true).ordnen()
-        assertEquals(listOf("todo", "kalender", "leseliste"), b.leiste)
-        assertEquals(listOf("fotos"), b.mehr)
+    fun ausgeblendetesInDerReiheBleibtAus() {
+        val a = ModulAuswahl(reihe = listOf("fotos", "todo"), aus = setOf("fotos")).ordnen()
+        assertEquals("todo", a.laschen.first())
+        assertEquals(listOf("fotos"), a.aus)
     }
 
     @Test
-    fun verschiebenInDerLeiste() {
+    fun verschieben() {
         val a = ModulAuswahl().ordnen()
-        assertEquals(listOf("todo", "fotos", "kalender"), a.verschieben("todo", -1).ordnen().leiste)
-        assertEquals(a.leiste, a.verschieben("fotos", -1).ordnen().leiste)
-        assertEquals(a.leiste, a.verschieben("kalender", 1).ordnen().leiste)
+        assertEquals(listOf("kalender", "todo", "notizen", "leseliste", "fotos"), a.verschieben("kalender", -1).ordnen().laschen)
+        assertEquals(a.laschen, a.verschieben("todo", -1).ordnen().laschen)
+        assertEquals(a.laschen, a.verschieben("fotos", 1).ordnen().laschen)
     }
 
     @Test
-    fun neuesModulErscheintUnterMehr() {
-        val gespeichert = ModulAuswahl(leiste = listOf("fotos", "kalender"))
-        val a = gespeichert.anordnen(alle + "musik", vorgabe + "musik")
-        assertEquals(listOf("fotos", "kalender"), a.leiste)
-        assertEquals(listOf("todo", "leseliste", "musik"), a.mehr)
+    fun neuesModulKommtUntenDazu() {
+        val a = ModulAuswahl(reihe = alle.reversed()).anordnen(alle + "musik")
+        assertEquals(alle.reversed() + "musik", a.laschen)
     }
 
     @Test
     fun unbekannteIdsFallenWeg() {
-        val a = ModulAuswahl(leiste = listOf("alt", "fotos"), aus = setOf("alt")).ordnen()
-        assertEquals(listOf("fotos"), a.leiste)
+        val a = ModulAuswahl(reihe = listOf("alt", "fotos"), aus = setOf("alt")).ordnen()
+        assertEquals("fotos", a.laschen.first())
+        assertEquals(alle.toSet(), a.laschen.toSet())
         assertEquals(emptyList<String>(), a.aus)
     }
 }

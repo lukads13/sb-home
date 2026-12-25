@@ -155,7 +155,7 @@ internal fun VideoSeite(
 
     Box(modifier.fillMaxSize().background(Dunkel)) {
         Column(Modifier.fillMaxSize()) {
-            Kopf(titel = e.seite.ifBlank { "Video" }, zurueck = zurueck, einstellungen = null)
+            Kopf(titel = e.seite.ifBlank { "Video" }, zurueck = zurueck, grund = Dunkel, schrift = Farben.Weiss)
             PlayerWebView(
                 eintrag = e,
                 quelle = quelle,
@@ -182,7 +182,7 @@ internal fun VideoSeite(
                 if (info != null) Text(info, color = TextGedaempft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
                 zuletzt?.takeIf { it.dauer > 0 }?.let { s ->
                     Box(Modifier.padding(top = 8.dp, end = 8.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF374151))) {
-                        Box(Modifier.fillMaxWidth(s.anteil).height(3.dp).background(Farben.Leseliste))
+                        Box(Modifier.fillMaxWidth(s.anteil).height(3.dp).background(Farben.LeselisteHell))
                     }
                 }
                 val gedanke = notiz?.gedanke.orEmpty()
@@ -190,13 +190,13 @@ internal fun VideoSeite(
                     TextMitZeiten(
                         gedanke,
                         farbe = TextHell,
-                        zeitFarbe = Color(0xFFE7B8E1),
+                        zeitFarbe = Farben.LeselisteHell,
                         springen = { sek -> halter.springen(sek) },
                         maxZeilen = 4,
                         modifier = Modifier.padding(top = 8.dp, end = 8.dp),
                     )
                 }
-                gemerkt?.let { Text(it, color = Color(0xFFE7B8E1), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                gemerkt?.let { Text(it, color = Farben.LeselisteHell, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                 if (zuEnde) {
                     Text("Fertig geschaut?", color = TextHell, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
                 }
@@ -206,7 +206,7 @@ internal fun VideoSeite(
                 ) {
                     Button(
                         onClick = { mitStand { fertigGeschaut(); schliessen() } },
-                        colors = ButtonDefaults.buttonColors(containerColor = Farben.Leseliste),
+                        colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.Tinte),
                     ) { Text(if (zuEnde) "Ja, fertig" else "Fertig geschaut") }
                     if (zuEnde) {
                         TextButton(onClick = { zuEnde = false }) { Text("Noch nicht", color = TextHell) }
@@ -226,7 +226,7 @@ internal fun VideoSeite(
                             notizSpeichern(notiz?.zitate.orEmpty(), VideoLogik.zeitAnhaengen(notiz?.gedanke.orEmpty(), sek))
                             gemerkt = "${VideoLogik.zeitText(sek)} in der Notiz gemerkt."
                         }
-                    }) { Text("Stelle merken", color = Color(0xFFE7B8E1)) }
+                    }) { Text("Stelle merken", color = Farben.LeselisteHell) }
                     TextButton(onClick = { halter.pause(); mitStand { notizOffen = true } }) { Text("Notiz", color = TextHell) }
                 }
             }

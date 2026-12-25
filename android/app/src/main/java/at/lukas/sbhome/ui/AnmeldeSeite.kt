@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,7 +33,7 @@ import at.lukas.sbhome.core.ui.Kopf
 
 /**
  * Gemeinsame Anmeldung am Heimserver: das Profil steht fest, nur das Passwort fehlt.
- * Kommt einmal nach der Profilfrage (überspringbar) und auf Wunsch aus Mehr oder einem Modul.
+ * Kommt einmal nach der Profilfrage (überspringbar) und auf Wunsch aus den Einstellungen oder einem Modul.
  */
 @Composable
 fun AnmeldeSeite(
@@ -49,7 +48,7 @@ fun AnmeldeSeite(
 ) {
     var passwort by rememberSaveable { mutableStateOf("") }
     val los = { if (passwort.isNotBlank() && !laeuft) anmelden(passwort.trim()) }
-    Column(modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+    Column(modifier.fillMaxSize().imePadding()) {
         Kopf("Heimserver", zurueck = zurueck)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(20.dp),

@@ -35,7 +35,7 @@ internal fun EinstellungenSeite(modifier: Modifier, vm: KalenderViewModel, zurue
     val e by vm.einstellungen.collectAsStateWithLifecycle()
     val kalender by vm.kalender.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        Kopf("Einstellungen", unter = "Kalender", zurueck = zurueck, einstellungen = null)
+        Kopf("Einstellungen", unter = "Kalender", zurueck = zurueck)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),

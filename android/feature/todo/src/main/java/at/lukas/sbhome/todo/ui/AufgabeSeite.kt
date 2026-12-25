@@ -103,7 +103,7 @@ internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: 
         IconButton(onClick = { aendern { it.copy(wichtig = !it.wichtig) } }) {
             Text(
                 if (a.wichtig) "★" else "☆",
-                color = Farben.Warnung,
+                color = Farben.Kalender,
                 style = MaterialTheme.typography.headlineSmall,
             )
         }
@@ -207,10 +207,10 @@ private fun TitelZeile(a: Aufgabe, vm: TodoViewModel) {
 @Composable
 private fun Kreis(erledigt: Boolean, groesse: Int, farbe: Color = Farben.Todo) {
     Box(
-        Modifier.size(groesse.dp).border(2.dp, farbe, CircleShape).background(if (erledigt) farbe else Farben.Weiss, CircleShape),
+        Modifier.size(groesse.dp).border(2.dp, farbe, CircleShape).background(if (erledigt) Farben.TodoHell else Farben.Weiss, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (erledigt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
+        if (erledigt) Text("✓", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge)
     }
 }
 

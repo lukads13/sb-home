@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,7 +31,7 @@ import at.lukas.sbhome.core.ui.Kopf
 /** Einmalige Frage beim ersten Start: Wem gehört dieses Handy? */
 @Composable
 fun ProfilFrage(waehlen: (Profil) -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         Kopf("Willkommen")
         Column(
             Modifier.padding(20.dp),
@@ -40,7 +39,7 @@ fun ProfilFrage(waehlen: (Profil) -> Unit) {
         ) {
             Text("Wer nutzt dieses Handy?", style = MaterialTheme.typography.titleLarge, color = Farben.Tinte)
             Text(
-                "SB Home merkt sich das fest für dieses Handy. Ändern kannst du es später unter Mehr.",
+                "SB Home merkt sich das fest für dieses Handy. Ändern kannst du es später in den Einstellungen.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Farben.TextLeise,
             )
@@ -55,7 +54,7 @@ fun ProfilFrage(waehlen: (Profil) -> Unit) {
     }
 }
 
-/** Zeile unter Mehr: aktuelles Profil und Wechsel mit Rückfrage. */
+/** Zeile in den Einstellungen: aktuelles Profil und Wechsel mit Rückfrage. */
 @Composable
 fun ProfilBereich(profil: Profil, wartend: Int, waehlen: (Profil) -> Unit) {
     var neu by rememberSaveable { mutableStateOf<Profil?>(null) }
@@ -64,7 +63,7 @@ fun ProfilBereich(profil: Profil, wartend: Int, waehlen: (Profil) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Profil: ${profil.anzeige}", style = MaterialTheme.typography.bodyLarge)
+        Text("Profil: ${profil.anzeige}", style = MaterialTheme.typography.titleMedium)
         Profil.entries.filter { it != profil }.forEach { p ->
             OutlinedButton(onClick = { neu = p }) { Text("Zu ${p.anzeige} wechseln") }
         }
@@ -87,7 +86,7 @@ fun ProfilBereich(profil: Profil, wartend: Int, waehlen: (Profil) -> Unit) {
     }
 }
 
-/** Zeile unter Mehr: Anmeldung am Heimserver, gilt für alle Module. */
+/** Zeile in den Einstellungen: Anmeldung am Heimserver, gilt für alle Module. */
 @Composable
 fun HeimserverBereich(stand: AnmeldeStand, wartend: Int, abmelden: () -> Unit) {
     val anmelden = LocalAnmelden.current
@@ -98,7 +97,7 @@ fun HeimserverBereich(stand: AnmeldeStand, wartend: Int, abmelden: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Heimserver", style = MaterialTheme.typography.bodyLarge)
+            Text("Heimserver", style = MaterialTheme.typography.titleMedium)
             Text(
                 when (stand) {
                     AnmeldeStand.Abgemeldet -> "Nicht angemeldet"

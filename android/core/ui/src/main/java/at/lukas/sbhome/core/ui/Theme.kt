@@ -14,53 +14,71 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import at.lukas.sbhome.core.ui.R
 
-/** Farben aus Entwurf D. Feste Farben statt Material You, damit beide Handys gleich aussehen. */
+/**
+ * Farben des Konzepts Heft (docs/DESIGN.md). Feste Farben statt Material You, damit beide Handys gleich
+ * aussehen. Jede Modulfarbe gibt es zweimal: hell als Fläche (Lasche, Knopf, Welle), darauf immer [Tinte];
+ * und dunkel für Schrift und Symbole auf dem weißen Blatt.
+ */
 object Farben {
-    val Tinte = Color(0xFF14213D)
-    val TinteHell = Color(0xFF3A4A6B)
-    val TinteGedaempft = Color(0xFFB9C3D8)
-    val Nebel = Color(0xFFE7EBEF)
+    /** Der Umschlag hinter dem Blatt, darauf [Weiss]. */
+    val Umschlag = Color(0xFF4C2F94)
+    val Tinte = Color(0xFF231A45)
     val Weiss = Color(0xFFFFFFFF)
-    val TextLeise = Color(0xFF4A5672)
-    val Linie = Color(0xFFDCE2EA)
-    val Auswahl = Color(0xFFDCE6F7)
-    val Verbunden = Color(0xFF4ADE80)
-    val Warnung = Color(0xFFFCD58A)
+    val TextLeise = Color(0xFF5F5880)
+    /** Leise Schrift auf [Tinte], z. B. in einem Hinweis unten. */
+    val TinteGedaempft = Color(0xFFC9C0E6)
+    /** Ruhige Fläche auf dem Blatt. */
+    val Nebel = Color(0xFFF4F0FB)
+    val Linie = Color(0xFFE3DCF1)
+    val Auswahl = Color(0xFFE4DAF7)
+    val Verbunden = Color(0xFF4FDCC4)
+    val Warnung = Color(0xFFF7C65B)
 
-    // Modulfarben
-    val Fotos = Color(0xFF2F5BD3)
-    val Todo = Color(0xFF0E7C74)
-    val TodoHell = Color(0xFF5EEAD4)
-    val Kalender = Color(0xFFC2410C)
+    // Modulfarben: Schrift und Symbole auf dem Blatt
+    val Todo = Color(0xFF7A5200)
+    val Kalender = Color(0xFFB23C0A)
+    val Notizen = Color(0xFF0B6B5E)
+    val Leseliste = Color(0xFF6D3FB3)
+    val Fotos = Color(0xFFB3265F)
+
+    // Modulfarben: Flächen, darauf Tinte
+    val TodoHell = Color(0xFFF7C65B)
     val KalenderHell = Color(0xFFF59E6B)
-    val Leseliste = Color(0xFF8E3A86)
+    val NotizenHell = Color(0xFF4FDCC4)
+    val LeselisteHell = Color(0xFFB98CF2)
+    val FotosHell = Color(0xFFF592B5)
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun atkinson(gewicht: Int) = Font(
-    R.font.atkinson_next,
-    weight = FontWeight(gewicht),
-    variationSettings = FontVariation.Settings(FontVariation.weight(gewicht)),
+private fun familie(datei: Int, vararg gewichte: Int) = FontFamily(
+    gewichte.map { Font(datei, weight = FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) },
 )
 
-val Atkinson = FontFamily(atkinson(400), atkinson(600), atkinson(800))
+/** Überschriften. */
+val Gabarito = familie(R.font.gabarito, 500, 600, 700, 800)
+
+/** Alles andere. */
+val Figtree = familie(R.font.figtree, 400, 500, 600, 700, 800)
 
 private val schrift = Typography().let { t ->
-    fun TextStyle.a() = copy(fontFamily = Atkinson)
+    fun TextStyle.kopf() = copy(fontFamily = Gabarito, fontWeight = FontWeight(600))
+    fun TextStyle.text() = copy(fontFamily = Figtree)
+    fun kopf(groesse: Int, zeile: Int) = TextStyle(fontFamily = Gabarito, fontWeight = FontWeight(600), fontSize = groesse.sp, lineHeight = zeile.sp)
+    fun text(groesse: Int, zeile: Int, gewicht: Int = 400) = TextStyle(fontFamily = Figtree, fontWeight = FontWeight(gewicht), fontSize = groesse.sp, lineHeight = zeile.sp)
     Typography(
-        displaySmall = t.displaySmall.a(),
-        headlineLarge = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight(800), fontSize = 30.sp, lineHeight = 34.sp),
-        headlineMedium = t.headlineMedium.a(),
-        headlineSmall = t.headlineSmall.a(),
-        titleLarge = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight(800), fontSize = 19.sp, lineHeight = 24.sp),
-        titleMedium = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 22.sp),
-        titleSmall = t.titleSmall.a(),
-        bodyLarge = TextStyle(fontFamily = Atkinson, fontSize = 16.sp, lineHeight = 23.sp),
-        bodyMedium = TextStyle(fontFamily = Atkinson, fontSize = 14.sp, lineHeight = 20.sp),
-        bodySmall = TextStyle(fontFamily = Atkinson, fontSize = 13.sp, lineHeight = 18.sp),
-        labelLarge = t.labelLarge.a(),
-        labelMedium = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight(600), fontSize = 12.sp, lineHeight = 16.sp),
-        labelSmall = t.labelSmall.a(),
+        displaySmall = t.displaySmall.kopf(),
+        headlineLarge = kopf(29, 32),
+        headlineMedium = t.headlineMedium.kopf(),
+        headlineSmall = t.headlineSmall.kopf(),
+        titleLarge = kopf(20, 25),
+        titleMedium = text(16, 22, 600),
+        titleSmall = t.titleSmall.text(),
+        bodyLarge = text(16, 23),
+        bodyMedium = text(14, 20),
+        bodySmall = text(14, 19),
+        labelLarge = t.labelLarge.text().copy(fontWeight = FontWeight(600)),
+        labelMedium = text(12, 16, 600),
+        labelSmall = t.labelSmall.text(),
     )
 }
 
@@ -70,8 +88,8 @@ fun SbHomeTheme(inhalt: @Composable () -> Unit) {
         colorScheme = lightColorScheme(
             primary = Farben.Tinte,
             onPrimary = Farben.Weiss,
-            secondary = Farben.Fotos,
-            background = Farben.Nebel,
+            secondary = Farben.Umschlag,
+            background = Farben.Weiss,
             onBackground = Farben.Tinte,
             surface = Farben.Weiss,
             onSurface = Farben.Tinte,
@@ -79,6 +97,11 @@ fun SbHomeTheme(inhalt: @Composable () -> Unit) {
             secondaryContainer = Farben.Auswahl,
             onSecondaryContainer = Farben.Tinte,
             outlineVariant = Farben.Linie,
+            surfaceVariant = Farben.Nebel,
+            surfaceContainerLow = Farben.Weiss,
+            surfaceContainer = Farben.Weiss,
+            surfaceContainerHigh = Farben.Weiss,
+            surfaceContainerHighest = Farben.Nebel,
         ),
         typography = schrift,
         content = inhalt,

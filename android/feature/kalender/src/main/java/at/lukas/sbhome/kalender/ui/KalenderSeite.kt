@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -31,21 +29,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.clickable
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.LocalModulOeffnen
 import at.lukas.sbhome.core.ui.MenueEintrag
+import at.lukas.sbhome.core.ui.Reiter
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.core.daten.ZeitEintrag
 import at.lukas.sbhome.kalender.Ansicht
@@ -83,12 +76,12 @@ internal fun KalenderSeite(
             Kopf("Kalender", unter = "${KalenderRaster.monat(z.datum)} ${z.datum.year}", menue = eintraege) {
                 OutlinedButton(
                     onClick = vm::heute,
-                    border = BorderStroke(1.5.dp, Farben.TinteGedaempft),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Farben.Weiss),
+                    border = BorderStroke(1.5.dp, Farben.Linie),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Farben.Tinte),
                     modifier = Modifier.padding(end = 4.dp),
                 ) { Text("Heute") }
             }
-            Umschalter(z.ansicht, vm::ansicht)
+            Reiter(Ansicht.entries, z.ansicht, Farben.KalenderHell, text = { it.text }, waehlen = vm::ansicht)
             Periode(z.titel, zurueck = { vm.blaettern(-1) }, vor = { vm.blaettern(1) })
             HorizontalDivider(color = Farben.Linie)
             if (!z.erlaubt && !z.laedt) {
@@ -122,34 +115,6 @@ internal fun KalenderSeite(
 }
 
 internal val KALENDER_RECHTE = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
-
-@Composable
-private fun Umschalter(aktiv: Ansicht, waehlen: (Ansicht) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Farben.TinteHell).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Ansicht.entries.forEach { a ->
-                val an = a == aktiv
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (an) Farben.Weiss else Farben.TinteHell)
-                        .clickable { waehlen(a) }
-                        .semantics { role = Role.Tab; selected = an },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(a.text, style = MaterialTheme.typography.labelLarge, color = if (an) Farben.Tinte else Farben.Weiss, maxLines = 1)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun Periode(titel: String, zurueck: () -> Unit, vor: () -> Unit) {
@@ -186,8 +151,8 @@ private fun KeineErlaubnis(freigeben: () -> Unit) {
 internal fun BoxScope.NeuKnopf(neu: () -> Unit) {
     FloatingActionButton(
         onClick = neu,
-        containerColor = Farben.Fotos,
-        contentColor = Farben.Weiss,
+        containerColor = Farben.KalenderHell,
+        contentColor = Farben.Tinte,
         modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
     ) { Icon(KalenderSymbole.Plus, contentDescription = "Neuer Termin") }
 }

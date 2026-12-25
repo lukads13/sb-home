@@ -43,7 +43,7 @@ private const val ERFOLG_MS = 2_500L
 private const val MANUELL_MS = 60_000L
 
 /**
- * Hinweis zum Heimserver (Entwurf D2), bewusst ruhig. Abgleiche im Hintergrund zeigt er nicht.
+ * Hinweis zum Heimserver, bewusst ruhig. Abgleiche im Hintergrund zeigt er nicht.
  * Er zeigt nur den schmalen Streifen „Offline“, wenn der Pi nicht erreichbar war. Antippen gleicht
  * einmal ab: Solange das läuft, steht ein dünner Balken da, danach kurz „Abgeglichen“, dann nichts mehr.
  */

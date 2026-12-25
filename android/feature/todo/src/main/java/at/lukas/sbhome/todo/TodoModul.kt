@@ -9,7 +9,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeuteKarte
 import at.lukas.sbhome.core.ui.KartenZeile
-import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.ui.Sammel
@@ -27,7 +26,7 @@ object TodoModul : SbModul {
     override val beschreibung = "Eigene und geteilte Listen, auch ohne Netz"
     override val symbol = Symbole.Haken
     override val farbe = Farben.Todo
-    override val platz = Platz.Leiste
+    override val flaeche = Farben.TodoHell
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {
@@ -66,6 +65,14 @@ object TodoModul : SbModul {
             )
         }
         return listOf(HeuteKarte(modul = id, farbe = farbe, titel = "Mein Tag", text = text, ziel = MEIN_TAG, zeilen = zeilen))
+    }
+
+    /** Offenes aus „Mein Tag“. */
+    @Composable
+    override fun laschenZahl(): Int {
+        val vm: TodoViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        return SammelLogik.meinTag(z.stand.meinTag, z.stand.aufgaben, LocalDate.now()).count { !it.aufgabe.erledigt }
     }
 
     private const val MEIN_TAG = "mein_tag"

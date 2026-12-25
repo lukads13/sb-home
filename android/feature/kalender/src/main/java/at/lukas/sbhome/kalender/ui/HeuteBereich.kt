@@ -1,5 +1,6 @@
 package at.lukas.sbhome.kalender.ui
 
+import at.lukas.sbhome.core.ui.Kopf
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,12 +70,10 @@ import java.time.LocalDate
 
 /*
  * Kalender-Bereich für „Heute“. Die Hülle baut ihn so ein:
- *   im dunklen Kopf      KalenderHeuteLinie()
- *   auf der weißen Fläche KalenderHeuteTermine(oeffne = { ziel -> Modul „kalender“ mit diesem Ziel öffnen })
+ *   unter dem Kopf  KalenderHeuteLinie()
+ *   darunter        KalenderHeuteTermine(oeffne = { ziel -> Modul „kalender“ mit diesem Ziel öffnen })
  * Beide teilen sich ein ViewModel. Sprungziele: KalenderZiel.termin(…) und KalenderZiel.tag(…).
  */
-
-private val Gedaempft = Color(0xFF8D9BB8)
 
 /** Schmale Tageslinie von 6 bis 24 Uhr mit Pfeilen für die nächsten Tage (bis 7 voraus). Tipp aufs Datum = zurück auf heute. */
 @Composable
@@ -93,7 +92,7 @@ fun KalenderHeuteLinie(vm: KalenderHeuteViewModel = viewModel()) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 titel,
-                color = Farben.Weiss,
+                color = Farben.Tinte,
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -111,8 +110,8 @@ fun KalenderHeuteLinie(vm: KalenderHeuteViewModel = viewModel()) {
             ) {
                 val breite = maxWidth
                 val jetzt = KalenderLogik.anteil(z.jetzt.toLocalTime())
-                Box(Modifier.fillMaxWidth().height(2.dp).offset(y = 12.dp).background(Farben.TinteHell))
-                if (istHeute) Box(Modifier.width(breite * jetzt).height(2.dp).offset(y = 12.dp).background(Gedaempft))
+                Box(Modifier.fillMaxWidth().height(2.dp).offset(y = 12.dp).background(Farben.Linie))
+                if (istHeute) Box(Modifier.width(breite * jetzt).height(2.dp).offset(y = 12.dp).background(Farben.TextLeise))
                 termine.forEach { t ->
                     val a = KalenderLogik.anteilAm(tag, t.beginn)
                     val b = KalenderLogik.anteilAm(tag, t.ende).coerceAtLeast(a + 0.02f).coerceAtMost(1f)
@@ -126,15 +125,15 @@ fun KalenderHeuteLinie(vm: KalenderHeuteViewModel = viewModel()) {
                             .background(t.grund()),
                     )
                 }
-                if (istHeute) Box(Modifier.offset(x = breite * jetzt - 1.dp).width(2.dp).fillMaxHeight().background(Farben.Weiss))
+                if (istHeute) Box(Modifier.offset(x = breite * jetzt - 1.dp).width(2.dp).fillMaxHeight().background(Farben.Tinte))
             }
             BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) {
                 val breite = maxWidth
                 val klein = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal)
-                Text("6", color = Farben.TinteGedaempft, style = klein)
-                Text("12", color = Farben.TinteGedaempft, style = klein, modifier = Modifier.offset(x = breite / 3 - 6.dp))
-                Text("18", color = Farben.TinteGedaempft, style = klein, modifier = Modifier.offset(x = breite * 2 / 3 - 6.dp))
-                Text("24", color = Farben.TinteGedaempft, style = klein, modifier = Modifier.align(Alignment.CenterEnd))
+                Text("6", color = Farben.TextLeise, style = klein)
+                Text("12", color = Farben.TextLeise, style = klein, modifier = Modifier.offset(x = breite / 3 - 6.dp))
+                Text("18", color = Farben.TextLeise, style = klein, modifier = Modifier.offset(x = breite * 2 / 3 - 6.dp))
+                Text("24", color = Farben.TextLeise, style = klein, modifier = Modifier.align(Alignment.CenterEnd))
             }
         }
         Pfeil(zurueck = false, an = z.versatz < KalenderHeuteViewModel.MAX_VORAUS) { vm.tag(1) }
@@ -147,10 +146,8 @@ private fun Pfeil(zurueck: Boolean, an: Boolean, klick: () -> Unit) {
         onClick = klick,
         enabled = an,
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = Color(0xFF24345A),
-            contentColor = Farben.Weiss,
-            disabledContainerColor = Color(0xFF24345A),
-            disabledContentColor = Color(0xFF5B6B8C),
+            contentColor = Farben.Tinte,
+            disabledContentColor = Farben.Linie,
         ),
     ) {
         Icon(
@@ -299,7 +296,7 @@ private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, todos: List<ZeitE
             Text("${d.dayOfMonth}", color = farbe, fontWeight = FontWeight(800), fontSize = 17.sp, lineHeight = 18.sp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFEEF1F5))) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)).background(Farben.Nebel)) {
                 val breite = maxWidth
                 val vorbei = when { d < heute -> 1f; d == heute -> KalenderLogik.anteil(z.jetzt.toLocalTime()); else -> 0f }
                 if (vorbei > 0f) {
@@ -307,7 +304,7 @@ private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, todos: List<ZeitE
                         val abstand = 7.dp.toPx()
                         var x = -size.height
                         while (x < size.width) {
-                            drawLine(Color(0xFFDCE2EA), Offset(x, size.height), Offset(x + size.height, 0f), 3.dp.toPx())
+                            drawLine(Farben.Linie, Offset(x, size.height), Offset(x + size.height, 0f), 3.dp.toPx())
                             x += abstand
                         }
                     }
@@ -323,6 +320,6 @@ private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, todos: List<ZeitE
             Text(info, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    HorizontalDivider(color = Color(0xFFEEF1F5))
+    HorizontalDivider(color = Farben.Nebel)
 }
 

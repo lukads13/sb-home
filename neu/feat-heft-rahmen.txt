@@ -1,0 +1,3 @@
+Neues Aussehen „Heft“, Teil 1: Jede Seite ist ein Blatt, rechts liegen Laschen für Heute und alle Module.
+Die Leiste unten und „Mehr“ sind weg. Einstellungen öffnest du oben rechts, auf Heute die der App, im Modul die des Moduls.
+Der Pfeil unter den Laschen klappt sie ein, dann ist das Blatt breiter.
