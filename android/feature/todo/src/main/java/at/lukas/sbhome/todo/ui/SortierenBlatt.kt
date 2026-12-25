@@ -55,7 +55,7 @@ internal fun SortierZeile(art: Sortierung, oeffnen: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SortierBlatt(art: Sortierung, waehlen: (Sortierung) -> Unit, schliessen: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel("Sortieren nach")
             Sortierung.entries.forEach { s ->
@@ -85,7 +85,7 @@ internal fun SortierBlatt(art: Sortierung, waehlen: (Sortierung) -> Unit, schlie
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AufgabeAktionen(a: Aufgabe, verschieben: (() -> Unit)?, loeschen: () -> Unit, schliessen: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
                 a.titel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -100,7 +100,7 @@ internal fun AufgabeAktionen(a: Aufgabe, verschieben: (() -> Unit)?, loeschen: (
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VerschiebenBlatt(a: Aufgabe, ziele: List<Liste>, partner: String, waehlen: (Liste) -> Unit, schliessen: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel("Verschieben nach")
             Text("„${a.titel}“", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -138,8 +138,8 @@ internal fun VerschobenLeiste(text: String, rueckgaengig: () -> Unit, weg: () ->
         delay(5000)
         weg()
     }
-    Row(Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Farben.Weiss, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().background(Farben.Leiste).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = Farben.AufDunkel, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.TodoHell) }
     }
 }

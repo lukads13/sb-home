@@ -77,7 +77,7 @@ internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> U
     }
     when {
         !a.kontoGeprueft -> Column(modifier.fillMaxSize()) { Kopf(TITEL) }
-        !a.angemeldet -> Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+        !a.angemeldet -> Column(modifier.fillMaxSize().background(Farben.Blatt)) {
             Kopf(TITEL)
             NichtAngemeldet(
                 text = "Deine Notizen liegen am Heimserver und als Kopie am Handy, damit sie auch ohne Netz gehen. Dafür braucht SB Home einmal die Anmeldung, sie gilt für alle Module.",
@@ -85,7 +85,7 @@ internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> U
             )
         }
         a.editor != null -> EditorSeite(modifier, z, a.editor, vm)
-        else -> Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+        else -> Column(modifier.fillMaxSize().background(Farben.Blatt)) {
             if (a.suche != null) SuchSeite(z, a.suche, vm)
             else when (a.bereich) {
                 in Bereich.REITER -> Uebersicht(z, vm)
@@ -198,7 +198,7 @@ private fun ColumnScope.PapierkorbSeite(z: NotizZustand, vm: NotizViewModel) {
     var weg by remember { mutableStateOf<Notiz?>(null) }
     var leeren by rememberSaveable { mutableStateOf(false) }
     gewaehlt?.let { n ->
-        ModalBottomSheet(onDismissRequest = { gewaehlt = null }, containerColor = Farben.Weiss) {
+        ModalBottomSheet(onDismissRequest = { gewaehlt = null }, containerColor = Farben.Blatt) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
                 BlattTitel(NotizLogik.anzeigeTitel(n))
                 Text(
@@ -240,7 +240,7 @@ internal fun NotizAktionen(n: Notiz, z: NotizZustand, vm: NotizViewModel, schlie
     }
     // Gleich ganz offen, sonst stehen die letzten Zeilen unter dem Bildschirmrand
     val blatt = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = schliessen, sheetState = blatt, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, sheetState = blatt, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel(NotizLogik.anzeigeTitel(n))
             val oeffnen = { labels = true }
@@ -277,8 +277,8 @@ internal fun HinweisLeiste(z: NotizZustand, vm: NotizViewModel) {
         delay(5000)
         vm.hinweisWeg()
     }
-    Row(Modifier.fillMaxWidth().background(Farben.Tinte).heightIn(min = 48.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(h.text, color = Farben.Weiss, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().background(Farben.Leiste).heightIn(min = 48.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(h.text, color = Farben.AufDunkel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (h.vorher != null) TextButton(onClick = vm::rueckgaengig) { Text("Rückgängig", color = Farben.Warnung) }
     }
 }

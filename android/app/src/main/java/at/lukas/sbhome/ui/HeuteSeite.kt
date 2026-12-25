@@ -79,7 +79,7 @@ fun HeuteSeite(
         onPauseOrDispose { }
     }
 
-    Column(modifier.fillMaxSize().background(Farben.Weiss).verticalScroll(rememberScrollState())) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt).verticalScroll(rememberScrollState())) {
         Kopf(wochentag.format(jetzt), unter = datum.format(jetzt), stand = if (kalenderAn) ({ KalenderHeuteStand(kalenderOeffnen) }) else null)
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = NeuKnopfPlatz), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             hinweis()

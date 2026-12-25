@@ -155,7 +155,7 @@ internal fun VideoSeite(
 
     Box(modifier.fillMaxSize().background(Dunkel)) {
         Column(Modifier.fillMaxSize()) {
-            Kopf(titel = e.seite.ifBlank { "Video" }, zurueck = zurueck, grund = Dunkel, schrift = Farben.Weiss)
+            Kopf(titel = e.seite.ifBlank { "Video" }, zurueck = zurueck, grund = Dunkel, schrift = Farben.AufDunkel)
             PlayerWebView(
                 eintrag = e,
                 quelle = quelle,
@@ -206,7 +206,7 @@ internal fun VideoSeite(
                 ) {
                     Button(
                         onClick = { mitStand { fertigGeschaut(); schliessen() } },
-                        colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.Tinte),
+                        colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.AufFarbe),
                     ) { Text(if (zuEnde) "Ja, fertig" else "Fertig geschaut") }
                     if (zuEnde) {
                         TextButton(onClick = { zuEnde = false }) { Text("Noch nicht", color = TextHell) }

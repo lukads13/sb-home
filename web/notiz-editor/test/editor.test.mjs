@@ -142,3 +142,13 @@ test("Link lässt sich öffnen", { skip }, async () => {
   await knopf("Link öffnen").tap()
   assert.deepEqual(await seite.evaluate(() => window.links), ["https://a.at/b"])
 })
+
+test("Farben des Themes gelten für Blatt, Schrift und Leiste", { skip }, async () => {
+  await laden("Titel", "Text")
+  await seite.evaluate(() => window.notiz.farben({ blatt: "#1d1733", tinte: "#f4f0ff" }, true))
+  const css = (wahl, was) => seite.evaluate(([w, c]) => getComputedStyle(document.querySelector(w))[c], [wahl, was])
+  assert.equal(await css("body", "backgroundColor"), "rgb(29, 23, 51)")
+  assert.equal(await css("#leiste", "backgroundColor"), "rgb(29, 23, 51)")
+  assert.equal(await css("#titel", "color"), "rgb(244, 240, 255)")
+  assert.equal(await css("html", "colorScheme"), "dark")
+})

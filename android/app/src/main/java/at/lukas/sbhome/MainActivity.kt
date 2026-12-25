@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Oben liegt der dunkle Umschlag, unten das helle Blatt.
+        // Oben liegt der dunkle Umschlag, unten das Blatt; dessen Symbole stellt das Theme ein.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         ziel.value = zielAus(intent)
         setContent { SbHomeApp(ziel = ziel.value, zielErledigt = { ziel.value = null }) }

@@ -53,7 +53,7 @@ internal fun LabelBlatt(notiz: String, z: NotizZustand, vm: NotizViewModel, schl
     if (neu) {
         LabelDialog(null, NotizLogik.partner(z.ansicht.profil), fertig = { name, geteilt -> neu = false; vm.labelAnlegen(name, geteilt, n) }, abbrechen = { neu = false })
     }
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel("Labels")
             LazyColumn(Modifier.weight(1f, fill = false)) {

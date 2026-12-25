@@ -136,7 +136,7 @@ private fun Geschafft(fertig: Int, alle: Int) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp)) {
         Text(if (fertig == alle) "Alles geschafft" else "$fertig von $alle geschafft", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).clip(CircleShape).background(Farben.Linie)) {
-            Box(Modifier.fillMaxWidth(fertig / alle.toFloat()).height(8.dp).clip(CircleShape).background(Farben.TodoHell))
+            Box(Modifier.fillMaxWidth(fertig / alle.toFloat()).height(8.dp).clip(CircleShape).background(Farben.strich(Farben.TodoHell)))
         }
     }
 }

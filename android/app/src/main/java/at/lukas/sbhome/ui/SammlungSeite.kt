@@ -49,7 +49,7 @@ fun SammlungSeite(
     abnehmen: () -> Unit,
     zurueck: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
+    Column(Modifier.fillMaxSize().background(Farben.Blatt).imePadding()) {
         Kopf(s.name, unter = if (s.fremd) "Von $partner" else if (s.geteilt) "Geteilt mit $partner" else null, zurueck = zurueck)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             Text(

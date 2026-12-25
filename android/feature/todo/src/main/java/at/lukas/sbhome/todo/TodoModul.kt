@@ -35,8 +35,8 @@ object TodoModul : SbModul {
     override val titel = "To-do"
     override val beschreibung = "Eigene und geteilte Listen, auch ohne Netz"
     override val symbol = Symbole.Haken
-    override val farbe = Farben.Todo
-    override val flaeche = Farben.TodoHell
+    override val farbe get() = Farben.Todo
+    override val flaeche get() = Farben.TodoHell
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {

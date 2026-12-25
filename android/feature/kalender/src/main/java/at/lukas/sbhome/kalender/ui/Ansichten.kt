@@ -50,8 +50,6 @@ import java.time.ZonedDateTime
 
 private val STUNDE = 48.dp
 private val RAND = 44.dp
-private val HeuteGrund = Color(0xFFFFF6F0)
-private val WochenendGrund = Farben.Nebel
 
 private fun vorbei(t: Termin, jetzt: ZonedDateTime) = !t.ende.isAfter(jetzt)
 
@@ -91,7 +89,7 @@ internal fun Zeitraster(
                                 "${d.dayOfMonth}",
                                 fontWeight = FontWeight(800),
                                 fontSize = 16.sp,
-                                color = when { istHeute -> Farben.Weiss; d < heute -> Farben.TextLeise; else -> Farben.Tinte },
+                                color = when { istHeute -> Farben.Blatt; d < heute -> Farben.TextLeise; else -> Farben.Tinte },
                             )
                         }
                     }
@@ -135,8 +133,8 @@ internal fun Zeitraster(
                     tage.forEach { d ->
                         val grund = when {
                             einTag -> Color.Transparent
-                            d == heute -> HeuteGrund
-                            d.dayOfWeek.value >= 6 -> WochenendGrund
+                            d == heute -> Farben.HeuteZart
+                            d.dayOfWeek.value >= 6 -> Farben.Nebel
                             else -> Color.Transparent
                         }
                         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().background(grund)) {
@@ -249,7 +247,7 @@ internal fun ZweiWochen(
                                 .weight(1f)
                                 .heightIn(min = 180.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (istHeute) Color(0xFFFFE9DC) else Farben.Nebel)
+                                .background(if (istHeute) Farben.HeuteStark else Farben.Nebel)
                                 .clickable { tagAntippen(d) }
                                 .padding(horizontal = 2.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -341,7 +339,7 @@ internal fun Monat(
                                     "${d.dayOfMonth}",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight(700),
-                                    color = when { d == heute -> Farben.Weiss; imMonat -> Farben.Tinte; else -> Farben.TextLeise },
+                                    color = when { d == heute -> Farben.Blatt; imMonat -> Farben.Tinte; else -> Farben.TextLeise },
                                 )
                             }
                             // Höchstens drei Striche; gibt es To-dos, bekommen sie mindestens einen davon.
@@ -351,7 +349,7 @@ internal fun Monat(
                             }
                             // To-dos als hohler Strich, damit sie sich von Terminen abheben.
                             todosAmTag.take(3 - termineGezeigt.size).forEach { e ->
-                                Box(Modifier.fillMaxWidth().height(5.dp).border(1.dp, Color(e.farbe), RoundedCornerShape(3.dp)))
+                                Box(Modifier.fillMaxWidth().height(5.dp).border(1.dp, farbeVon(e.farbe), RoundedCornerShape(3.dp)))
                             }
                         }
                     }

@@ -36,8 +36,6 @@ import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.leseliste.LeseLogik
 
-private val Rot = Color(0xFFA8302A)
-private val Gesperrt = Farben.Linie
 
 /** Einstellungen der Leseliste: Kategorien umbenennen, neu anlegen und leere löschen. */
 @Composable
@@ -48,7 +46,7 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
     var loeschen by remember { mutableStateOf<String?>(null) }
     val anzahl = LeseLogik.anzahlJeKategorie(z.eintraege)
 
-    Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt)) {
         Kopf(titel = "Kategorien", unter = "Einstellungen der Bibliothek", zurueck = zurueck)
         if (z.profil == null) {
             Text(
@@ -84,7 +82,7 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
                         modifier = Modifier.semantics {
                             if (n > 0) contentDescription = "$k löschen geht nicht, es sind noch Einträge darin"
                         },
-                    ) { Text("Löschen", color = if (n == 0) Rot else Gesperrt) }
+                    ) { Text("Löschen", color = if (n == 0) Farben.Fehler else Farben.Linie) }
                 }
                 HorizontalDivider(color = Farben.Linie, modifier = Modifier.padding(start = 20.dp))
             }
@@ -98,7 +96,7 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
         }
         Button(
             onClick = { bearbeiten = "" },
-            colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.Tinte),
+            colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.AufFarbe),
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
         ) { Text("Neue Kategorie") }
     }
@@ -120,7 +118,7 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
             onDismissRequest = { loeschen = null },
             title = { Text("„$k“ löschen?") },
             text = { Text("Die Kategorie ist leer. Sie verschwindet aus allen Auswahllisten.") },
-            confirmButton = { TextButton(onClick = { loeschen = null; vm.kategorieLoeschen(k) }) { Text("Löschen", color = Rot) } },
+            confirmButton = { TextButton(onClick = { loeschen = null; vm.kategorieLoeschen(k) }) { Text("Löschen", color = Farben.Fehler) } },
             dismissButton = { TextButton(onClick = { loeschen = null }) { Text("Abbrechen") } },
         )
     }
@@ -144,7 +142,7 @@ private fun NameDialog(alt: String?, anzahl: Int, fehler: (String) -> String?, s
                         else -> "$anzahl Einträge bekommen den neuen Namen, auch am Heimserver."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (meldung != null) Rot else Farben.TextLeise,
+                    color = if (meldung != null) Farben.Fehler else Farben.TextLeise,
                 )
             }
         },

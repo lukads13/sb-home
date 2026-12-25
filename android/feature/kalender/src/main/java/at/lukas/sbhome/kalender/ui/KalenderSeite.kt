@@ -72,7 +72,7 @@ internal fun KalenderSeite(
         MenueEintrag("Gehe zu Datum …") { datumOffen = true },
     ) + menue
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.neuLaden() }
-    Box(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Box(modifier.fillMaxSize().background(Farben.Blatt)) {
         Column(Modifier.fillMaxSize()) {
             Kopf("Kalender", menue = eintraege, stand = { NaechsterTermin(oeffneTermin) })
             Reiter(Ansicht.entries, z.ansicht, Farben.KalenderHell, text = { it.text }, waehlen = vm::ansicht)

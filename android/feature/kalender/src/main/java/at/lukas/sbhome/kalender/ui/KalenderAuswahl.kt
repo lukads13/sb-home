@@ -40,7 +40,7 @@ import java.time.ZoneOffset
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KalenderAuswahl(kalender: List<KalenderInfo>, aus: Set<Long>, zeigen: (Long, Boolean) -> Unit, schliessen: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
             Text("Kalender einblenden", style = MaterialTheme.typography.titleLarge, color = Farben.Tinte, modifier = Modifier.padding(bottom = 8.dp))
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -62,7 +62,7 @@ internal fun KalenderAuswahl(kalender: List<KalenderInfo>, aus: Set<Long>, zeige
                         Checkbox(
                             checked = an,
                             onCheckedChange = null,
-                            colors = CheckboxDefaults.colors(checkedColor = Color(k.farbe), uncheckedColor = Color(k.farbe)),
+                            colors = CheckboxDefaults.colors(checkedColor = farbeVon(k.farbe), uncheckedColor = farbeVon(k.farbe)),
                         )
                         Column(Modifier.weight(1f)) {
                             Text(k.name, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte)

@@ -49,9 +49,9 @@ interface SbModul {
     /** Eine Zeile für „Module anordnen“. */
     val beschreibung: String
     val symbol: ImageVector
-    /** Dunkle Modulfarbe für Schrift und Symbole auf dem Blatt. */
+    /** Modulfarbe für Schrift und Symbole auf dem Blatt. Beide als `get()`, sie wechseln mit dem Theme. */
     val farbe: Color
-    /** Helle Modulfarbe als Fläche, z. B. für die Lasche; darauf steht `Farben.Tinte`. */
+    /** Helle Modulfarbe als Fläche, z. B. für die Lasche; darauf steht `Farben.AufFarbe`. */
     val flaeche: Color
     /** false = gemergt, aber am Handy noch ausgeblendet. */
     val sichtbar: Boolean get() = true

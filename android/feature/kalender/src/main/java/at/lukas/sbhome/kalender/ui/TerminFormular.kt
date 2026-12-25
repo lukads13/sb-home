@@ -51,7 +51,6 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 
 private val ERINNERUNGEN = listOf(null, 0, 10, 30, 60, 24 * 60)
-private val Fehler = Color(0xFFB42318)
 
 /** Formular „Neuer Termin“ und „Termin bearbeiten“. Gespeichert wird im gewählten Google-Kalender. */
 @Composable
@@ -64,7 +63,7 @@ internal fun TerminFormular(
     abbrechen: () -> Unit,
 ) {
     val e = f.eingabe
-    Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt)) {
         Kopf(if (f.id == null) "Neuer Termin" else "Termin bearbeiten", zurueck = abbrechen) {
             TextButton(onClick = speichern, enabled = !f.speichert) { Text("Speichern", color = Farben.Tinte, style = MaterialTheme.typography.titleMedium) }
         }
@@ -72,7 +71,7 @@ internal fun TerminFormular(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            f.fehler?.let { Text(it, color = Fehler, style = MaterialTheme.typography.titleMedium) }
+            f.fehler?.let { Text(it, color = Farben.Fehler, style = MaterialTheme.typography.titleMedium) }
             OutlinedTextField(
                 value = e.titel,
                 onValueChange = { aendern(e.copy(titel = it)) },
@@ -98,7 +97,7 @@ internal fun TerminFormular(
                         selected = e.kalenderId == k.id,
                         onClick = { aendern(e.copy(kalenderId = k.id)) },
                         label = { Text(k.name) },
-                        leadingIcon = { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(Color(k.farbe))) },
+                        leadingIcon = { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(farbeVon(k.farbe))) },
                     )
                 }
             }
@@ -188,7 +187,7 @@ internal fun LoeschenFrage(titel: String, kalender: String, loeschen: () -> Unit
         onDismissRequest = abbrechen,
         title = { Text("Termin löschen?") },
         text = { Text("„$titel“ verschwindet auch aus dem Google Kalender, für alle, die „$kalender“ sehen.") },
-        confirmButton = { TextButton(onClick = loeschen) { Text("Löschen", color = Fehler) } },
+        confirmButton = { TextButton(onClick = loeschen) { Text("Löschen", color = Farben.Fehler) } },
         dismissButton = { TextButton(onClick = abbrechen) { Text("Abbrechen") } },
     )
 }

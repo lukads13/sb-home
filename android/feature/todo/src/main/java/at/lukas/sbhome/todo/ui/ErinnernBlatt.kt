@@ -72,7 +72,7 @@ internal fun Erinnern(a: Aufgabe, l: Liste, partner: String, setzen: (Instant?) 
     zeile(wert, hinweis(a, l, partner), a.erinnerung != null) { blatt = true }
 
     if (blatt) {
-        ModalBottomSheet(onDismissRequest = { blatt = false }, containerColor = Farben.Weiss) {
+        ModalBottomSheet(onDismissRequest = { blatt = false }, containerColor = Farben.Blatt) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
                 Text("Erinnern", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                 ErinnerLogik.optionen(jetzt, a.faellig).forEach { o ->

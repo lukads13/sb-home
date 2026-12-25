@@ -37,7 +37,7 @@ val alleModule: List<SbModul> = listOf(
     KalenderModul,
     NotizModul,
     LeselisteModul,
-    PlatzhalterModul("fotos", "Fotos", Symbole.Bild, Farben.Fotos, Farben.FotosHell, "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein."),
+    PlatzhalterModul("fotos", "Fotos", Symbole.Bild, { Farben.Fotos }, { Farben.FotosHell }, "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein."),
 )
 
 /**
@@ -65,11 +65,13 @@ private class PlatzhalterModul(
     override val id: String,
     override val titel: String,
     override val symbol: ImageVector,
-    override val farbe: Color,
-    override val flaeche: Color,
+    private val schrift: () -> Color,
+    private val grund: () -> Color,
     private val text: String,
 ) : SbModul {
     override val beschreibung = text
+    override val farbe get() = schrift()
+    override val flaeche get() = grund()
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {

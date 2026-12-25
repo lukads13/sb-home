@@ -101,7 +101,7 @@ internal fun ColumnScope.WiederholenSeite(a: Aufgabe, speichern: (Wiederholung?)
                                     .toggleable(value = an, role = Role.Checkbox) { tage = if (it) tage + d.value else tage - d.value },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(WiederholLogik.TAGE_KURZ[d.value - 1], color = if (an) Farben.Weiss else Farben.Tinte, style = MaterialTheme.typography.labelLarge)
+                                Text(WiederholLogik.TAGE_KURZ[d.value - 1], color = if (an) Farben.Blatt else Farben.Tinte, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -142,6 +142,6 @@ private fun Auswahl(text: String, an: Boolean, waehlen: () -> Unit) {
         selected = an,
         onClick = waehlen,
         label = { Text(text) },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.TodoHell, selectedLabelColor = Farben.Tinte),
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.TodoHell, selectedLabelColor = Farben.AufFarbe),
     )
 }
