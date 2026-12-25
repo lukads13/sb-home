@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plusTage, tagVon } from '../js/logik/datum.js';
+import { googleStarten } from './google.mjs';
 import { starten } from './server.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -26,7 +27,8 @@ const args = [`--dir=${ordner}/pb_data`, `--migrationsDir=${ordner}/pb_migration
 execFileSync(pocketbase, ['superuser', 'upsert', 'test@test.lan', PASSWORT, ...args], { stdio: 'ignore' });
 let pb;
 async function pbStarten() {
-  pb = spawn(pocketbase, ['serve', `--http=127.0.0.1:${PORT + 10}`, ...args], { stdio: 'ignore' });
+  const env = { ...process.env, SBHOME_SCHLUESSEL: 'nur-zum-testen-0123456789abcdefg', SBHOME_ADRESSE: `http://localhost:${PORT}`, SBHOME_GOOGLE: `http://localhost:${PORT + 20}` };
+  pb = spawn(pocketbase, ['serve', `--http=127.0.0.1:${PORT + 10}`, ...args], { stdio: 'ignore', env });
   for (let i = 0; i < 50; i++) {
     if (await fetch(`${PB}/api/health`).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 100));
@@ -42,6 +44,7 @@ async function api(pfad, felder, token, methode = 'POST') {
 
 await pbStarten();
 const web = await starten(PORT, PB);
+const google = await googleStarten(PORT + 20);
 const browser = await chromium.launch();
 const heute = tagVon(new Date());
 const fehler = [];
@@ -139,7 +142,7 @@ try {
   await api(`/api/collections/todo_aufgaben/records/${paket.id}`, { titel: 'Paket holen' }, token.juliane, 'PATCH');
   await zeile('Paket holen').first().waitFor();
   await api(`/api/collections/todo_listen/records/${geheim.id}`, { geteilt: true }, token.juliane, 'PATCH');
-  await bis(async () => (await p.evaluate(async () => (await new Promise((ja) => { const a = indexedDB.open('sbhome'); a.onsuccess = () => { const l = a.result.transaction('stand').objectStore('stand').getAll(); l.onsuccess = () => ja(l.result); }; })).some((x) => x.stand.todo_aufgaben.some((a) => a.titel === 'Geschenk für Lukas')))));
+  await bis(async () => (await p.evaluate(async () => (await new Promise((ja) => { const a = indexedDB.open('sbhome'); a.onsuccess = () => { const l = a.result.transaction('stand').objectStore('stand').getAll(); l.onsuccess = () => ja(l.result); }; })).some((x) => x.stand?.todo_aufgaben.some((a) => a.titel === 'Geschenk für Lukas')))));
   schritt('Änderungen von Juliane erscheinen von selbst, auch neu Geteiltes');
 
   // --- To-do ---
@@ -234,7 +237,7 @@ try {
   const notiz = async (titel, wer) => (await notizen(wer)).find((n) => n.titel === titel);
   await satz('juliane', 'notizen', { titel: 'Nur für mich', text: 'Geschenkidee', erstellt_am: jetzt, geaendert_am: jetzt });
   const liste = await satz('juliane', 'notizen', { titel: 'Einkauf Silvester', text: '- [x] Sekt\n- [ ] **Raclettekäse**', geteilt: true, erstellt_am: jetzt, geaendert_am: jetzt });
-  await p.keyboard.press('3');
+  await p.keyboard.press('4');
   await zeile('Einkauf Silvester').waitFor();
   assert.equal(await p.getByText('Nur für mich').count(), 0);
   await p.keyboard.press('n');
@@ -314,6 +317,95 @@ try {
   await ed.locator('.ProseMirror', { hasText: '170 Grad' }).waitFor();
   schritt('Papierkorb und Zurückholen, Fremdes lässt sich nicht löschen');
 
+  // --- Kalender ---
+  const um = (tag, zeit) => new Date(`${tag}T${zeit}:00`).toISOString();
+  const morgen = plusTage(heute, 1);
+  google.kalender = [
+    { id: 'lukas@example.com', summary: 'lukas@example.com', summaryOverride: 'Lukas', backgroundColor: '#9fe1e7', primary: true, selected: true, accessRole: 'owner' },
+    { id: 'familie#1@group.calendar.google.com', summary: 'Familie', backgroundColor: '#0b8043', selected: true, accessRole: 'writer' },
+    { id: 'feiertage', summary: 'Feiertage', backgroundColor: '#cccccc', accessRole: 'reader' },
+  ];
+  google.termine = {
+    'lukas@example.com': [
+      { id: 'zahnarzt', summary: 'Zahnarzt', start: { dateTime: um(morgen, '10:00') }, end: { dateTime: um(morgen, '11:00') }, location: 'Hauptplatz 4', description: 'Karte <b>mitnehmen</b><br>Frau Dr. M&uuml;ller &amp; Co', htmlLink: 'https://www.google.com/calendar/event?eid=1' },
+      { id: 'anruf', summary: 'Anruf', colorId: '11', start: { dateTime: um(morgen, '10:30') }, end: { dateTime: um(morgen, '11:30') }, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 60 }, { method: 'email', minutes: 5 }] } },
+      { id: 'spaet', summary: 'Mitternachtsmette', start: { dateTime: um(heute, '23:58') }, end: { dateTime: um(morgen, '00:30') } },
+    ],
+    'familie#1@group.calendar.google.com': [{ id: 'oma_20261226', recurringEventId: 'oma', summary: 'Oma zu Besuch', start: { date: heute }, end: { date: plusTage(heute, 3) } }],
+    feiertage: [{ id: 'fest', summary: 'Feiertag', start: { date: morgen }, end: { date: plusTage(morgen, 1) } }],
+  };
+  await p.keyboard.press('1');
+  await p.getByText('Google Kalender verbinden').click();
+  await p.getByText('Mit deinem Google Kalender verbinden').waitFor();
+  await p.getByText(`http://localhost:${PORT}/api/kalender/zurueck`).waitFor();
+  await bild('kalender-verbinden');
+  await p.getByLabel('Client-ID').fill('lukas-1.apps.googleusercontent.com');
+  await p.getByLabel('Client-Secret').fill('falsch');
+  await p.getByRole('button', { name: 'Weiter zu Google' }).click();
+  await p.getByText('nicht angenommen').waitFor();
+  google.ablehnen = true;
+  await p.getByLabel('Client-ID').fill('lukas-1.apps.googleusercontent.com');
+  await p.getByLabel('Client-Secret').fill(google.geheimnis);
+  await p.keyboard.press('Enter');
+  await p.getByText('du hast abgelehnt').waitFor();
+  google.ablehnen = false;
+  await p.getByLabel('Client-ID').fill('lukas-1.apps.googleusercontent.com');
+  await p.getByLabel('Client-Secret').fill(google.geheimnis);
+  await p.keyboard.press('Enter');
+  await p.getByText('Google Kalender ist verbunden').waitFor();
+  await p.locator('.ter', { hasText: 'Mitternachtsmette' }).first().waitFor();
+  assert.equal(await p.locator('.kd button', { hasText: 'Oma zu Besuch' }).count() > 0, true);
+  assert.equal(await p.getByText('Feiertag', { exact: true }).count(), 0);
+  const roh = JSON.stringify((await api('/api/collections/google_zugang/records', undefined, chef, 'GET')).items);
+  assert.ok(roh.includes('lukas-1') && !roh.includes(google.geheimnis) && !roh.includes('auffrischen-'));
+  for (const wer of ['lukas', 'juliane']) {
+    const r = await fetch(`${PB}/api/collections/google_zugang/records`, { headers: { Authorization: token[wer] } });
+    assert.equal(r.status, 403);
+  }
+  assert.equal((await api('/api/kalender/liste', undefined, token.juliane, 'GET')).verbunden, false);
+  assert.equal((await fetch(`${PB}/api/kalender/liste`)).status, 401);
+  // Ein fremder Browser ohne den Keks kommt mit einem gültigen Vorgang nicht weiter
+  const vorgang = await api('/api/kalender/verbinden', { client_id: 'j.apps.googleusercontent.com', client_geheimnis: google.geheimnis }, token.juliane);
+  const fremd = await fetch(`${PB}/api/kalender/zurueck?code=code&state=${new URL(vorgang.url).searchParams.get('state')}`, { redirect: 'manual' });
+  assert.match(fremd.headers.get('location'), /abgelaufen$/);
+  schritt('Kalender: mit Google verbinden, Zugang liegt verschlüsselt und nur am Heimserver');
+
+  await p.getByRole('button', { name: 'Kalender auswählen' }).click();
+  await p.locator('dialog').getByLabel('Feiertage').check();
+  await p.keyboard.press('Escape');
+  await p.getByRole('navigation', { name: 'Ansichten' }).getByText('Monat').click();
+  await p.locator('.mon button', { hasText: 'Feiertag' }).first().waitFor();
+  await bild('kalender-monat');
+  await p.locator('.mon button', { hasText: 'Zahnarzt' }).first().click();
+  await p.getByText('Karte mitnehmen').waitFor();
+  assert.match(await p.locator('.re').innerText(), /10:00 bis 11:00[^]*Hauptplatz 4[^]*Lukas[^]*30 Minuten vorher[^]*& Co/);
+  await bild('kalender-termin');
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Nächster Monat' }).click();
+  await p.getByRole('button', { name: 'Voriger Monat' }).click();
+  await p.goto(`${SEITE}#/kalender..${morgen}`);
+  await p.locator('.ter', { hasText: 'Zahnarzt' }).waitFor();
+  const [links, breit] = await Promise.all(['Zahnarzt', 'Anruf'].map((t) => p.locator('.ter', { hasText: t }).boundingBox()));
+  assert.ok(links.x + links.width <= breit.x + 1, 'Überschneidende Termine stehen nebeneinander');
+  await bild('kalender-woche');
+  await p.keyboard.press('1');
+  await p.locator('.li .termin', { hasText: 'Oma zu Besuch' }).waitFor();
+  await p.locator('.re .termin', { hasText: 'Zahnarzt' }).waitFor();
+  await bild('heute-termine');
+  schritt('Kalender: Woche, Monat, Termin, Auswahl, Termine auf Heute');
+
+  google.beendet = true;
+  await api('/api/kalender/liste', undefined, token.lukas, 'GET');
+  google.tokens.clear();
+  assert.deepEqual(await api('/api/kalender/liste', undefined, token.lukas, 'GET').then((s) => [s.bekannt, s.verbunden]), [true, false]);
+  google.beendet = false;
+  await p.reload();
+  await p.getByText('Google Kalender neu verbinden').click();
+  await p.getByRole('button', { name: 'Neu verbinden' }).click();
+  await p.getByText('Google Kalender ist verbunden').waitFor();
+  await p.locator('.ter', { hasText: 'Mitternachtsmette' }).first().waitFor();
+  schritt('Kalender: beendet Google die Anmeldung, genügt neu zustimmen');
+
   // --- Bibliothek ---
   const buch = async () => (await api('/api/collections/lese_eintraege/records?perPage=200', undefined, token.lukas, 'GET')).items;
   const buchVon = async (titel) => (await buch()).find((e) => e.titel === titel);
@@ -322,7 +414,7 @@ try {
   await dazu({ url: 'https://example.com/reise', titel: 'Wandern im Winter', seite: 'example.com', art: 'Artikel', kategorie: 'Reisen & Draußen', status: 'Gelesen' });
   const film = await dazu({ url: 'https://www.youtube.com/watch?v=4BOTvaRaDjI', titel: 'Vanillekipferl Schritt für Schritt', seite: 'youtube.com', art: 'Video' });
   await satz('juliane', 'lese_eintraege', { url: 'https://example.com/j', titel: 'Nur Juliane', art: 'Artikel', status: 'Neu', besitzer: ids.juliane });
-  await p.keyboard.press('4');
+  await p.keyboard.press('5');
   await zeile('Sauerteig').waitFor();
   assert.equal(await zeile('Nur Juliane').count() + await zeile('Wandern im Winter').count(), 0);
   await p.getByLabel('In der Bibliothek suchen').fill('winter');
@@ -374,7 +466,7 @@ try {
   await p.keyboard.press('1');
   await p.getByRole('button', { name: 'Einstellungen' }).click();
   await p.getByRole('button', { name: 'Dunkel' }).click();
-  await p.keyboard.press('3');
+  await p.keyboard.press('4');
   await zeile('Einkauf Silvester').first().locator('.t').click();
   await p.locator('iframe.editor.da').waitFor();
   await p.waitForTimeout(200);
@@ -424,6 +516,7 @@ try {
   await zeile('Paket holen').first().waitFor();
   await p.locator('.off').waitFor({ timeout: 15000 });
   assert.equal(await p.getByLabel('Beschreibung').inputValue(), 'offline getippt');
+  await p.locator('.li .termin', { hasText: 'Oma zu Besuch' }).waitFor();
   schritt('Ohne Heimserver: letzter Stand zum Ansehen, auch nach Neuladen');
 
   await pbStarten();
@@ -431,6 +524,15 @@ try {
   await p.locator('.off').waitFor({ state: 'detached', timeout: 40000 });
   await bis(async () => (await lesen(paket.id)).beschreibung === 'offline getippt');
   schritt('Verbindung kommt von selbst wieder, angefangener Text wird gespeichert');
+
+  await p.getByRole('button', { name: /^Kalender/ }).first().click();
+  await p.getByRole('button', { name: 'Kalender auswählen' }).click();
+  await p.getByRole('button', { name: 'Von Google trennen' }).click();
+  await p.getByRole('button', { name: 'Ja, trennen' }).click();
+  await p.getByText('Mit deinem Google Kalender verbinden').waitFor();
+  assert.equal(google.widerrufen, 1);
+  assert.equal((await api('/api/collections/google_zugang/records', undefined, chef, 'GET')).items.length, 0);
+  schritt('Kalender trennen gibt den Zugang bei Google zurück und löscht ihn');
 
   await p.getByRole('button', { name: 'Einstellungen' }).click();
   await p.getByRole('button', { name: 'Abmelden' }).click();
@@ -447,6 +549,7 @@ try {
   throw f;
 } finally {
   await browser.close();
+  google.close();
   pb.kill();
   web.closeAllConnections();
   web.close();

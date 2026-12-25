@@ -6,6 +6,7 @@ const SYMBOLE = {
   todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.3l2.5 2.4 4.700-5"/>',
   notizen: '<path d="M6 4h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM20 14h-4a2 2 0 0 0-2 2v4M8 9h8M8 13h4"/>',
   bib: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500M12 6.500C14 5 17 4.500 20 5v13c-3-.5-6 0-8 1.500M12 6.500v13"/>',
+  kalender: '<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10.500h16"/>',
   raus: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   lupe: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
   mehr: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
@@ -48,6 +49,13 @@ export const Haken = ({ aufgabe, klebt, umschalten }) =>
     aria-label=${`${aufgabe.titel} ${aufgabe.erledigt ? 'wieder öffnen' : 'abhaken'}`} onClick=${() => umschalten(aufgabe.id)}>
     ${aufgabe.erledigt ? html`<${Sticker} id=${aufgabe.id} />` : html`<i></i>`}
   </button>`;
+
+/** Die Sonne auf „Heute“, sie steht bei der Uhrzeit. */
+export const Sonne = () => html`<svg viewBox="0 0 48 48" aria-hidden="true">
+  <path d="M24 3v5M24 40v5M3 24h5M40 24h5M9 9l3.5 3.5M35.5 35.5 39 39M39 9l-3.5 3.5M12.5 35.5 9 39" fill="none" stroke="var(--todo)" stroke-width="3.5" stroke-linecap="round" />
+  <circle cx="24" cy="24" r="12" fill="var(--todo)" />
+  <path d="M20 22v.01M28 22v.01M21 27q3 3 6 0" fill="none" stroke="#231a45" stroke-width="2.6" stroke-linecap="round" />
+</svg>`;
 
 export const Geteilt = () => html`<${Symbol} n="zwei" klasse="i gt" name="geteilt" />`;
 

@@ -4,14 +4,17 @@ import * as aufgaben from './aufgaben.js';
 import * as aussehen from './aussehen.js';
 import { Daten } from './daten.js';
 import { Heimserver, PROFILE } from './heimserver.js';
+import { Kalender } from './kalender.js';
 import { kiste } from './kiste.js';
 import { tagVon } from './logik/datum.js';
+import { tagesblatt } from './logik/kalender.js';
 import { Schreiber } from './schreiber.js';
 import { Anmelden } from './seiten/anmelden.js';
 import { AufgabeSeite } from './seiten/aufgabe.js';
 import { BibliothekLinks, BibliothekRechts, EintragSeite } from './seiten/bibliothek.js';
 import { EinstellungenLinks, EinstellungenRechts } from './seiten/einstellungen.js';
 import { HeuteLinks, HeuteRechts } from './seiten/heute.js';
+import { KalenderLinks, MELDUNGEN, TerminSeite, useTermine } from './seiten/kalender.js';
 import { NeuBlatt } from './seiten/neu.js';
 import { NotizSeite } from './seiten/notiz.js';
 import { NotizenLinks, NotizenRechts } from './seiten/notizen.js';
@@ -20,7 +23,7 @@ import { Symbol, farbe } from './teile.js';
 import { entwuerfeLeeren } from './textfeld.js';
 import * as weg from './weg.js';
 
-const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }, { id: 'notizen', name: 'Notizen' }, { id: 'bib', name: 'Bibliothek' }];
+const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }, { id: 'kalender', name: 'Kalender' }, { id: 'notizen', name: 'Notizen' }, { id: 'bib', name: 'Bibliothek' }];
 const HINWEIS_MS = 6000;
 const VERSTECKT_MS = 60000;
 
@@ -28,6 +31,7 @@ const wurzel = document.getElementById('app');
 const server = new Heimserver();
 const daten = new Daten(server, kiste);
 const schreiber = new Schreiber(daten);
+const kalender = new Kalender(daten, kiste);
 const uhr = new Intl.DateTimeFormat('de-AT', { hour: 'numeric', minute: '2-digit' });
 const tagUhr = new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
@@ -77,8 +81,16 @@ function Heft({ profil, look, setLook, abmelden }) {
   const rechts = useRef(null);
   const neuRef = useRef(null);
   const { stand } = daten;
+  // Die Lasche zeigt überall, wie viele Termine heute noch kommen
+  const termine = useTermine({ daten, kalender }, heute, heute);
 
   useEffect(() => weg.starten(setOrt), []);
+  // Zurück von der Anmeldung bei Google
+  useEffect(() => {
+    if (ort.seite !== 'kalender' || !MELDUNGEN[ort.sicht]) return;
+    setHinweis({ text: MELDUNGEN[ort.sicht] });
+    weg.umleiten('kalender');
+  }, []);
   useEffect(() => {
     const taste = (v) => {
       if (v.ctrlKey || v.metaKey || v.altKey || v.target.closest('dialog')) return;
@@ -134,6 +146,7 @@ function Heft({ profil, look, setLook, abmelden }) {
     partner: PROFILE.find((p) => p.name !== profil)?.name,
     geladen: !!daten.geladenAm || daten.offline,
     schreiber,
+    kalender,
     klassen: aussehen.klassen(look),
     offen: ort.eintrag,
     gehe: weg.gehe,
@@ -147,12 +160,14 @@ function Heft({ profil, look, setLook, abmelden }) {
   const links = {
     heute: () => html`<${HeuteLinks} k=${k} />`,
     todo: () => html`<${TodoLinks} k=${k} ort=${ort} />`,
+    kalender: () => html`<${KalenderLinks} k=${k} ort=${ort} />`,
     notizen: () => html`<${NotizenLinks} k=${k} ort=${ort} />`,
     bib: () => html`<${BibliothekLinks} k=${k} ort=${ort} />`,
-    einstellungen: () => html`<${EinstellungenLinks} profil=${profil} aussehen=${look} aendern=${(a) => setLook({ ...look, ...a })} abmelden=${abmelden} />`,
+    einstellungen: () => html`<${EinstellungenLinks} profil=${profil} k=${k} aussehen=${look} aendern=${(a) => setLook({ ...look, ...a })} abmelden=${abmelden} />`,
   }[seite]();
-  const Eintrag = { todo: AufgabeSeite, notizen: NotizSeite, bib: EintragSeite }[ort.eintrag?.modul];
+  const Eintrag = { todo: AufgabeSeite, kalender: TerminSeite, notizen: NotizSeite, bib: EintragSeite }[ort.eintrag?.modul];
   const rechteSeite = Eintrag ? html`<${Eintrag} key=${ort.eintrag.id} k=${k} id=${ort.eintrag.id} />` : {
+    kalender: () => null,
     heute: () => html`<${HeuteRechts} k=${k} />`,
     todo: () => html`<${TodoRechts} k=${k} ort=${ort} />`,
     notizen: () => html`<${NotizenRechts} />`,
@@ -165,22 +180,24 @@ function Heft({ profil, look, setLook, abmelden }) {
     if (seite === 'notizen') k.neueNotiz({ nachschlagen: ort.sicht === 'nachschlagen', geteilt: ort.sicht === 'geteilt' });
     else setNeuOffen(true);
   };
-  const zahlen = { todo: offenHeute(stand, heute) };
+  const zahlen = { todo: offenHeute(stand, heute), kalender: tagesblatt(termine, heute, Date.now()).kommt.length };
+  // Woche und Monat brauchen beide Seiten, bis man etwas öffnet
+  const eins = seite === 'kalender' && !Eintrag;
 
   return html`<div class="heft">
-    <main class=${`blatt${ort.eintrag ? ' auf' : ''}`}>
+    <main class=${`blatt${eins ? ' eins' : ''}${ort.eintrag ? ' auf' : ''}`}>
       <section class="seite li" key=${ort.ganz}>
         ${daten.offline && html`<p class="off" role="status">${standText(daten.geladenAm, heute)}</p>`}
         ${links}
       </section>
-      <section class=${`seite re${ort.eintrag?.modul === 'notizen' ? ' schreiben' : ''}`} ref=${rechts}>${rechteSeite}</section>
+      ${!eins && html`<section class=${`seite re${ort.eintrag?.modul === 'notizen' ? ' schreiben' : ''}`} ref=${rechts}>${rechteSeite}</section>`}
     </main>
     <nav class="rand" aria-label="Einstellungen und Module">
       <div class="oben">
         <button aria-label="Einstellungen" title="Einstellungen" aria-current=${seite === 'einstellungen' ? 'page' : null} onClick=${() => weg.gehe('einstellungen')}><${Symbol} n="regler" /><span>Einstellungen</span></button>
       </div>
       <div class="laschen">
-        ${MODULE.map((m) => html`<button class="lasche" key=${m.id} style=${farbe(m.id)} aria-label=${zahlen[m.id] ? `${m.name}, ${zahlen[m.id]} offen` : m.name} title=${m.name} aria-current=${m.id === seite ? 'page' : null} onClick=${() => weg.gehe(m.id)}><${Symbol} n=${m.id} /><span>${m.name}</span>${zahlen[m.id] > 0 && html`<em>${zahlen[m.id]}</em>`}</button>`)}
+        ${MODULE.map((m) => html`<button class="lasche" key=${m.id} style=${farbe(m.id)} aria-label=${zahlen[m.id] ? `${m.name}, ${zahlen[m.id]} ${m.id === 'kalender' ? 'heute' : 'offen'}` : m.name} title=${m.name} aria-current=${m.id === seite ? 'page' : null} onClick=${() => weg.gehe(m.id)}><${Symbol} n=${m.id} /><span>${m.name}</span>${zahlen[m.id] > 0 && html`<em>${zahlen[m.id]}</em>`}</button>`)}
       </div>
       <button class="klapp" aria-label=${look.eng ? 'Namen zeigen' : 'Nur Symbole'} onClick=${() => setLook({ ...look, eng: !look.eng })}><${Symbol} n="weit" /><span>Schmaler</span></button>
     </nav>
@@ -213,6 +230,7 @@ function App() {
     server.aufAbgemeldet = () => {
       daten.zuruecksetzen();
       schreiber.zuruecksetzen();
+      kalender.zuruecksetzen();
       kiste.leeren();
       entwuerfeLeeren();
       setProfil(null);

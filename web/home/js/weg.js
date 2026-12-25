@@ -27,6 +27,9 @@ export function gehe(seite) {
   if (ziel !== location.hash) setzen(ziel, false, null);
 }
 
+/** Wie gehe(), aber die jetzige Adresse bleibt nicht im Verlauf. */
+export const umleiten = (seite) => setzen(adresse(seite), true, null);
+
 /** Öffnet einen Eintrag. Ist schon einer offen, nimmt der neue dessen Platz ein: Zurück führt zur Liste. */
 export function oeffnen(modul, id) {
   const jetzt = lesen();

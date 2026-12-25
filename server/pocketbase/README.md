@@ -13,6 +13,8 @@ der PocketBase am Pi und startet den Container neu. PocketBase führt neue Migra
 | `pb_migrations/1798000000_notizen.js` | Sammlungen `labels` und `notizen` mit Rechten (privat oder geteilt; Teilen beenden und Löschen nur durch den Besitzer) |
 | `pb_migrations/1798200000_pinnwand.js` | Sammlung `pinnwand`: gemeinsame Verweise auf angeheftete Einträge, ohne Inhalte |
 | `pb_migrations/1798210000_sammlungen.js` | Sammlung `sammlungen`: gespeicherte Suchen an der Pinnwand, privat oder geteilt |
+| `pb_migrations/1798300000_google_zugang.js` | Sammlung `google_zugang`: Zugang zum Google Kalender je Person, verschlüsselt und nur für die Hooks |
+| `pb_hooks/google_kalender.pb.js`, `pb_hooks/google_kalender.js` | Anmeldung bei Google und Lesen der Termine für die Web-App (`/api/kalender/…`) |
 | `pb_hooks/pinnwand.pb.js` | Besitzer einer offline angelegten Sammlung setzen |
 | `pb_hooks/notizen.pb.js` | Besitzer setzen, bei gleichzeitiger Änderung die ältere Fassung als „… (andere Fassung)“ aufheben, Papierkorb nach 30 Tagen leeren |
 | `pb_hooks/todo.pb.js` | Besitzer einer offline angelegten Liste bzw. eines Mein-Tag-Eintrags setzen, nächtliches Aufräumen erledigter Aufgaben und alter Mein-Tag-Einträge |
@@ -23,3 +25,18 @@ eine geteilte schon. Einträge in `todo_mein_tag` sieht nur, wer sie angelegt ha
 Die Migrationen `1798000000_notizen.js`, `1798200000_pinnwand.js` und `1798210000_sammlungen.js` müssen am Pi sein,
 bevor eine App mit Notizen bzw. Pinnwand auf ein Handy kommt:
 Fehlt eine Sammlung, bricht der gemeinsame Abgleich ab, und zwar für alle Module.
+
+## Google Kalender
+
+Nur für die Web-App, die App am Handy braucht davon nichts. Einmal am Pi:
+
+1. Migration und beide Hook-Dateien einspielen.
+2. Einen Schlüssel mit genau 32 Zeichen erzeugen, z. B. `openssl rand -hex 16`, und als `SBHOME_SCHLUESSEL` in
+   `/srv/apps/.env` eintragen. In `compose.yaml` beim Dienst `pocketbase` unter `environment` durchreichen:
+   `SBHOME_SCHLUESSEL: ${SBHOME_SCHLUESSEL}`. Er gehört nie ins Repo. Geht er verloren, müssen sich beide neu verbinden.
+3. Container neu starten. Der Pi muss `oauth2.googleapis.com` und `www.googleapis.com` erreichen.
+
+Danach verbindet sich jede Person selbst auf der Seite Kalender der Web-App; die Schritte bei Google stehen dort.
+Bei Google gilt der [persönliche Modus](https://support.google.com/cloud/answer/15549945): ein Projekt je Person, keine
+Prüfung durch Google, keine Abmeldung nach sieben Tagen. Der Heimserver bekommt zwei Rechte: die Liste der Kalender
+lesen, Termine lesen und schreiben.
