@@ -41,6 +41,7 @@ object Symbole {
     )
     val Punkte = strich("Punkte", "M11 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M11 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0")
     val Plus = strich("Plus", "M12 5v14", "M5 12h14")
+    val Kreuz = strich("Kreuz", "M6 6l12 12", "M18 6L6 18")
     val Runter = strich("Runter", "M6 9l6 6 6-6")
     val Zurueck = strich("Zurueck", "M15 5l-7 7 7 7")
     val Buch = strich("Buch", "M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5z", "M19 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z")

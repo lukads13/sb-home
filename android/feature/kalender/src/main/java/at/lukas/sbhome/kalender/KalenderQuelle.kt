@@ -179,6 +179,17 @@ class KalenderQuelle(private val context: Context) {
         }.toMap()
     }
 
+    /** Alles für die Suche: ein Jahr zurück und gut ein Jahr voraus, von jedem Termin nur ein Vorkommen. */
+    suspend fun fuerSuche(heute: LocalDate): List<TerminFund> {
+        val je = SuchLogik.jeTermin(termine(heute.minusDays(365), heute.plusDays(400), emptySet()), heute)
+        val kennung = withContext(Dispatchers.IO) {
+            if (!hatErlaubnis()) return@withContext emptyMap()
+            context.contentResolver.query(CalendarContract.Events.CONTENT_URI, arrayOf(CalendarContract.Events._ID, CalendarContract.Events._SYNC_ID), null, null, null)
+                ?.use { c -> buildMap { while (c.moveToNext()) c.getString(1)?.let { put(c.getLong(0), it) } } }.orEmpty()
+        }
+        return je.map { TerminFund(TerminPin.schluessel(it, kennung[it.id]), it) }
+    }
+
     private fun eventIds(syncId: String): Set<Long> = context.contentResolver.query(
         CalendarContract.Events.CONTENT_URI, arrayOf(CalendarContract.Events._ID),
         "${CalendarContract.Events._SYNC_ID} = ? AND ${CalendarContract.Events.DELETED} = 0", arrayOf(syncId), null,

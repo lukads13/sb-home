@@ -92,6 +92,9 @@ class PinnwandSpeicher private constructor(private val context: Context) : SQLit
 
     suspend fun vergessen(id: String) = schreiben { it.delete("pin", "id = ?", arrayOf(id)) }
 
+    /** Beim Abmelden. */
+    suspend fun leeren() = schreiben { it.delete("pin", null, null) }
+
     private fun ablegen(db: SQLiteDatabase, p: Pin) {
         val werte = ContentValues().apply { put("id", p.id); put("modul", p.modul); put("eintrag", p.eintrag); put("angelegt", p.angelegt) }
         db.insertWithOnConflict("pin", null, werte, SQLiteDatabase.CONFLICT_REPLACE)

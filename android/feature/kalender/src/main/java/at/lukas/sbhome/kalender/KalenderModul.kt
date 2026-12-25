@@ -1,5 +1,10 @@
 package at.lukas.sbhome.kalender
 
+import at.lukas.sbhome.core.ui.NeuErgebnis
+import at.lukas.sbhome.core.ui.NeuArt
+import at.lukas.sbhome.core.ui.SuchTreffer
+import at.lukas.sbhome.core.ui.SprungZurueck
+import kotlinx.coroutines.CompletableDeferred
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +78,32 @@ object KalenderModul : SbModul {
     }
 
     @Composable
+    override fun suchen(frage: String): List<SuchTreffer> {
+        val vm: KalenderViewModel = viewModel()
+        val alle by vm.suchbar.collectAsStateWithLifecycle()
+        val heute = LocalDate.now()
+        return remember(alle, frage) {
+            SuchLogik.suchen(alle, frage).map { f -> SuchTreffer(f.schluessel, f.termin.titel, SuchLogik.wann(f.termin, heute), KalenderZiel.termin(f.termin)) }
+        }
+    }
+
+    /** Ein Termin braucht noch Kalender und Dauer, darum geht damit das ausgefüllte Formular auf. */
+    @Composable
+    override fun neuArt(): NeuArt {
+        val vm: KalenderViewModel = viewModel()
+        var warten by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+        val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { e -> warten?.complete(e.values.all { it }) }
+        return NeuArt(
+            name = "Termin", passt = { if (it.zeit != null) 3 else 0 }, mitZeit = true, knopf = "Weiter",
+            anlegen = { text, _ ->
+                val darf = vm.darfSchreiben() || CompletableDeferred<Boolean>().let { d -> warten = d; erlaubnis.launch(KALENDER_RECHTE); d.await() }
+                if (darf) vm.neu(text)
+                NeuErgebnis(angelegt = darf, oeffnen = darf)
+            },
+        )
+    }
+
+    @Composable
     override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {
         val vm: KalenderViewModel = viewModel()
         BackHandler { zurueck() }
@@ -88,6 +119,7 @@ object KalenderModul : SbModul {
         }
         val offen by vm.offen.collectAsStateWithLifecycle()
         val formular by vm.formular.collectAsStateWithLifecycle()
+        SprungZurueck(ziel?.takeIf { KalenderZiel.termin(it) != null }, offen = offen != null || formular != null, zurueck = zurueck)
         val kalender by vm.kalender.collectAsStateWithLifecycle()
         var loeschFrage by remember { mutableStateOf<TerminDetails?>(null) }
         // Schreibrecht erst fragen, wenn jemand etwas ändern will

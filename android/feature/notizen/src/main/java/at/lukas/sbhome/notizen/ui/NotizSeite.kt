@@ -4,7 +4,6 @@ import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import at.lukas.sbhome.core.ui.Wahl
-import at.lukas.sbhome.core.ui.SucheAnbieten
 import at.lukas.sbhome.core.ui.Stand
 import at.lukas.sbhome.core.ui.Reiter
 import at.lukas.sbhome.core.ui.NeuKnopfPlatz
@@ -136,7 +135,6 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel) {
             { Stand(NotizLogik.anzeigeTitel(n), "zuletzt notiert", NotizModul.flaeche) { vm.oeffnen(n.id) } }
         },
     )
-    if (z.stand.notizen.isNotEmpty()) SucheAnbieten { vm.suchen("") }
     Reiter(Bereich.REITER, bereich, NotizModul.flaeche, text = { it.text }, waehlen = vm::bereichZeigen)
     Leiste(z, vm)
     if (labels.isNotEmpty()) {

@@ -1,5 +1,7 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.NeuKnopfPlatz
+import at.lukas.sbhome.core.daten.Sammlung
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,16 +88,21 @@ fun PinnwandSeite(
     zettel: List<AnDerWand<PinnZettel>>,
     oeffne: (modul: String, ziel: String) -> Unit,
     abnehmen: (modul: String, eintrag: String) -> Unit,
+    /** Suchen, die an der Wand hängen, mit dem, was gerade dazu passt. */
+    sammlungen: List<Pair<Sammlung, List<Fundgruppe>>> = emptyList(),
+    sammlungOeffnen: (Sammlung) -> Unit = {},
+    sammlungAbnehmen: (Sammlung) -> Unit = {},
     heute: LocalDate = LocalDate.now(),
 ) {
     val zaehler = WandLogik.zaehler(zettel, { it.was.tag }, heute)
     val uebrige = zettel.filter { it.was.tag == null }
     Column(Modifier.fillMaxSize().background(Farben.Weiss).verticalScroll(rememberScrollState())) {
         Kopf("Pinnwand", unter = "Was länger gilt als heute")
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 10.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 10.dp, bottom = NeuKnopfPlatz), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             zaehler.forEach { z -> key(z.modul.id, z.was.eintrag) { Zaehler(z, ChronoUnit.DAYS.between(heute, z.was.tag), oeffne, abnehmen) } }
             val stuecke: List<@Composable () -> Unit> =
                 karten.map { k -> @Composable { key(k.modul.id, k.was.titel) { Karte(k) { oeffne(k.modul.id, it) } } } } +
+                    sammlungen.map { (s, g) -> @Composable { key(s.id) { SammelZettel(s, g, { sammlungOeffnen(s) }) { sammlungAbnehmen(s) } } } } +
                     uebrige.map { z -> @Composable { key(z.modul.id, z.was.eintrag) { Zettel(z, oeffne, abnehmen) } } }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (spalte in 0..1) {
@@ -104,7 +111,7 @@ fun PinnwandSeite(
                     }
                 }
             }
-            if (zettel.size < 3) {
+            if (zettel.size + sammlungen.size < 3) {
                 Text(
                     "Häng auf, was du nicht vergessen willst: Im Menü jedes Eintrags gibt es „An die Pinnwand“. Ein Termin zählt hier die Tage.",
                     style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -127,19 +134,24 @@ private fun Papier(farbe: Color, modifier: Modifier = Modifier, inhalt: @Composa
     }
 }
 
+@Composable
+private fun Angeheftet(z: AnDerWand<PinnZettel>, oeffne: (String, String) -> Unit, abnehmen: (String, String) -> Unit, inhalt: @Composable () -> Unit) =
+    Haengend(z.modul.flaeche, { oeffne(z.modul.id, z.was.ziel) }, { abnehmen(z.modul.id, z.was.eintrag) }, inhalt)
+
+/** Antippen öffnet, langes Drücken nimmt ab; ohne [abnehmen] geht nur das Öffnen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Angeheftet(z: AnDerWand<PinnZettel>, oeffne: (String, String) -> Unit, abnehmen: (String, String) -> Unit, inhalt: @Composable () -> Unit) {
+private fun Haengend(farbe: Color, oeffnen: () -> Unit, abnehmen: (() -> Unit)?, inhalt: @Composable () -> Unit) {
     var menue by remember { mutableStateOf(false) }
-    Papier(z.modul.flaeche) {
+    Papier(farbe) {
         Box(
             Modifier.fillMaxWidth().combinedClickable(
-                onClickLabel = "Öffnen", onClick = { oeffne(z.modul.id, z.was.ziel) },
-                onLongClickLabel = "Von der Pinnwand nehmen", onLongClick = { menue = true },
+                onClickLabel = "Öffnen", onClick = oeffnen,
+                onLongClickLabel = "Von der Pinnwand nehmen".takeIf { abnehmen != null }, onLongClick = abnehmen?.let { { menue = true } },
             ),
         ) { inhalt() }
         DropdownMenu(expanded = menue, onDismissRequest = { menue = false }, containerColor = Farben.Weiss) {
-            DropdownMenuItem(text = { Text("Von der Pinnwand nehmen", color = Farben.Tinte) }, onClick = { menue = false; abnehmen(z.modul.id, z.was.eintrag) })
+            DropdownMenuItem(text = { Text("Von der Pinnwand nehmen", color = Farben.Tinte) }, onClick = { menue = false; abnehmen?.invoke() })
         }
     }
 }
@@ -166,6 +178,27 @@ private fun Zettel(z: AnDerWand<PinnZettel>, oeffne: (String, String) -> Unit, a
         if (z.was.text.isNotBlank()) Text(z.was.text, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, maxLines = 5, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** Eine Sammlung: heller Zettel mit einem Punkt je Modul, das etwas beiträgt. */
+@Composable
+private fun SammelZettel(s: Sammlung, gruppen: List<Fundgruppe>, oeffnen: () -> Unit, abnehmen: () -> Unit) =
+    Haengend(Farben.Nebel, oeffnen, abnehmen.takeIf { !s.fremd }) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                gruppen.forEach { Box(Modifier.size(12.dp).background(it.modul.flaeche, CircleShape)) }
+                if (s.geteilt) Text("geteilt", style = MaterialTheme.typography.bodySmall, color = Farben.Tinte)
+            }
+            Text(s.name, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sammlungStand(gruppen), style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise)
+            // Reihum aus jedem Modul das Beste
+            gruppen.flatMap { g -> g.treffer.withIndex().map { (i, t) -> Triple(i, g.modul, t) } }.sortedBy { it.first }.take(3).forEach { (_, m, t) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(m.symbol, contentDescription = m.titel, tint = Farben.Tinte, modifier = Modifier.size(14.dp))
+                    Text(t.titel, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+    }
 
 @Composable
 private fun Karte(k: AnDerWand<PinnKarte>, oeffne: (String) -> Unit) {

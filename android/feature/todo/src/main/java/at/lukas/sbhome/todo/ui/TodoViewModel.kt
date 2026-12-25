@@ -139,8 +139,12 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun verschobenWeg() = ansicht.update { it.copy(verschoben = null) }
 
-    fun sucheOeffnen() = ansicht.update {
-        it.copy(offeneListe = Sammel.SUCHE, vorSuche = it.offeneListe, offeneAufgabe = null, zuletztErledigt = null, suchtext = "")
+    /** Die Suche mit einem Text, z. B. aus der gemeinsamen Suche. */
+    fun sucheOeffnen(text: String) = ansicht.update {
+        it.copy(
+            offeneListe = Sammel.SUCHE, vorSuche = if (it.offeneListe == Sammel.SUCHE) it.vorSuche else it.offeneListe,
+            offeneAufgabe = null, zuletztErledigt = null, suchtext = text,
+        )
     }
 
     fun sucheSchliessen() = ansicht.update { it.copy(offeneListe = it.vorSuche, vorSuche = null, offeneAufgabe = null, zuletztErledigt = null, suchtext = "") }
@@ -188,12 +192,16 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Neue Aufgabe aus „Neu“. Für heute heißt Mein Tag, die anderen Tage werden zur Fälligkeit. */
-    fun aufgabeAnlegen(titel: String, liste: String, wann: Wann) {
+    fun aufgabeAnlegen(titel: String, liste: String, wann: Wann) =
+        aufgabeAnlegen(titel, liste, LocalDate.now().let { if (wann == Wann.Heute) it else wann.faellig(it) })
+
+    /** Für heute kommt sie in Mein Tag, dafür braucht es keine Frist. */
+    fun aufgabeAnlegen(titel: String, liste: String, tag: LocalDate?) {
         if (titel.isBlank()) return
         val heute = LocalDate.now()
         viewModelScope.launch {
-            val a = aenderungen.aufgabeAnlegen(liste, titel, faellig = wann.faellig(heute))
-            if (wann == Wann.Heute) aenderungen.zuMeinTag(a.id, heute)
+            val a = aenderungen.aufgabeAnlegen(liste, titel, faellig = tag.takeIf { it != heute })
+            if (tag == heute) aenderungen.zuMeinTag(a.id, heute)
         }
     }
 
