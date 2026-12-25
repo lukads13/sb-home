@@ -5,7 +5,7 @@ import { AufgabenZeile, Kopf } from '../teile.js';
 
 const NAECHSTE_TAGE = 5;
 
-export function HeuteLinks({ stand, geladen, heute, profil, zeile }) {
+export function HeuteLinks({ k: { stand, geladen, heute, profil, zeile } }) {
   const a = heuteAufgaben(stand, heute, profil);
   return html`
     <${Kopf} titel=${TAGE_LANG[wochentag(heute) - 1]} unter=${datumLang(heute)} />
@@ -16,7 +16,7 @@ export function HeuteLinks({ stand, geladen, heute, profil, zeile }) {
     ${!a && html`<p class="leer">${geladen ? 'Für heute ist nichts offen. Genieß den Tag.' : 'Das Heft wird aufgeschlagen …'}</p>`}`;
 }
 
-export function HeuteRechts({ stand, heute, zeile }) {
+export function HeuteRechts({ k: { stand, heute, zeile } }) {
   const name = new Map(stand.todo_listen.map((l) => [l.id, l.name]));
   return html`
     <${Kopf} titel="Die nächsten Tage" />

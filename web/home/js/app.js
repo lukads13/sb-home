@@ -3,17 +3,20 @@ import { html, render, useEffect, useLayoutEffect, useRef, useState } from './an
 import * as aufgaben from './aufgaben.js';
 import * as aussehen from './aussehen.js';
 import { Daten } from './daten.js';
-import { Heimserver } from './heimserver.js';
+import { Heimserver, PROFILE } from './heimserver.js';
 import { kiste } from './kiste.js';
 import { tagVon } from './logik/datum.js';
 import { Anmelden } from './seiten/anmelden.js';
 import { AufgabeSeite } from './seiten/aufgabe.js';
 import { EinstellungenLinks, EinstellungenRechts } from './seiten/einstellungen.js';
 import { HeuteLinks, HeuteRechts } from './seiten/heute.js';
+import { NeuBlatt } from './seiten/neu.js';
+import { TodoLinks, TodoRechts, offenHeute } from './seiten/todo.js';
 import { Symbol, farbe } from './teile.js';
+import { entwuerfeLeeren } from './textfeld.js';
 import * as weg from './weg.js';
 
-const MODULE = [{ id: 'heute', name: 'Heute' }];
+const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }];
 const HINWEIS_MS = 6000;
 const VERSTECKT_MS = 60000;
 
@@ -65,14 +68,23 @@ function Heft({ profil, look, setLook, abmelden }) {
   const [ort, setOrt] = useState(weg.lesen);
   const [hinweis, setHinweis] = useState(null);
   const [klebt, setKlebt] = useState(null);
+  const [neuOffen, setNeuOffen] = useState(false);
   const rechts = useRef(null);
   const { stand } = daten;
 
   useEffect(() => weg.starten(setOrt), []);
   useEffect(() => {
     const taste = (v) => {
-      if (v.ctrlKey || v.metaKey || v.altKey || v.target.closest('input, textarea, select, [contenteditable]')) return;
+      if (v.ctrlKey || v.metaKey || v.altKey || v.target.closest('dialog')) return;
+      if (v.target.closest('input, textarea, select, [contenteditable]')) {
+        if (v.key === 'Escape') v.target.blur();
+        return;
+      }
       if (v.key === 'Escape') weg.schliessen();
+      if (v.key.toLowerCase() === 'n') {
+        v.preventDefault();
+        setNeuOffen(true);
+      }
       const m = MODULE[Number(v.key) - 1];
       if (m) weg.gehe(m.id);
     };
@@ -84,13 +96,15 @@ function Heft({ profil, look, setLook, abmelden }) {
     if (rechts.current) rechts.current.scrollTop = 0;
   }, [schluessel]);
 
-  /** Führt eine Änderung aus und zeigt danach „Rückgängig“ oder was schiefging. */
+  /** Führt eine Änderung aus und zeigt danach „Rückgängig“ oder was schiefging. Gibt zurück, ob es geklappt hat. */
   async function tun(f) {
     try {
       const r = await f();
       if (r) setHinweis({ text: r.text, rueckgaengig: r.rueckgaengig && (() => tun(async () => { await r.rueckgaengig(); })) });
+      return true;
     } catch (fehler) {
       setHinweis({ text: fehler.status === 0 ? fehler.message : `Das hat nicht geklappt. ${fehler.message}` });
+      return false;
     }
   }
   const umschalten = (id) => {
@@ -107,24 +121,33 @@ function Heft({ profil, look, setLook, abmelden }) {
     umschalten,
   });
 
-  const seite = ort.seite === 'einstellungen' ? 'einstellungen' : 'heute';
-  let rechteSeite;
-  if (ort.eintrag?.modul === 'todo') {
-    const a = daten.satz('todo_aufgaben', ort.eintrag.id);
-    rechteSeite = html`<${AufgabeSeite} aufgabe=${a} liste=${liste(a)} heute=${heute} klebt=${klebt === a?.id} umschalten=${umschalten} schliessen=${weg.schliessen} />`;
-  } else if (seite === 'heute') {
-    rechteSeite = html`<${HeuteRechts} stand=${stand} heute=${heute} zeile=${zeile} />`;
-  } else {
-    rechteSeite = html`<${EinstellungenRechts} module=${MODULE} />`;
-  }
+  // Was jede Seite braucht
+  const k = {
+    daten, stand, heute, profil, liste, zeile, tun, umschalten, klebt,
+    ich: server.nutzer?.id,
+    partner: PROFILE.find((p) => p.name !== profil)?.name,
+    geladen: !!daten.geladenAm || daten.offline,
+    gehe: weg.gehe,
+    schliessen: weg.schliessen,
+  };
+  const seite = ['todo', 'einstellungen'].includes(ort.seite) ? ort.seite : 'heute';
+  const links = {
+    heute: () => html`<${HeuteLinks} k=${k} />`,
+    todo: () => html`<${TodoLinks} k=${k} ort=${ort} />`,
+    einstellungen: () => html`<${EinstellungenLinks} profil=${profil} aussehen=${look} aendern=${(a) => setLook({ ...look, ...a })} abmelden=${abmelden} />`,
+  }[seite]();
+  const rechteSeite = ort.eintrag?.modul === 'todo' ? html`<${AufgabeSeite} key=${ort.eintrag.id} k=${k} id=${ort.eintrag.id} />` : {
+    heute: () => html`<${HeuteRechts} k=${k} />`,
+    todo: () => html`<${TodoRechts} k=${k} ort=${ort} />`,
+    einstellungen: () => html`<${EinstellungenRechts} module=${MODULE} />`,
+  }[seite]();
+  const zahlen = { todo: offenHeute(stand, heute) };
 
   return html`<div class="heft">
     <main class=${`blatt${ort.eintrag ? ' auf' : ''}`}>
-      <section class="seite li" key=${seite}>
+      <section class="seite li" key=${ort.ganz}>
         ${daten.offline && html`<p class="off" role="status">${standText(daten.geladenAm, heute)}</p>`}
-        ${seite === 'heute'
-          ? html`<${HeuteLinks} stand=${stand} geladen=${!!daten.geladenAm || daten.offline} heute=${heute} profil=${profil} zeile=${zeile} />`
-          : html`<${EinstellungenLinks} profil=${profil} aussehen=${look} aendern=${(a) => setLook({ ...look, ...a })} abmelden=${abmelden} />`}
+        ${links}
       </section>
       <section class="seite re" ref=${rechts}>${rechteSeite}</section>
     </main>
@@ -133,10 +156,12 @@ function Heft({ profil, look, setLook, abmelden }) {
         <button aria-label="Einstellungen" title="Einstellungen" aria-current=${seite === 'einstellungen' ? 'page' : null} onClick=${() => weg.gehe('einstellungen')}><${Symbol} n="regler" /><span>Einstellungen</span></button>
       </div>
       <div class="laschen">
-        ${MODULE.map((m) => html`<button class="lasche" key=${m.id} style=${farbe(m.id)} aria-label=${m.name} title=${m.name} aria-current=${m.id === seite ? 'page' : null} onClick=${() => weg.gehe(m.id)}><${Symbol} n=${m.id} /><span>${m.name}</span></button>`)}
+        ${MODULE.map((m) => html`<button class="lasche" key=${m.id} style=${farbe(m.id)} aria-label=${zahlen[m.id] ? `${m.name}, ${zahlen[m.id]} offen` : m.name} title=${m.name} aria-current=${m.id === seite ? 'page' : null} onClick=${() => weg.gehe(m.id)}><${Symbol} n=${m.id} /><span>${m.name}</span>${zahlen[m.id] > 0 && html`<em>${zahlen[m.id]}</em>`}</button>`)}
       </div>
       <button class="klapp" aria-label=${look.eng ? 'Namen zeigen' : 'Nur Symbole'} onClick=${() => setLook({ ...look, eng: !look.eng })}><${Symbol} n="weit" /><span>Schmaler</span></button>
     </nav>
+    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe('todo')} aria-label="Neu" onClick=${() => setNeuOffen(true)}><${Symbol} n="plus" /><span>Neu</span></button>`}
+    ${neuOffen && html`<${NeuBlatt} k=${k} schliessen=${() => setNeuOffen(false)} />`}
     ${hinweis && html`<${Hinweis} hinweis=${hinweis} schliessen=${() => setHinweis(null)} />`}
   </div>`;
 }
@@ -164,6 +189,7 @@ function App() {
     server.aufAbgemeldet = () => {
       daten.zuruecksetzen();
       kiste.leeren();
+      entwuerfeLeeren();
       setProfil(null);
     };
     if (server.angemeldet) daten.starten();

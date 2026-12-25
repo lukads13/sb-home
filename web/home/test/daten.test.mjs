@@ -70,6 +70,20 @@ test('fremde Meldung überschreibt keine Änderung, die noch unterwegs ist', asy
   d.zuruecksetzen();
 });
 
+test('Änderungen am selben Eintrag gehen nacheinander hinaus', async () => {
+  const offen = [];
+  const { d } = aufbau({ aendern: (s, id, felder) => new Promise((j) => offen.push(() => j({ ...d.satz(s, id), ...felder, collectionName: s }))) });
+  const alle = [d.aendern(S, 'a', { titel: 'Neu' }), d.aendern(S, 'a', { wichtig: true })];
+  assert.equal(offen.length, 1);
+  assert.equal(d.satz(S, 'a').wichtig, true);
+  offen[0]();
+  await alle[0];
+  assert.equal(offen.length, 2);
+  offen[1]();
+  await alle[1];
+  assert.deepEqual([d.satz(S, 'a').titel, d.satz(S, 'a').wichtig, d.schlange.size], ['Neu', true, 0]);
+});
+
 test('schon gelöscht ist auch gelöscht', async () => {
   const { d } = aufbau({ loeschen: async () => { throw new HeimserverFehler('weg', 404); } });
   await d.loeschen(S, 'a');
