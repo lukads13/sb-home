@@ -1,0 +1,60 @@
+// Damit sich die Seite auch öffnet, wenn der Heimserver weg ist. Mit Verbindung kommt immer die neue
+// Fassung vom Heimserver; der Vorrat dient nur als Rückfall. Anfragen an /api gehen hier nie durch.
+const VORRAT = 'sbhome-seite';
+const DATEIEN = [
+  './',
+  'style.css',
+  'icon.svg',
+  'manifest.webmanifest',
+  'js/ansicht.js',
+  'js/app.js',
+  'js/aufgaben.js',
+  'js/aussehen.js',
+  'js/daten.js',
+  'js/heimserver.js',
+  'js/kiste.js',
+  'js/teile.js',
+  'js/weg.js',
+  'js/fremd/hooks.js',
+  'js/fremd/htm.js',
+  'js/fremd/preact.js',
+  'js/logik/datum.js',
+  'js/logik/todo.js',
+  'js/logik/wiederholung.js',
+  'js/seiten/anmelden.js',
+  'js/seiten/aufgabe.js',
+  'js/seiten/einstellungen.js',
+  'js/seiten/heute.js',
+  'schrift/figtree-latin-wght-normal.woff2',
+  'schrift/figtree-latin-ext-wght-normal.woff2',
+  'schrift/gabarito-latin-wght-normal.woff2',
+  'schrift/gabarito-latin-ext-wght-normal.woff2',
+];
+const WARTEN_MS = 4000;
+
+self.addEventListener('install', (v) => {
+  v.waitUntil(caches.open(VORRAT).then((c) => c.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (v) => v.waitUntil(self.clients.claim()));
+
+async function holen(anfrage) {
+  const vorrat = await caches.open(VORRAT);
+  const netz = fetch(anfrage).then(async (antwort) => {
+    if (antwort.ok) await vorrat.put(anfrage, antwort.clone());
+    return antwort;
+  });
+  const zuSpaet = new Promise((_, nein) => setTimeout(nein, WARTEN_MS, new Error('zu langsam')));
+  try {
+    const antwort = await Promise.race([netz, zuSpaet]);
+    if (antwort.status < 500) return antwort;
+    return (await vorrat.match(anfrage, { ignoreSearch: true })) || antwort;
+  } catch {
+    netz.catch(() => {});
+    return (await vorrat.match(anfrage, { ignoreSearch: true })) || netz;
+  }
+}
+
+self.addEventListener('fetch', (v) => {
+  const url = new URL(v.request.url);
+  if (v.request.method === 'GET' && url.href.startsWith(self.registration.scope)) v.respondWith(holen(v.request));
+});

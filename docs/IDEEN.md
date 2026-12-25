@@ -105,3 +105,18 @@ bricht der Abgleich aller Module ab.
 2. `feat/notizen-schnell` – Schnellnotiz über eigenes Launcher-Symbol und Kurzbefehl, „Teilen → Notiz“ mit Quelle.
 3. `feat/notizen-teilen` – einzelne Notizen im Haushalt teilen.
 4. `feat/notizen-suche` – Suche über alles samt Archiv, Labels.
+
+### Paket 7: SB Home im Browser
+Web-App im Konzept Heft, von Lukas am 25.12.2026 freigegeben („Ja, so bauen“). Plan:
+https://claude.ai/artifact/2NHXqnTDv2vxzhJPGicPe5, Mockup: https://claude.ai/artifact/MvLMyBJ3WfdmLcSC6cc3hD.
+Liegt in `web/home/`, braucht kein Release. Einmalig am Pi: Adresse in Caddy (`web/home/README.md`).
+1. Rahmen, Anmelden, Aussehen und Heute mit Aufgaben.
+2. To-do: Mein Tag, Listen, Geplant, Eintragen, Bearbeiten, Ziehen.
+3. Notizen mit demselben Editor wie in der App.
+4. Bibliothek, löst `web/bibliothek` ab, sobald die neue läuft.
+5. Kalender ansehen, mit Anmeldung bei Google am Heimserver.
+6. Termine anlegen, ändern und löschen.
+7. Pinnwand und Suche, nach den App-PRs 62 bis 65 und deren Pi-Schritt.
+
+Dazu in der App, nach 62 bis 65: bei jedem Öffnen holen und im Hintergrund stündlich statt alle sechs Stunden
+(entschieden 25.12.2026, vorher Akku messen).
