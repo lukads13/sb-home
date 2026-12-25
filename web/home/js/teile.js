@@ -1,5 +1,5 @@
 // Symbole, Sticker und die kleinen Bausteine, die jede Seite benutzt.
-import { html, useEffect, useRef } from './ansicht.js';
+import { html, useLayoutEffect, useRef } from './ansicht.js';
 
 const SYMBOLE = {
   heute: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
@@ -95,7 +95,8 @@ export const EintragKopf = ({ modul, name, schliessen, children }) =>
 /** Ein Blatt über der Seite, schließt mit Esc, × oder einem Klick daneben. */
 export function Blatt({ titel, schliessen, children }) {
   const blatt = useRef(null);
-  useEffect(() => {
+  // Vor den Effekten der Felder darin, sonst nähme das Öffnen ihnen den Cursor wieder weg
+  useLayoutEffect(() => {
     blatt.current.showModal();
   }, []);
   return html`<dialog class="blase" ref=${blatt} aria-label=${titel} onClose=${schliessen} onClick=${(v) => v.target === blatt.current && blatt.current.close()}>

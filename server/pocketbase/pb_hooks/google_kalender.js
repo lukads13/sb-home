@@ -1,4 +1,4 @@
-// Anmeldung bei Google und Lesen der Termine, benutzt von google_kalender.pb.js.
+// Anmeldung bei Google, Lesen und Schreiben der Termine, benutzt von google_kalender.pb.js.
 // Umgebung am Pi: SBHOME_SCHLUESSEL (32 Zeichen, verschlüsselt den Zugang in der Datenbank).
 // SBHOME_ADRESSE und SBHOME_GOOGLE braucht nur der Test.
 
@@ -108,29 +108,31 @@ function tokenMerken(nutzer, daten) {
   return daten.access_token
 }
 
+/** Ein Aufruf der Calendar API. Ist das Token schon abgelaufen, einmal mit einem frischen. */
+function google(nutzer, methode, pfad, { inhalt, etag } = {}) {
+  const mit = (token) => anfrage({
+    url: adressen().kalender + pfad,
+    method: methode,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(etag && { "if-match": etag }) },
+    body: inhalt ? JSON.stringify(inhalt) : "",
+  })
+  let antwort = mit(zugangsToken(nutzer))
+  if (antwort.status === 401) antwort = mit(zugangsToken(nutzer, true))
+  const { status, daten } = antwort
+  if (status >= 200 && status < 300) return daten
+  if (status === 404 || status === 410) throw googleFehler("Das gibt es bei Google nicht mehr.")
+  if (status === 412) throw googleFehler("Der Termin hat sich inzwischen geändert. Bitte noch einmal ansehen.")
+  $app.logger().warn("Google Kalender antwortet nicht wie erwartet", "status", status, "grund", (daten.error && daten.error.message) || "")
+  throw googleFehler(status === 403 ? "Google erlaubt das gerade nicht." : "Google Kalender antwortet gerade nicht.")
+}
+
 /** Alle Seiten einer Google-Liste. */
 function googleListe(nutzer, pfad, felder) {
-  let token = zugangsToken(nutzer)
   let seite = ""
-  let erneuert = false
   let kopf = null
   const items = []
   while (true) {
-    const { status, daten } = anfrage({
-      url: `${adressen().kalender}${pfad}?${felder}${seite && `&pageToken=${encodeURIComponent(seite)}`}`,
-      method: "GET",
-      headers: { authorization: `Bearer ${token}` },
-    })
-    if (status === 401 && !erneuert) {
-      erneuert = true
-      token = zugangsToken(nutzer, true)
-      continue
-    }
-    if (status === 404) throw googleFehler("Diesen Kalender gibt es bei Google nicht mehr.")
-    if (status !== 200) {
-      $app.logger().warn("Google Kalender antwortet nicht wie erwartet", "status", status, "grund", (daten.error && daten.error.message) || "")
-      throw googleFehler("Google Kalender antwortet gerade nicht.")
-    }
+    const daten = google(nutzer, "GET", `${pfad}?${felder}${seite && `&pageToken=${encodeURIComponent(seite)}`}`)
     kopf = kopf || daten
     items.push(...(daten.items || []))
     seite = daten.nextPageToken || ""
@@ -167,6 +169,85 @@ function liste(e) {
   })
 }
 
+/** Ein Termin, wie ihn die Web-App braucht. `kopf` hat Rolle und übliche Erinnerungen des Kalenders. */
+function termin(t, kopf) {
+  const eigene = t.reminders && !t.reminders.useDefault
+  const gaeste = (t.attendees || []).some((x) => !x.self && !x.resource)
+  return {
+    id: t.id,
+    etag: t.etag || "",
+    titel: t.summary || (t.visibility === "private" || kopf.accessRole === "freeBusyReader" ? "Beschäftigt" : "(ohne Titel)"),
+    ganztags: !!t.start.date,
+    beginn: t.start.date || t.start.dateTime,
+    ende: t.end.date || t.end.dateTime,
+    ort: t.location || "",
+    beschreibung: t.description || "",
+    farbe: FARBEN[t.colorId - 1] || "",
+    serie: t.recurringEventId || "",
+    gaeste,
+    abgesagt: (t.attendees || []).some((x) => x.self && x.responseStatus === "declined"),
+    erinnerungen: eigene ? minuten(t.reminders.overrides) : minuten(kopf.defaultReminders),
+    eigeneErinnerung: !!eigene,
+    // Serien und Einladungen ändert man in Google Kalender: Dort entscheidet man, wen es betrifft und wer Bescheid bekommt
+    aenderbar: ["writer", "owner"].includes(kopf.accessRole) && !t.recurringEventId && !t.recurrence && !gaeste && !t.locked && (t.eventType || "default") === "default",
+    link: t.htmlLink || "",
+  }
+}
+
+const terminPfad = (kalender, id) => `/calendars/${encodeURIComponent(kalender)}/events${id ? `/${encodeURIComponent(id)}` : ""}`
+
+/** Nimmt nur, was das Formular kennt, und nur, was mitgeschickt wurde. */
+function fuerGoogle(b) {
+  const g = {}
+  if (b.titel !== undefined) {
+    g.summary = String(b.titel).trim().slice(0, 1000)
+    if (!g.summary) throw new BadRequestError("Der Titel fehlt.")
+  }
+  if (b.ort !== undefined) g.location = String(b.ort).trim().slice(0, 1000)
+  if (b.beschreibung !== undefined) g.description = String(b.beschreibung).trim().slice(0, 8000)
+  if (b.beginn !== undefined) {
+    const tag = /^\d{4}-\d\d-\d\d$/
+    const gut = b.ganztags ? tag.test(b.beginn) && tag.test(b.ende) && b.ende > b.beginn : Date.parse(b.ende) >= Date.parse(b.beginn)
+    if (!gut) throw new BadRequestError("Das Ende muss nach dem Beginn liegen.")
+    // Das jeweils andere Feld leeren, sonst bliebe ein Termin beim Umschalten auf ganztägig beides
+    const am = (w) => (b.ganztags ? { date: w, dateTime: null, timeZone: null } : { date: null, dateTime: new Date(w).toISOString(), timeZone: b.zone || null })
+    g.start = am(b.beginn)
+    g.end = am(b.ende)
+  }
+  if (b.erinnerung !== undefined) {
+    const min = b.erinnerung
+    if (min === "ueblich") g.reminders = { useDefault: true, overrides: [] }
+    else if (min === "keine") g.reminders = { useDefault: false, overrides: [] }
+    else if (Number.isInteger(min) && min >= 0 && min <= 40320) g.reminders = { useDefault: false, overrides: [{ method: "popup", minutes: min }] }
+    else throw new BadRequestError("Diese Erinnerung geht nicht.")
+  }
+  return g
+}
+
+/** Rolle und Vorgaben des Kalenders stehen nur in der Liste der Termine. */
+const kopfVon = (nutzer, kalender) => google(nutzer, "GET", `${terminPfad(kalender)}?maxResults=1`)
+
+function anlegen(e) {
+  const b = e.requestInfo().body
+  if (!b.kalender || b.titel === undefined || b.beginn === undefined) throw new BadRequestError("Kalender, Titel oder Zeit fehlen.")
+  const t = google(e.auth.id, "POST", `${terminPfad(b.kalender)}?sendUpdates=none`, { inhalt: fuerGoogle(b) })
+  return e.json(200, termin(t, kopfVon(e.auth.id, b.kalender)))
+}
+
+function aendern(e) {
+  const b = e.requestInfo().body
+  if (!b.kalender || !b.id) throw new BadRequestError("Der Termin fehlt.")
+  const t = google(e.auth.id, "PATCH", `${terminPfad(b.kalender, b.id)}?sendUpdates=none`, { inhalt: fuerGoogle(b), etag: b.etag })
+  return e.json(200, termin(t, kopfVon(e.auth.id, b.kalender)))
+}
+
+function loeschen(e) {
+  const { kalender, id, etag } = e.requestInfo().query
+  if (!kalender || !id) throw new BadRequestError("Der Termin fehlt.")
+  google(e.auth.id, "DELETE", `${terminPfad(kalender, id)}?sendUpdates=none`, { etag })
+  return e.noContent(204)
+}
+
 function termine(e) {
   const { kalender, von, bis } = e.requestInfo().query
   const a = Date.parse(von)
@@ -176,22 +257,8 @@ function termine(e) {
   // Ohne den Arbeitsort, der ist kein Termin
   const arten = ["birthday", "default", "focusTime", "fromGmail", "outOfOffice"].map((t) => `&eventTypes=${t}`).join("")
   const { kopf, items } = googleListe(e.auth.id, `/calendars/${encodeURIComponent(kalender)}/events`, felder + arten)
-  const vorgabe = minuten(kopf.defaultReminders)
   return e.json(200, {
-    termine: items.filter((t) => t.status !== "cancelled" && t.start && t.end).map((t) => ({
-      id: t.id,
-      titel: t.summary || (t.visibility === "private" || kopf.accessRole === "freeBusyReader" ? "Beschäftigt" : "(ohne Titel)"),
-      ganztags: !!t.start.date,
-      beginn: t.start.date || t.start.dateTime,
-      ende: t.end.date || t.end.dateTime,
-      ort: t.location || "",
-      beschreibung: t.description || "",
-      farbe: FARBEN[t.colorId - 1] || "",
-      serie: t.recurringEventId || "",
-      abgesagt: (t.attendees || []).some((x) => x.self && x.responseStatus === "declined"),
-      erinnerungen: t.reminders && !t.reminders.useDefault ? minuten(t.reminders.overrides) : vorgabe,
-      link: t.htmlLink || "",
-    })),
+    termine: items.filter((t) => t.status !== "cancelled" && t.start && t.end).map((t) => termin(t, kopf)),
   })
 }
 
@@ -286,4 +353,4 @@ function trennen(e) {
   return e.noContent(204)
 }
 
-module.exports = { liste, termine, verbinden, zurueck, trennen }
+module.exports = { liste, termine, anlegen, aendern, loeschen, verbinden, zurueck, trennen }

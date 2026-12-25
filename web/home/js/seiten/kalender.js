@@ -1,6 +1,8 @@
-import { html, useEffect, useState } from '../ansicht.js';
+import { html, useEffect, useRef, useState } from '../ansicht.js';
 import { TAGE_KURZ, lesen, plusMonate, plusTage, tagImMonat, tagVon, wochentag } from '../logik/datum.js';
 import * as L from '../logik/kalender.js';
+import * as T from '../logik/termin.js';
+import { verstehen } from '../logik/neu.js';
 import { Blatt, EintragKopf, Kopf, Leer, Reiter, Symbol, farbe } from '../teile.js';
 
 const SICHTEN = [['', 'Woche'], ['monat', 'Monat']];
@@ -56,11 +58,13 @@ export const TerminZeile = ({ k, t, tag, vorbei }) => html`
     <i class="pu tf" style=${terminFarbe(t)}></i>
   </div>`;
 
-function Woche({ k, tage, termine, jetzt, aufgaben }) {
+function Woche({ k, tage, termine, jetzt, aufgaben, eintragen }) {
   const { von, bis } = L.stunden(termine, tage);
   const y = (min) => ((min - von * 60) / 60) * STUNDE_PX;
   const hoehe = { height: `${(bis - von) * STUNDE_PX}px` };
   const klasse = (tag) => (tag === k.heute ? ' h' : '');
+  // Ein Klick in eine freie Stunde trägt dort ein; mit der Tastatur geht das über „Neu“
+  const frei = (tag) => (v) => v.target === v.currentTarget && eintragen?.(tag, Math.min(23, von + Math.floor(v.offsetY / STUNDE_PX)));
   const uhren = Array.from({ length: bis - von }, (_, i) => von + i).filter((h) => h % 2 === 0 && h > von);
   return html`<div class="wk">
     <i></i>${tage.map((tag) => html`<div class=${`kt${klasse(tag)}`} key=${`t${tag}`} aria-current=${tag === k.heute ? 'date' : null}>${TAGE_KURZ[wochentag(tag) - 1]}<b>${tagImMonat(tag)}</b></div>`)}
@@ -69,7 +73,7 @@ function Woche({ k, tage, termine, jetzt, aufgaben }) {
       ${aufgaben(tag).map((a) => html`<button class="td" key=${a.id} title=${a.titel} aria-label=${`Aufgabe ${a.titel}`} onClick=${() => k.oeffnen('todo', a.id)}>${a.titel}</button>`)}
     </div>`)}
     <div class="uhrz" style=${hoehe}>${uhren.map((h) => html`<span key=${h} style=${{ top: `${y(h * 60)}px` }}>${h}</span>`)}</div>
-    ${tage.map((tag) => html`<div class=${`std${klasse(tag)}`} key=${`s${tag}`} style=${hoehe}>
+    ${tage.map((tag) => html`<div class=${`std${klasse(tag)}`} key=${`s${tag}`} style=${hoehe} onClick=${frei(tag)}>
       ${tag === k.heute && L.minutenAm(tag, jetzt) >= von * 60 && L.minutenAm(tag, jetzt) <= bis * 60 && html`<i class="linie" style=${{ top: `${y(L.minutenAm(tag, jetzt))}px` }}></i>`}
       ${L.platzieren(termine, tag).filter((p) => p.bis > von * 60).map((p) => ({ ...p, von: Math.max(p.von, von * 60) })).map((p) => html`<button class=${`ter tf${k.offen?.id === L.schluessel(p.termin) ? ' an' : ''}`} key=${L.schluessel(p.termin)} title=${`${p.termin.titel}, ${L.zeitspanne(p.termin)}`}
         style=${{ ...terminFarbe(p.termin), top: `${y(p.von) + 1}px`, height: `${y(p.bis) - y(p.von) - 3}px`, left: `calc(${(p.spalte / p.spalten) * 100}% + 3px)`, width: `calc(${100 / p.spalten}% - 5px)` }}
@@ -165,27 +169,107 @@ export function KalenderLinks({ k, ort }) {
     <${Reiter} modul="kalender" sichten=${SICHTEN} aktiv=${sicht} waehlen=${(id) => k.gehe(`kalender${id || ort.teil ? `.${id}` : ''}${ort.teil && `.${ort.teil}`}`)} />
     ${kalender.fehler && html`<p class="fehler" role="status">${kalender.fehler}</p>`}
     ${kalender.verbunden && !kalender.da(von, bis) && !kalender.fehler && html`<p class="leise" role="status">${k.daten.offline ? 'Dieser Zeitraum ist ohne Verbindung nicht da.' : 'Termine werden geladen …'}</p>`}
-    ${sicht ? html`<${Monat} k=${k} mitte=${mitte} termine=${termine} aufgaben=${aufgaben} />` : html`<${Woche} k=${k} tage=${tage} termine=${termine} jetzt=${jetzt} aufgaben=${aufgaben} />`}
+    ${sicht ? html`<${Monat} k=${k} mitte=${mitte} termine=${termine} aufgaben=${aufgaben} />` : html`<${Woche} k=${k} tage=${tage} termine=${termine} jetzt=${jetzt} aufgaben=${aufgaben} eintragen=${!k.daten.offline && kalender.schreibbare().length ? (tag, stunde) => k.neuerTermin(tag, stunde) : null} />`}
     ${wahl && html`<${KalenderWahl} k=${k} schliessen=${() => setWahl(false)} />`}`;
+}
+
+const ERINNERUNGEN = [0, 10, 30, 60, 120, 1440, 2880];
+
+/** Neuer Termin oder ein bestehender zum Ändern. Google bekommt nur, was sich geändert hat. */
+export function TerminFormular({ k, termin, tag, stunde, text = '', fertig, abbrechen }) {
+  const { kalender } = k;
+  const vorher = useRef(null);
+  vorher.current ||= termin ? T.aus(termin) : T.neu(tag || k.heute, k.heute, new Date(), stunde);
+  const [e, setE] = useState({ ...vorher.current, titel: termin ? vorher.current.titel : text });
+  const [selbst, setSelbst] = useState(!!termin);
+  const [ziel, setZiel] = useState(termin?.kalender || kalender.schreibbare()[0]?.id);
+  const [laeuft, setLaeuft] = useState(false);
+  const [gezeigt, setGezeigt] = useState('');
+  const feld = useRef(null);
+  useEffect(() => {
+    feld.current?.focus();
+  }, []);
+
+  // Tag und Uhrzeit aus dem Titel gelten, bis man den Beginn selbst wählt
+  const n = selbst ? null : verstehen(e.titel, k.heute);
+  const w = n && (n.tag || n.zeit) ? T.mitErkanntem({ ...e, titel: n.titel }, n) : e;
+  const aendern = (felder) => setE({ ...e, ...felder });
+  const beginn = (wert) => {
+    if (!wert) return;
+    setSelbst(true);
+    setE(T.mitBeginn({ ...w, titel: e.titel }, wert));
+  };
+  const name = kalender.stand.kalender.find((x) => x.id === ziel)?.name;
+
+  async function speichern(v) {
+    v.preventDefault();
+    const fehler = T.fehler(w);
+    setGezeigt(fehler || '');
+    if (fehler || laeuft) return;
+    setLaeuft(true);
+    const ok = await k.tun(async () => {
+      if (!termin) {
+        const t = await kalender.anlegen(ziel, T.felder(w));
+        return { text: `Steht in „${name}“: ${L.wann(t)}`, rueckgaengig: () => kalender.loeschen(t) };
+      }
+      const neu = T.felder(w, vorher.current);
+      if (!Object.keys(neu).length) return null;
+      const t = await kalender.aendern(termin, neu);
+      return { text: 'Termin geändert', rueckgaengig: () => kalender.aendern(t, T.zurueck(termin, neu)) };
+    });
+    setLaeuft(false);
+    if (ok) fertig();
+  }
+
+  const art = e.ganztags ? 'date' : 'datetime-local';
+  const wert = (x) => (w.ganztags ? x.slice(0, 10) : x);
+  return html`<form class="terminform" style=${farbe('kalender')} onSubmit=${speichern} noValidate>
+    <div class="feld"><${Symbol} n="kalender" /><input ref=${feld} aria-label="Titel des Termins" placeholder=${termin ? 'Titel' : 'Zum Beispiel: Friseur Montag 15 Uhr'} maxlength="300" autocomplete="off" value=${e.titel} onInput=${(v) => aendern({ titel: v.target.value })} /></div>
+    <label class="schalter"><input type="checkbox" checked=${w.ganztags} onChange=${(v) => { setSelbst(true); setE(T.mitGanztags({ ...w, titel: e.titel }, v.target.checked)); }} />Ganztägig</label>
+    <label class="zeilenfeld"><span>Beginn</span><input type=${art} key=${`b${art}`} value=${wert(w.beginn)} onChange=${(v) => beginn(v.target.value)} /></label>
+    <label class="zeilenfeld"><span>${w.ganztags ? 'Letzter Tag' : 'Ende'}</span><input type=${art} key=${`e${art}`} value=${wert(w.ende)} onChange=${(v) => { if (v.target.value) { setSelbst(true); setE({ ...w, titel: n?.titel ?? e.titel, ende: T.voll(v.target.value) }); } }} /></label>
+    ${!termin && html`<label class="zeilenfeld"><span>Kalender</span><select aria-label="Kalender" value=${ziel} onChange=${(v) => setZiel(v.target.value)}>${kalender.schreibbare().map((x) => html`<option value=${x.id} selected=${x.id === ziel}>${x.name}</option>`)}</select></label>`}
+    <label class="zeilenfeld"><span>Wo</span><input maxlength="300" autocomplete="off" value=${e.ort} onInput=${(v) => aendern({ ort: v.target.value })} /></label>
+    <label class="zeilenfeld"><span>Erinnerung</span><select aria-label="Erinnerung" onChange=${(v) => aendern({ erinnerung: T.erinnerungLesen(v.target.value) })}>
+      ${[['ueblich', 'Wie im Kalender üblich'], ['keine', 'Keine'], ...(e.erinnerung === 'bleibt' || vorher.current.erinnerung === 'bleibt' ? [['bleibt', 'Mehrere, wie bisher']] : []),
+        ...[...new Set([...ERINNERUNGEN, vorher.current.erinnerung].filter(Number.isInteger))].sort((a, b) => a - b).map((m) => [m, L.erinnerungText(m)])]
+        .map(([id, t]) => html`<option value=${id} selected=${id === e.erinnerung}>${t}</option>`)}</select></label>
+    <label class="zeilenfeld oben"><span>Notiz</span><textarea rows="3" maxlength="8000" value=${e.beschreibung} onInput=${(v) => aendern({ beschreibung: v.target.value })}></textarea></label>
+    ${gezeigt && html`<p class="fehler" role="alert">${gezeigt}</p>`}
+    ${!termin && html`<p class="leise">Kommt in deinen Google Kalender „${name}“.</p>`}
+    <div class="knr"><button class="kn s" disabled=${laeuft}>${termin ? 'Speichern' : 'Eintragen'}</button>${abbrechen && html`<button type="button" class="kn" onClick=${abbrechen}>Abbrechen</button>`}</div>
+  </form>`;
 }
 
 export function TerminSeite({ k, id }) {
   const { kalender } = k;
+  const [modus, setModus] = useState('');
   const t = kalender.termine().find((x) => L.schluessel(x) === id);
   const kopf = html`<${EintragKopf} modul="kalender" name="Kalender" schliessen=${k.schliessen} />`;
   if (!t) return html`${kopf}<${Leer}>${kalender.unterwegs.size || !kalender.stand ? 'Der Termin wird geladen …' : 'Diesen Termin gibt es nicht mehr.'}<//>`;
+  if (modus === 'aendern') return html`${kopf}<h1>Termin bearbeiten</h1><${TerminFormular} k=${k} termin=${t} fertig=${() => setModus('')} abbrechen=${() => setModus('')} />`;
+  const loeschen = () => k.tun(async () => {
+    await kalender.loeschen(t);
+    k.schliessen();
+    return { text: `„${t.titel}“ ist gelöscht` };
+  });
+  const darf = t.aenderbar && !k.daten.offline;
   const text = L.reinText(t.beschreibung);
   const zeilen = [
     ['Wann', L.wann(t)],
     t.ort && ['Wo', html`${t.ort}<br /><a class="verweis" href=${`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.ort)}`} target="_blank" rel="noreferrer">In Maps öffnen</a>`],
     ['Kalender', html`<i class="pu tf mitte" style=${terminFarbe(t)}></i> ${kalender.kalenderVon(t)?.name}`],
     t.erinnerungen.length > 0 && ['Erinnerung', t.erinnerungen.map(L.erinnerungText).join(', ')],
-    t.serie && ['Wiederholt', 'Teil einer Serie'],
+    t.serie && ['Wiederholt', 'Teil einer Serie, ändern in Google Kalender'],
+    t.gaeste && ['Gäste', 'Einladung, ändern in Google Kalender'],
     t.abgesagt && ['Antwort', 'Du hast abgesagt'],
     text && ['Notiz', html`<span class="mehrzeilig">${text}</span>`],
   ].filter(Boolean);
   return html`${kopf}
     <h1>${titel(t)}</h1>
     <dl class="an0">${zeilen.map(([name, wert]) => html`<dt>${name}</dt><dd>${wert}</dd>`)}</dl>
+    ${modus === 'loeschen' ? html`<p>Auch aus Google Kalender löschen? Das lässt sich hier nicht zurücknehmen.</p>
+      <div class="knr"><button class="kn gefahr" onClick=${loeschen}>Ja, löschen</button><button class="kn" onClick=${() => setModus('')}>Behalten</button></div>`
+      : darf && html`<div class="knr"><button class="kn" onClick=${() => setModus('aendern')}>Bearbeiten</button><button class="kn" onClick=${() => setModus('loeschen')}>Termin löschen</button></div>`}
     ${/^https:\/\//.test(t.link) && html`<div class="knr"><a class="kn" href=${t.link} target="_blank" rel="noreferrer"><${Symbol} n="raus" />In Google Kalender öffnen</a></div>`}`;
 }

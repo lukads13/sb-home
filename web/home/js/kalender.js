@@ -1,7 +1,8 @@
 // Termine aus Google, geholt über den Heimserver. Geladen wird monatsweise je Kalender; was schon da
-// war, bleibt zu sehen, bis Neues kommt, auch ohne Verbindung.
+// war, bleibt zu sehen, bis Neues kommt, auch ohne Verbindung. Änderungen gehen gleich an Google.
 import { einordnen, monateVon } from './logik/kalender.js';
 import { plusTage, tagVon } from './logik/datum.js';
+import { HeimserverFehler } from './heimserver.js';
 
 const ALT_MS = 5 * 60000;
 const NICHT_VERBUNDEN = 428;
@@ -23,6 +24,7 @@ export class Kalender {
     this.listeAm = 0;
     this.holt = null;
     this.unterwegs = new Set();
+    this.bewegung = 0;
     this.gelesen = null;
   }
 
@@ -103,8 +105,14 @@ export class Kalender {
       // Je einen Tag Rand, weil ganztägige Termine in der Zeitzone des Kalenders zählen
       const grenze = (tag) => new Date(`${tag}T00:00:00Z`).toISOString();
       const q = new URLSearchParams({ kalender, von: grenze(plusTage(`${m}-01`, -1)), bis: grenze(plusTage(`${plusTage(`${m}-28`, 4).slice(0, 7)}-01`, 1)) });
-      const { termine } = await this.server.anfrage(`/api/kalender/termine?${q}`);
-      if (lauf !== this.lauf) return;
+      let vorher;
+      let termine;
+      // Hat man beim Laden etwas geändert, ist die Antwort vielleicht schon alt
+      do {
+        vorher = this.bewegung;
+        ({ termine } = await this.server.anfrage(`/api/kalender/termine?${q}`));
+        if (lauf !== this.lauf) return;
+      } while (vorher !== this.bewegung);
       this.monate = { ...this.monate, [m]: { ...this.monate[m], [kalender]: { am: Date.now(), termine: termine.map((t) => einordnen(t, kalender)) } } };
       this.aufraeumen();
       this.merken();
@@ -162,6 +170,59 @@ export class Kalender {
       }
     }
     return [...einmal.values()];
+  }
+
+  /** Kalender zum Eintragen, der eigene zuerst. */
+  schreibbare() {
+    return (this.stand?.kalender || []).filter((k) => k.schreibbar).sort((a, b) => b.haupt - a.haupt);
+  }
+
+  /** Schickt eine Änderung an Google und zeigt danach, was dort steht. */
+  async senden(kalender, id, tun) {
+    if (this.daten.offline) throw new HeimserverFehler('Geht wieder, sobald der Heimserver erreichbar ist.');
+    const lauf = this.lauf;
+    try {
+      const roh = await tun();
+      if (lauf === this.lauf) this.einsetzen(kalender, id || roh.id, roh);
+      return roh && einordnen(roh, kalender);
+    } catch (f) {
+      if (lauf === this.lauf) {
+        // Vielleicht hat sich der Termin anderswo geändert, dann soll der neue Stand zu sehen sein
+        if (f.status === 0) this.daten.pruefen();
+        else {
+          this.neuLaden();
+          for (const m of Object.keys(this.monate)) this.monatHolen(m, kalender).catch(() => {});
+        }
+        this.daten.melden();
+      }
+      throw f;
+    }
+  }
+
+  einsetzen(kalender, id, roh) {
+    this.bewegung++;
+    const t = roh && einordnen(roh, kalender);
+    this.monate = Object.fromEntries(Object.entries(this.monate).map(([m, k]) => {
+      if (!k[kalender]) return [m, k];
+      const ohne = k[kalender].termine.filter((x) => x.id !== id);
+      const hier = t && t.tagVon.slice(0, 7) <= m && t.tagBis.slice(0, 7) >= m;
+      return [m, { ...k, [kalender]: { ...k[kalender], termine: hier ? [...ohne, t] : ohne } }];
+    }));
+    this.merken();
+    this.daten.melden();
+  }
+
+  anlegen(kalender, felder) {
+    return this.senden(kalender, null, () => this.server.anfrage('/api/kalender/termin', { methode: 'POST', felder: { ...felder, kalender } }));
+  }
+
+  aendern(t, felder) {
+    return this.senden(t.kalender, t.id, () => this.server.anfrage('/api/kalender/termin', { methode: 'PATCH', felder: { ...felder, kalender: t.kalender, id: t.id, etag: t.etag } }));
+  }
+
+  loeschen(t) {
+    const q = new URLSearchParams({ kalender: t.kalender, id: t.id, etag: t.etag });
+    return this.senden(t.kalender, t.id, () => this.server.anfrage(`/api/kalender/termin?${q}`, { methode: 'DELETE' }));
   }
 
   /** Sind alle Monate schon einmal geladen? */

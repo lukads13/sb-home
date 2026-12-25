@@ -84,6 +84,7 @@ Diese Web-App ersetzt `web/bibliothek` (Port 8004, `/bibliothek/`). Sobald sie a
 
 ## Grenzen
 
+- Serien und Einladungen mit Gästen zeigt der Kalender nur an. Geändert werden sie in Google Kalender, wie bei der App.
 - Artikel und Videos öffnen im Original. Leseansicht, Markieren, Player und Lesefortschritt gibt es nur am Handy.
 - Erinnerungen lassen sich hier setzen, die Benachrichtigung kommt am Handy.
 - Text, der beim Verbindungsabbruch gerade getippt wird, bleibt als Entwurf im Browser und wird danach gespeichert.

@@ -33,6 +33,7 @@ const DATEIEN = [
   'js/logik/kalender.js',
   'js/logik/neu.js',
   'js/logik/notizen.js',
+  'js/logik/termin.js',
   'js/logik/todo.js',
   'js/logik/wiederholung.js',
   'js/seiten/anmelden.js',

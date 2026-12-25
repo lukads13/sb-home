@@ -48,14 +48,30 @@ export function googleStarten(port) {
     }
     if (!g.tokens.has((anfrage.headers.authorization || '').replace('Bearer ', ''))) return json(401, { error: { code: 401, message: 'Invalid Credentials' } });
     if (url.pathname === '/calendar/v3/users/me/calendarList') return json(200, { items: g.kalender });
-    const m = url.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/);
+    const m = url.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/);
     const alle = m && g.termine[decodeURIComponent(m[1])];
     if (!alle) return json(404, { error: { code: 404, message: 'Not Found' } });
+    const rolle = g.kalender.find((k) => k.id === decodeURIComponent(m[1])).accessRole;
+    if (anfrage.method !== 'GET') {
+      if (rolle === 'reader') return json(403, { error: { code: 403, message: 'Forbidden' } });
+      const id = m[2] && decodeURIComponent(m[2]);
+      const alt = alle.find((t) => t.id === id);
+      if (id && !alt) return json(410, { error: { code: 410, message: 'Deleted' } });
+      if (alt && anfrage.headers['if-match'] && anfrage.headers['if-match'] !== alt.etag) return json(412, { error: { code: 412, message: 'Precondition Failed' } });
+      g.termine[decodeURIComponent(m[1])] = alle.filter((t) => t !== alt);
+      if (anfrage.method === 'DELETE') return antwort.writeHead(204).end();
+      // Wie beim echten Google: null leert ein Feld, was fehlt, bleibt
+      const mischen = (a, b) => Object.fromEntries(Object.entries({ ...a, ...b }).filter(([, w]) => w !== null).map(([n, w]) => [n, ['start', 'end'].includes(n) && b[n] ? mischen(a[n], b[n]) : w]));
+      const neu = { ...mischen(alt || {}, JSON.parse(text)), id: id || randomUUID().replaceAll('-', ''), etag: `"${randomUUID()}"` };
+      for (const z of [neu.start, neu.end]) if (!z || !z.date === !z.dateTime) return json(400, { error: { code: 400, message: 'Invalid start/end' } });
+      g.termine[decodeURIComponent(m[1])].push(neu);
+      return json(200, neu);
+    }
     const zeit = (z) => Date.parse(z.dateTime || z.date);
     const passend = alle.filter((t) => zeit(t.end) > Date.parse(q.get('timeMin')) && zeit(t.start) < Date.parse(q.get('timeMax')));
     // Seitenweise, damit auch das Blättern geprüft ist
     const ab = Number(q.get('pageToken') || 0);
-    return json(200, { defaultReminders: [{ method: 'popup', minutes: 30 }], items: passend.slice(ab, ab + 2), ...(passend.length > ab + 2 && { nextPageToken: String(ab + 2) }) });
+    return json(200, { accessRole: rolle, defaultReminders: [{ method: 'popup', minutes: 30 }], items: passend.slice(ab, ab + 2), ...(passend.length > ab + 2 && { nextPageToken: String(ab + 2) }) });
   });
   return new Promise((ja) => server.listen(port, () => ja(Object.assign(g, { close: () => { server.closeAllConnections(); server.close(); } }))));
 }
