@@ -6,7 +6,7 @@ import * as erinnern from '../logik/erinnern.js';
 import { erstelltText, faelligLang, schnellwahl } from '../logik/todo.js';
 import * as wdh from '../logik/wiederholung.js';
 import { EintragKopf, Haken, Leer } from '../teile.js';
-import { Textfeld } from '../textfeld.js';
+import { Eingabe, Textfeld } from '../textfeld.js';
 import { ListenWahl } from './neu.js';
 
 /** Eine Aufgabe auf der rechten Seite. Jede Änderung ist gleich gespeichert. */
@@ -38,7 +38,7 @@ export function AufgabeSeite({ k, id }) {
       <dt>Liste</dt><dd><${ListenWahl} stand=${k.stand} wert=${a.liste} waehlen=${(l) => k.tun(() => aufgaben.verschieben(k.daten, id, l))} />
         <small class="leise">${liste?.geteilt ? `${k.partner} sieht sie auch` : 'Nur du siehst sie'}</small></dd>
       <dt>Fällig</dt><dd>
-        <input type="date" aria-label="Fällig am" value=${faellig || ''} onChange=${(v) => (v.target.value ? lesen(v.target.value) && faelligSetzen(v.target.value) : faelligSetzen(''))} />
+        <${Eingabe} type="date" aria-label="Fällig am" wert=${faellig || ''} uebernehmen=${(t) => (!t || lesen(t)) && faelligSetzen(t)} />
         <div class="kurzwahl">${schnellwahl(heute).map((w) => html`<button class="kn" aria-pressed=${String(faellig === w.tag)} title=${datumKurz(w.tag)} onClick=${() => faelligSetzen(w.tag)}>${w.name}</button>`)}
           ${faellig && html`<button class="kn" onClick=${() => faelligSetzen('')}>Ohne Datum</button>`}</div></dd>
       <dt>Wiederholen</dt><dd><${Wiederholen} a=${a} faellig=${faellig} heute=${heute} setzen=${still} /></dd>
@@ -65,7 +65,7 @@ function Wiederholen({ a, faellig, heute, setzen }) {
       ${Object.entries(wdh.ARTEN).map(([id, x]) => html`<option value=${id} selected=${w?.art === id}>${x.text}</option>`)}
     </select>
     ${w && html`<div class="regel">
-      <label>Alle <input type="number" min="1" max="99" value=${w.abstand} onChange=${(v) => { const n = Math.round(Number(v.target.value)); if (n >= 1 && n <= 99) speichern({ ...w, abstand: n }); else v.target.value = w.abstand; }} /> ${w.abstand > 1 ? wdh.ARTEN[w.art].mehrzahl : wdh.ARTEN[w.art].einzahl}</label>
+      <label>Alle <${Eingabe} type="number" min="1" max="99" wert=${w.abstand} uebernehmen=${(t) => { const n = Math.round(Number(t)); if (n >= 1 && n <= 99) speichern({ ...w, abstand: n }); }} /> ${w.abstand > 1 ? wdh.ARTEN[w.art].mehrzahl : wdh.ARTEN[w.art].einzahl}</label>
       ${w.art === 'woche' && !w.abErledigen && html`<div class="tage" role="group" aria-label="An diesen Tagen">${TAGE_KURZ.map((t, i) => html`<button aria-label=${TAGE_LANG[i]} aria-pressed=${String(w.tage.includes(i + 1))} onClick=${() => tag(i + 1)}>${t}</button>`)}</div>`}
       <label class="schalter"><input type="checkbox" checked=${w.abErledigen} onChange=${(v) => speichern({ ...w, abErledigen: v.target.checked })} />erst ab dem Abhaken zählen</label>
       <small class="leise">${wdh.text(w)}</small>
@@ -90,8 +90,8 @@ function Erinnern({ a, faellig, heute, setzen }) {
       ${erinnern.optionen(jetzt, faellig).map((o) => html`<option value=${o.zeit.toISOString()}>${o.name} (${erinnern.text(o.zeit, heute).replace(/^(Heute|Morgen), /, '')})</option>`)}
       <option value="frei" selected=${frei}>Datum und Uhrzeit wählen</option>
     </select>
-    ${frei && html`<input type="datetime-local" aria-label="Erinnern am" min=${lokal(jetzt)} value=${lokal(da ? zeit : new Date(`${plusTage(heute, 1)}T09:00`))}
-      onChange=${(v) => { const d = new Date(v.target.value); if (!Number.isNaN(d.getTime())) setzen({ erinnerung: d.toISOString() }); }} />`}
+    ${frei && html`<${Eingabe} type="datetime-local" aria-label="Erinnern am" min=${lokal(jetzt)} wert=${lokal(da ? zeit : new Date(`${plusTage(heute, 1)}T09:00`))}
+      uebernehmen=${(t) => { const d = new Date(t); if (!Number.isNaN(d.getTime())) setzen({ erinnerung: d.toISOString() }); }} />`}
     ${da && zeit <= jetzt && html`<small class="leise">Schon vorbei</small>`}
     ${knapp && html`<small class="leise">Kommt am Handy. Öffne dort kurz SB Home, sonst kann sie zu spät sein.</small>`}`;
 }

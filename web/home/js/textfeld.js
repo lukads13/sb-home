@@ -74,3 +74,13 @@ export function Textfeld({ id, wert, speichern, offline, einzeilig, pflicht, kla
       onKeyDown=${(v) => einzeilig && v.key === 'Enter' && !v.isComposing && (v.preventDefault(), v.target.blur())} />
     ${offen && offline && html`<p class="leise" role="status">Noch nicht gespeichert. Das passiert, sobald der Heimserver wieder da ist.</p>`}`;
 }
+
+/**
+ * Ein `input`, das erst beim Verlassen oder mit Enter übernimmt. Bis dahin bleibt das Getippte stehen,
+ * auch wenn inzwischen Neues vom Heimserver kommt und die Seite neu gezeichnet wird.
+ */
+export function Eingabe({ wert, uebernehmen, ...rest }) {
+  const [text, setText] = useState(null);
+  return html`<input ...${rest} value=${text ?? wert} onInput=${(v) => setText(v.target.value)}
+    onChange=${(v) => { const neu = v.target.value; setText(null); if (neu !== String(wert)) uebernehmen(neu); }} onBlur=${() => setText(null)} />`;
+}
