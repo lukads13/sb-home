@@ -15,6 +15,7 @@ const tabellenLeiste = document.getElementById("tabelle")
 
 let warten = 0
 let zuletzt = ""
+let geladen = false
 let alle = []
 
 const editor = new Editor({
@@ -50,6 +51,8 @@ function melden() {
 
 function jetzt() {
   clearTimeout(warten)
+  // Vor dem Laden ist der Editor leer. Geht die Notiz da schon wieder zu, darf das nicht als ihr Text gelten.
+  if (!geladen) return
   const text = markdown()
   const stand = JSON.stringify([titel.value, text])
   if (stand === zuletzt) return
@@ -155,6 +158,7 @@ window.notiz = {
   /** Zeigt eine Notiz. `neu` setzt den Cursor in den Text. */
   laden(t, text, neu) {
     clearTimeout(warten)
+    geladen = true
     titel.value = t
     editor.chain().setMeta("addToHistory", false).setContent(text, { contentType: "markdown", emitUpdate: false }).run()
     zuletzt = JSON.stringify([titel.value, markdown()])

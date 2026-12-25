@@ -1,0 +1,1 @@
+Notizen: Wer eine Notiz öffnet und sofort wieder schließt, verliert den Text nicht mehr.
