@@ -74,6 +74,17 @@ interface SbModul {
     @Composable
     fun heuteKarten(): List<HeuteKarte> = emptyList()
 
+    /** Optional: Karten, die ohne Anheften an der Pinnwand hängen, z. B. „Irgendwann“. */
+    @Composable
+    fun pinnKarten(): List<PinnKarte> = emptyList()
+
+    /**
+     * Optional: die angehefteten Einträge [eintraege] dieses Moduls. Was es nicht (mehr) gibt oder diese Person
+     * nicht sehen darf, fehlt einfach im Ergebnis.
+     */
+    @Composable
+    fun pinnZettel(eintraege: Set<String>): List<PinnZettel> = emptyList()
+
     /** Optional: kleine Zahl an der Lasche für das, was heute noch offen ist. 0 = keine. */
     @Composable
     fun laschenZahl(): Int = 0

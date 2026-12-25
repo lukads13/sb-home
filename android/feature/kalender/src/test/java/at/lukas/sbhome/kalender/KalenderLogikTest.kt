@@ -78,4 +78,17 @@ class KalenderLogikTest {
         assertEquals("in 20 Minuten", KalenderLogik.wannText(spaeter, um(14, 10)))
         assertEquals("morgen, 09:00", KalenderLogik.wannText(morgen, jetzt))
     }
+
+    @Test
+    fun terminAnDerPinnwandGiltAufBeidenHandys() {
+        val t = termin(7, um(9), um(10))
+        val d = TerminDetails(t, "", wiederkehrend = false, erinnerungen = emptyList(), schreibbar = true, syncId = "abc@google")
+        assertEquals("s:abc@google", TerminPin.schluessel(d))
+        assertEquals("abc@google", TerminPin.syncId("s:abc@google"))
+        // Ohne Kennung zählt am anderen Handy derselbe Titel mit, nicht nur dieselbe Id
+        val lokal = TerminPin.schluessel(d.copy(syncId = null))
+        assertEquals(null, TerminPin.syncId(lokal))
+        assertEquals(true, TerminPin.passt(lokal, t))
+        assertEquals(false, TerminPin.passt(lokal, t.copy(titel = "Anderer")))
+    }
 }

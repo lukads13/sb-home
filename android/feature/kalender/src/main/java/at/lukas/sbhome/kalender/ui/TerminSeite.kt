@@ -43,7 +43,7 @@ internal fun TerminSeite(
     modifier: Modifier,
     vm: KalenderViewModel,
     zurueck: () -> Unit,
-    menue: (TerminDetails) -> List<MenueEintrag> = { emptyList() },
+    menue: @Composable (TerminDetails) -> List<MenueEintrag> = { emptyList() },
 ) {
     val d by vm.details.collectAsStateWithLifecycle()
     val context = LocalContext.current

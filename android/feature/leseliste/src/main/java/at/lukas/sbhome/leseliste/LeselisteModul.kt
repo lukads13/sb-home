@@ -1,5 +1,8 @@
 package at.lukas.sbhome.leseliste
 
+import at.lukas.sbhome.core.ui.PinnZettel
+import at.lukas.sbhome.core.ui.PinnZeile
+import at.lukas.sbhome.core.ui.PinnKarte
 import at.lukas.sbhome.core.ui.Reiter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +25,9 @@ object LeselisteModul : SbModul {
     /** Ziel innerhalb des Moduls: Reiter Wiedervorlage. */
     const val WIEDERVORLAGE = "wiedervorlage"
 
+    /** Sprungziel `eintrag/<id>`: öffnet einen Artikel oder ein Video. */
+    const val ZIEL_EINTRAG = "eintrag/"
+
     override val id = "leseliste"
     override val titel = "Bibliothek"
     override val beschreibung = "Gespeicherte Artikel und Videos sichten und sortieren"
@@ -41,8 +47,31 @@ object LeselisteModul : SbModul {
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {
         val vm: LeselisteViewModel = viewModel()
-        LaunchedEffect(ziel) { if (ziel == WIEDERVORLAGE) vm.zeigeWiedervorlage() }
+        LaunchedEffect(ziel) {
+            if (ziel == WIEDERVORLAGE) vm.zeigeWiedervorlage()
+            if (ziel?.startsWith(ZIEL_EINTRAG) == true) vm.zeigeEintrag(ziel.removePrefix(ZIEL_EINTRAG))
+        }
         LeselisteSeite(modifier, vm, zurueck)
+    }
+
+    /** Angefangenes hängt von selbst an der Pinnwand. */
+    @Composable
+    override fun pinnKarten(): List<PinnKarte> {
+        val vm: LeselisteViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        val alle = LeseLogik.angefangenes(z.eintraege, z.artikelInfos, z.videoStaende)
+        if (z.profil == null || alle.isEmpty()) return emptyList()
+        return listOf(PinnKarte("Angefangen", alle.take(3).map { (e, anteil) -> PinnZeile(e.id, LeseLogik.anzeigeTitel(e), ZIEL_EINTRAG + e.id, anteil) }))
+    }
+
+    @Composable
+    override fun pinnZettel(eintraege: Set<String>): List<PinnZettel> {
+        val vm: LeselisteViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (z.profil == null) return emptyList()
+        return z.eintraege.filter { it.id in eintraege }.map { e ->
+            PinnZettel(e.id, LeseLogik.anzeigeTitel(e), LeseLogik.leseHinweis(z.artikelInfos[e.id]) ?: e.seite, ZIEL_EINTRAG + e.id)
+        }
     }
 
     @Composable

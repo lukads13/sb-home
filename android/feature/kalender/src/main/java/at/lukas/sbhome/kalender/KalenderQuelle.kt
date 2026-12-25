@@ -131,6 +131,7 @@ class KalenderQuelle(private val context: Context) {
                 CalendarContract.Events.DISPLAY_COLOR,
                 CalendarContract.Events.CALENDAR_DISPLAY_NAME,
                 CalendarContract.Events.CALENDAR_ACCESS_LEVEL,
+                CalendarContract.Events._SYNC_ID,
             )
             val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
             val details = context.contentResolver.query(uri, spalten, null, null, null)?.use { c ->
@@ -152,6 +153,7 @@ class KalenderQuelle(private val context: Context) {
                     wiederkehrend = !c.getString(4).isNullOrBlank() || !c.getString(5).isNullOrBlank(),
                     erinnerungen = emptyList(),
                     schreibbar = c.getInt(9) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR,
+                    syncId = c.getString(10),
                 )
             } ?: return@withContext null
             val erinnerungen = mutableListOf<Int>()
@@ -164,6 +166,23 @@ class KalenderQuelle(private val context: Context) {
             )?.use { c -> while (c.moveToNext()) erinnerungen += c.getInt(0) }
             details.copy(erinnerungen = erinnerungen.distinct())
         }
+
+    /** Zu angehefteten Schlüsseln ([TerminPin]) das nächste Vorkommen ab heute, höchstens gut ein Jahr voraus. */
+    suspend fun angeheftete(schluessel: Set<String>, heute: LocalDate): Map<String, Termin> {
+        if (schluessel.isEmpty() || !hatErlaubnis()) return emptyMap()
+        val ids = withContext(Dispatchers.IO) {
+            schluessel.mapNotNull { s -> TerminPin.syncId(s)?.let { s to eventIds(it) } }.toMap()
+        }
+        val termine = termine(heute, heute.plusDays(400), emptySet()).sortedBy { it.beginn }
+        return schluessel.mapNotNull { s ->
+            termine.firstOrNull { t -> ids[s]?.contains(t.id) ?: TerminPin.passt(s, t) }?.let { s to it }
+        }.toMap()
+    }
+
+    private fun eventIds(syncId: String): Set<Long> = context.contentResolver.query(
+        CalendarContract.Events.CONTENT_URI, arrayOf(CalendarContract.Events._ID),
+        "${CalendarContract.Events._SYNC_ID} = ? AND ${CalendarContract.Events.DELETED} = 0", arrayOf(syncId), null,
+    )?.use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }.orEmpty()
 
     fun darfSchreiben(): Boolean =
         context.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED

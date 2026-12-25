@@ -1,5 +1,6 @@
 package at.lukas.sbhome.notizen.ui
 
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import at.lukas.sbhome.core.ui.Wahl
@@ -245,7 +246,7 @@ internal fun NotizAktionen(n: Notiz, z: NotizZustand, vm: NotizViewModel, schlie
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             BlattTitel(NotizLogik.anzeigeTitel(n))
             val oeffnen = { labels = true }
-            notizMenue(n, vm, oeffnen).forEach { e ->
+            (listOf(pinnwandEintrag(NotizModul.id, n.id)) + notizMenue(n, vm, oeffnen)).forEach { e ->
                 BlattZeile(e.text, e.haken) { if (e.aktion !== oeffnen) schliessen(); e.aktion() }
             }
         }
@@ -258,7 +259,7 @@ internal fun notizMenue(n: Notiz, vm: NotizViewModel, labels: () -> Unit): List<
     if (NotizLogik.ort(n, jetzt) == Ort.Archiv) {
         add(MenueEintrag("Hervorholen") { vm.hervorholen(n) })
     } else {
-        add(MenueEintrag("Anheften", n.angeheftet) { vm.anheften(n, !n.angeheftet) })
+        add(MenueEintrag("Oben in der Liste halten", n.angeheftet) { vm.anheften(n, !n.angeheftet) })
         add(MenueEintrag("Nachschlagen", n.nachschlagen) { vm.nachschlagen(n, !n.nachschlagen) })
         add(MenueEintrag("Merker (${NotizLogik.MERKER_TAGE} Tage)", n.merkerBis != null) { vm.merker(n, n.merkerBis == null) })
         add(MenueEintrag("Archivieren") { vm.archivieren(n); vm.schliessen() })

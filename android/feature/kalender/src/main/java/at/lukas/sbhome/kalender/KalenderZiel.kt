@@ -5,6 +5,19 @@ import java.time.LocalDate
 /** Welches Vorkommen eines Termins offen ist. Zeiten in Millisekunden wie im Kalender-Speicher. */
 data class TerminAuswahl(val id: Long, val beginnMs: Long, val endeMs: Long)
 
+/**
+ * Schlüssel eines Termins an der Pinnwand. Die Id am Handy gilt nur dort, darum zählt die Kennung bei Google.
+ * Ohne sie steht der Titel mit im Schlüssel, damit am anderen Handy kein fremder Termin mit derselben Id erscheint.
+ */
+object TerminPin {
+    fun schluessel(d: TerminDetails): String = d.syncId?.takeIf { it.isNotBlank() }?.let { "s:$it" } ?: "l:${d.termin.id}:${d.termin.titel.hashCode()}"
+
+    fun syncId(schluessel: String): String? = schluessel.takeIf { it.startsWith("s:") }?.removePrefix("s:")
+
+    /** Passt ein Schlüssel ohne Google-Kennung zu diesem Termin? */
+    fun passt(schluessel: String, t: Termin): Boolean = schluessel == "l:${t.id}:${t.titel.hashCode()}"
+}
+
 /** Sprungziele in das Modul, z. B. von „Heute“. */
 object KalenderZiel {
     fun tag(d: LocalDate): String = "tag/$d"

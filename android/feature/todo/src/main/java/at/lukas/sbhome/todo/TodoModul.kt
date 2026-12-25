@@ -1,5 +1,8 @@
 package at.lukas.sbhome.todo
 
+import at.lukas.sbhome.core.ui.PinnZettel
+import at.lukas.sbhome.core.ui.PinnZeile
+import at.lukas.sbhome.core.ui.PinnKarte
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +37,7 @@ object TodoModul : SbModul {
         LaunchedEffect(ziel) {
             when {
                 ziel == MEIN_TAG -> vm.listeOeffnen(Sammel.MEIN_TAG)
+                ziel == LISTEN -> vm.listeOeffnen(null)
                 TodoZeit.aufgabeAusZiel(ziel) != null -> vm.aufgabeOeffnen(TodoZeit.aufgabeAusZiel(ziel))
             }
         }
@@ -67,6 +71,29 @@ object TodoModul : SbModul {
         return listOf(HeuteKarte(modul = id, farbe = farbe, titel = kopf.titel, text = kopf.hinweis, ziel = MEIN_TAG, zeilen = zeilen, stand = kopf.stand))
     }
 
+    @Composable
+    override fun pinnKarten(): List<PinnKarte> {
+        val vm: TodoViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet || z.stand.listen.isEmpty()) return emptyList()
+        val alle = SammelLogik.irgendwann(z.stand.aufgaben, z.stand.meinTag, LocalDate.now())
+        val zeilen = alle.take(5).map { a -> PinnZeile(a.id, a.titel, TodoZeit.ZIEL_AUFGABE + a.id) { erledigt -> vm.erledigtSetzen(a.id, erledigt) } }
+        return listOf(PinnKarte("Irgendwann", zeilen, mehr = alle.size - zeilen.size, mehrZiel = LISTEN))
+    }
+
+    @Composable
+    override fun pinnZettel(eintraege: Set<String>): List<PinnZettel> {
+        val vm: TodoViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet) return emptyList()
+        val heute = LocalDate.now()
+        return z.stand.aufgaben.filter { it.id in eintraege && !it.erledigt }.map { a ->
+            val liste = z.stand.listen.firstOrNull { it.id == a.liste }
+            val text = listOfNotNull(liste?.name, a.faellig?.let { TodoLogik.faelligText(it, heute) }).joinToString(", ")
+            PinnZettel(a.id, a.titel, text, TodoZeit.ZIEL_AUFGABE + a.id, geteilt = liste?.geteilt == true)
+        }
+    }
+
     /** Offenes aus „Mein Tag“. */
     @Composable
     override fun laschenZahl(): Int {
@@ -76,4 +103,5 @@ object TodoModul : SbModul {
     }
 
     private const val MEIN_TAG = "mein_tag"
+    private const val LISTEN = "listen"
 }
