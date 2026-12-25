@@ -76,5 +76,7 @@ braucht kein Release und keine neue APK.
 
 ## Grenzen
 
+- Erinnerungen lassen sich hier setzen, die Benachrichtigung kommt am Handy.
+- Text, der beim Verbindungsabbruch gerade getippt wird, bleibt als Entwurf im Browser und wird danach gespeichert.
 - Ohne Heimserver nur ansehen. Eintragen geht wieder mit Verbindung (von Lukas am 25.12.2026 so entschieden).
 - Erinnerungen und Benachrichtigungen kommen nur am Handy.

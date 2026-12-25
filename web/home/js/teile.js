@@ -5,6 +5,7 @@ const SYMBOLE = {
   heute: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
   todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.3l2.5 2.4 4.700-5"/>',
   regler: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   weit: '<path d="M9 5l7 7-7 7"/>',
   zu: '<path d="M6 6l12 12M18 6L6 18"/>',
   zwei: '<circle cx="8.500" cy="8.500" r="3.500"/><path d="M2.500 19.500c.6-3.700 3-5.500 6-5.500s5.400 1.800 6 5.500M15 5.300a3.500 3.500 0 0 1 0 6.400M17.500 14.500c2.200.6 3.600 2.300 4 5"/>',
@@ -46,21 +47,34 @@ export const Haken = ({ aufgabe, klebt, umschalten }) =>
 export const Geteilt = () => html`<${Symbol} n="zwei" klasse="i gt" name="geteilt" />`;
 
 /** Eine Aufgabe als Zeile: Häkchen, Titel, darunter klein, wozu sie gehört. */
-export const AufgabenZeile = ({ aufgabe, unter, geteilt, an, klebt, oeffnen, umschalten }) =>
-  html`<div class=${`z${an ? ' an' : ''}`} style=${farbe('todo')}>
+export const AufgabenZeile = ({ aufgabe, unter, geteilt, an, klebt, oeffnen, umschalten, ziehbar, rechts }) =>
+  html`<div class=${`z${an ? ' an' : ''}`} style=${farbe('todo')} draggable=${ziehbar ? 'true' : null}
+    onDragStart=${ziehbar && ((v) => { v.dataTransfer.setData('text/x-aufgabe', aufgabe.id); v.dataTransfer.effectAllowed = 'move'; })}>
     <${Haken} aufgabe=${aufgabe} klebt=${klebt} umschalten=${umschalten} />
     <button class="t" aria-current=${an ? 'true' : null} onClick=${() => oeffnen(aufgabe.id)}>
-      <b class=${aufgabe.erledigt ? 'weg' : ''}>${aufgabe.titel}${geteilt && html`<${Geteilt} />`}</b>
+      <b class=${aufgabe.erledigt ? 'weg' : ''}>${aufgabe.wichtig && html`<span role="img" aria-label="wichtig">★ </span>`}${aufgabe.titel}${geteilt && html`<${Geteilt} />`}</b>
       ${unter && html`<small>${unter}</small>`}
     </button>
+    ${rechts}
   </div>`;
+
+export const Leer = ({ children }) => html`<p class="leer">${children}</p>`;
+
+/** Die Ansichten eines Moduls. `sichten` = [Adresse, Name]. */
+export const Reiter = ({ modul, sichten, aktiv, waehlen }) =>
+  html`<nav class="reiter" style=${farbe(modul)} aria-label="Ansichten">${sichten.map(([id, name]) => html`<button key=${id} aria-current=${id === aktiv ? 'page' : null} onClick=${() => waehlen(id)}>${name}</button>`)}</nav>`;
+
+/** Der kurze Stand rechts im Kopf, zugleich ein Absprung. */
+export const Stand = ({ modul, gross, klein, oeffnen }) =>
+  html`<button class="stand" style=${farbe(modul)} onClick=${oeffnen}><b>${gross}</b><small>${klein}</small></button>`;
 
 export const Kopf = ({ titel, unter, children }) =>
   html`<div class="kopf"><div><h1>${titel}</h1>${unter && html`<small>${unter}</small>`}</div>${children}</div>`;
 
 /** Kopfzeile eines geöffneten Eintrags mit Modul und Schließen. */
-export const EintragKopf = ({ modul, name, schliessen }) =>
+export const EintragKopf = ({ modul, name, schliessen, children }) =>
   html`<div class="zu" style=${farbe(modul)}>
     <span><i class="pu"></i>${name}</span>
+    ${children}
     <button class="rund" aria-label="Eintrag schließen" onClick=${schliessen}><${Symbol} n="zu" /></button>
   </div>`;

@@ -85,13 +85,13 @@ try {
   schritt('Anmelden, falsches Passwort, Privates von Juliane bleibt unsichtbar');
 
   await zeile('Paket abholen').locator('.t').click();
-  await p.locator('.re h1', { hasText: 'Paket abholen' }).waitFor();
-  assert.match(await p.locator('.re').innerText(), /<b>mitnehmen<\/b>/);
+  await p.getByLabel('Titel').waitFor();
+  assert.equal(await p.getByLabel('Beschreibung').inputValue(), 'Abholschein <b>mitnehmen</b>');
   await bild('eintrag');
   await p.goBack();
   await p.getByText('Die nächsten Tage').waitFor();
   await p.goForward();
-  await p.locator('.re h1', { hasText: 'Paket abholen' }).waitFor();
+  await p.getByLabel('Titel').waitFor();
   await p.keyboard.press('Escape');
   await p.getByText('Die nächsten Tage').waitFor();
   assert.equal(await p.locator('.tagb .z', { hasText: 'Reifendruck' }).count(), 1);
@@ -130,6 +130,93 @@ try {
   await bis(async () => (await p.evaluate(async () => (await new Promise((ja) => { const a = indexedDB.open('sbhome'); a.onsuccess = () => { const l = a.result.transaction('stand').objectStore('stand').getAll(); l.onsuccess = () => ja(l.result); }; })).some((x) => x.stand.todo_aufgaben.some((a) => a.titel === 'Geschenk für Lukas')))));
   schritt('Änderungen von Juliane erscheinen von selbst, auch neu Geteiltes');
 
+  // --- To-do ---
+  const holen = async (wer = 'lukas') => (await api('/api/collections/todo_aufgaben/records?perPage=200', undefined, token[wer], 'GET')).items;
+  const finde = async (titel, wer) => (await holen(wer)).find((a) => a.titel === titel);
+  await p.getByRole('button', { name: /^To-do/ }).first().click();
+  await p.locator('.li h1', { hasText: 'To-do' }).waitFor();
+  await p.getByLabel('Neue Aufgabe').fill('Brot kaufen');
+  await p.getByText('Nur du siehst sie').waitFor();
+  await p.keyboard.press('Enter');
+  await zeile('Brot kaufen').waitFor();
+  await bis(async () => (await finde('Brot kaufen'))?.liste === eigen.id);
+  const brot = await finde('Brot kaufen');
+  await bis(async () => (await api('/api/collections/todo_mein_tag/records', undefined, token.lukas, 'GET')).items.some((e) => e.aufgabe === brot.id));
+  await p.getByLabel('Neue Aufgabe').fill('Zahnarzt anrufen übermorgen');
+  await p.getByLabel('Wann').waitFor();
+  await bild('todo-neu');
+  await p.keyboard.press('Enter');
+  await bis(async () => (await finde('Zahnarzt anrufen'))?.faellig === plusTage(heute, 2));
+  schritt('Eintragen mit Vorschlag und erkanntem Tag');
+
+  await zeile('Brot kaufen').locator('.t').click();
+  await p.getByLabel('Titel').fill('Vollkornbrot kaufen');
+  await p.keyboard.press('Enter');
+  await p.getByLabel('Beschreibung').fill('Beim Bäcker\nzwei Stück');
+  await p.getByLabel('Schritt hinzufügen').fill('Sackerl mitnehmen');
+  await p.keyboard.press('Enter');
+  await p.locator('.re').getByText('Sackerl mitnehmen').waitFor();
+  await p.locator('.re').getByText('Sackerl mitnehmen').click();
+  await p.getByRole('button', { name: 'Wichtig', exact: true }).click();
+  await p.getByLabel('Wiederholen').selectOption('woche');
+  await p.getByRole('button', { name: 'Donnerstag' }).click();
+  await p.getByLabel('Alle').fill('2');
+  await p.keyboard.press('Tab');
+  await p.getByLabel('Erinnern').selectOption(await p.getByLabel('Erinnern').locator('option', { hasText: /^Morgen/ }).getAttribute('value'));
+  await bis(async () => {
+    const a = await finde('Vollkornbrot kaufen');
+    return a && a.beschreibung === 'Beim Bäcker\nzwei Stück' && a.wichtig && a.schritte[0]?.erledigt && a.wiederholung?.abstand === 2 && a.wiederholung.tage.includes(4) && a.faellig && a.erinnerung;
+  });
+  await bild('todo-aufgabe');
+  await api(`/api/collections/todo_aufgaben/records/${brot.id}`, { beschreibung: 'Vom Handy' }, token.lukas, 'PATCH');
+  await p.waitForFunction(() => document.querySelector('[aria-label="Beschreibung"]').value === 'Vom Handy');
+  schritt('Aufgabe bearbeiten, Änderung vom Handy erscheint im offenen Eintrag');
+
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  await p.getByRole('navigation', { name: 'Ansichten' }).getByText('Listen').click();
+  await p.locator('.ziel', { hasText: 'Haushalt' }).waitFor();
+  await zeile('Vollkornbrot').dragTo(p.locator('.ziel', { hasText: 'Haushalt' }));
+  await bis(async () => (await finde('Vollkornbrot kaufen')).liste === haushalt.id);
+  await bild('todo-listen');
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await bis(async () => (await finde('Vollkornbrot kaufen')).liste === eigen.id);
+  schritt('Auf eine Liste ziehen und zurücknehmen');
+
+  await p.getByRole('button', { name: 'Neue Liste' }).click();
+  await p.getByLabel('Name der Liste').fill('Garten');
+  await p.getByLabel('Mit Juliane teilen').check();
+  await p.getByRole('button', { name: 'Anlegen' }).click();
+  await p.getByText('Liste einrichten').waitFor();
+  await p.getByLabel('Neue Aufgabe').fill('Rasen mähen');
+  await p.getByText('Juliane sieht sie auch').waitFor();
+  await p.keyboard.press('Enter');
+  await bis(async () => finde('Rasen mähen', 'juliane'));
+  await p.getByText('Liste einrichten').click();
+  await bild('todo-liste');
+  await p.getByRole('button', { name: 'Liste löschen' }).click();
+  await p.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await bis(async () => !(await finde('Rasen mähen', 'juliane')));
+  await p.locator('.li h2', { hasText: 'Haushalt' }).waitFor();
+  schritt('Liste anlegen, teilen und löschen');
+
+  await p.getByRole('navigation', { name: 'Ansichten' }).getByText('Geplant').click();
+  await zeile('Zahnarzt anrufen').waitFor();
+  await bild('todo-geplant');
+  await zeile('Zahnarzt anrufen').locator('.t').click();
+  await p.getByRole('button', { name: 'Aufgabe löschen' }).click();
+  await p.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await bis(async () => !(await finde('Zahnarzt anrufen')));
+  await p.locator('.re h1', { hasText: 'Listen' }).waitFor();
+  await p.keyboard.press('1');
+  await p.keyboard.press('n');
+  await p.locator('dialog input').fill('Kerzen besorgen');
+  await bild('neu');
+  await p.keyboard.press('Enter');
+  await zeile('Kerzen besorgen').waitFor();
+  await p.locator('dialog').waitFor({ state: 'detached' });
+  schritt('Geplant, Löschen mit Rückfrage, Neu mit der Taste N');
+
   await p.keyboard.press('1');
   await p.getByRole('button', { name: 'Einstellungen' }).click();
   await p.getByRole('button', { name: 'Dunkel' }).click();
@@ -153,7 +240,7 @@ try {
   await p.getByRole('button', { name: 'Nur Symbole' }).waitFor({ state: 'hidden' });
   await bild('schmal');
   await zeile('Paket holen').first().locator('.t').click();
-  await p.locator('.re h1').waitFor();
+  await p.getByLabel('Titel').waitFor();
   assert.equal(await p.locator('.li').isVisible(), false);
   await bild('schmal-eintrag');
   await p.goBack();
@@ -165,18 +252,23 @@ try {
   await zeile('Paket holen').first().getByRole('button', { name: /abhaken/ }).click();
   await p.getByText('Geht wieder, sobald').waitFor();
   await bild('offline');
+  await zeile('Paket holen').first().locator('.t').click();
+  await p.getByLabel('Beschreibung').fill('offline getippt');
+  await p.getByText('Noch nicht gespeichert').waitFor();
   await p.waitForFunction(() => navigator.serviceWorker.controller);
   web.closeAllConnections();
   await new Promise((r) => web.close(r));
   await p.reload();
   await zeile('Paket holen').first().waitFor();
   await p.locator('.off').waitFor({ timeout: 15000 });
+  assert.equal(await p.getByLabel('Beschreibung').inputValue(), 'offline getippt');
   schritt('Ohne Heimserver: letzter Stand zum Ansehen, auch nach Neuladen');
 
   await pbStarten();
   const web2 = await starten(18080, PB);
   await p.locator('.off').waitFor({ state: 'detached', timeout: 40000 });
-  schritt('Verbindung kommt von selbst wieder');
+  await bis(async () => (await lesen(paket.id)).beschreibung === 'offline getippt');
+  schritt('Verbindung kommt von selbst wieder, angefangener Text wird gespeichert');
 
   await p.getByRole('button', { name: 'Einstellungen' }).click();
   await p.getByRole('button', { name: 'Abmelden' }).click();

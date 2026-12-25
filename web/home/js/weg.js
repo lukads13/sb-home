@@ -1,9 +1,10 @@
-// Jede Ansicht hat eine Adresse: #/heute, #/heute/todo/<id>, #/einstellungen. So gehen die
-// Zurück-Taste, Lesezeichen und Links zwischen den Modulen.
+// Jede Ansicht hat eine Adresse: #/heute, #/todo.geplant, #/todo.liste.<id>, mit offenem Eintrag
+// #/heute/todo/<id>. So gehen die Zurück-Taste, Lesezeichen und Links zwischen den Modulen.
 
 export function lesen(hash = location.hash) {
-  const [seite = '', modul = '', id = ''] = hash.replace(/^#\/?/, '').split('/');
-  return { seite: seite || 'heute', eintrag: modul && id ? { modul, id } : null };
+  const [ganz = '', modul = '', id = ''] = hash.replace(/^#\/?/, '').split('/');
+  const [seite, sicht = '', teil = ''] = ganz.split('.');
+  return { ganz: ganz || 'heute', seite: seite || 'heute', sicht, teil, eintrag: modul && id ? { modul, id } : null };
 }
 
 export const adresse = (seite, eintrag) => `#/${seite}${eintrag ? `/${eintrag.modul}/${eintrag.id}` : ''}`;
@@ -29,12 +30,12 @@ export function gehe(seite) {
 /** Öffnet einen Eintrag. Ist schon einer offen, nimmt der neue dessen Platz ein: Zurück führt zur Liste. */
 export function oeffnen(modul, id) {
   const jetzt = lesen();
-  setzen(adresse(jetzt.seite, { modul, id }), !!jetzt.eintrag, jetzt.eintrag ? history.state : { ausListe: true });
+  setzen(adresse(jetzt.ganz, { modul, id }), !!jetzt.eintrag, jetzt.eintrag ? history.state : { ausListe: true });
 }
 
 export function schliessen() {
   const jetzt = lesen();
   if (!jetzt.eintrag) return;
   if (history.state?.ausListe) history.back();
-  else setzen(adresse(jetzt.seite), true, null);
+  else setzen(adresse(jetzt.ganz), true, null);
 }

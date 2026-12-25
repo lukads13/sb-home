@@ -34,6 +34,15 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .kopf h1{font-size:36px;letter-spacing:-.01em}
 .kopf small,.leise{color:var(--mut);font-size:15px}
 .kopf small{display:block;margin-top:2px}
+.stand{border-left:5px solid var(--c);background:var(--flat);border-radius:4px 14px 14px 4px;padding:7px 14px;max-width:46%;min-height:48px;line-height:1.3}
+.stand b,.stand small{display:block;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stand b{font-weight:600;font-size:15px}
+.stand small{font-size:14px}
+.reiter{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:2px 0 8px -12px}
+.reiter button{position:relative;min-height:46px;padding:0 12px;font-weight:600;color:var(--mut)}
+.reiter [aria-current]{color:var(--ink)}
+.reiter [aria-current]::after{content:"";position:absolute;inset:auto 11px 2px;height:6px;background:var(--c);-webkit-mask:var(--w) 0 0/16px 6px repeat-x;mask:var(--w) 0 0/16px 6px repeat-x;--w:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6'%3E%3Cpath d='M0 3q4-4 8 0t8 0' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")}
+.grau .reiter ::after{background:#2b2b2b}
 
 /* Laschen */
 .rand{width:176px;display:flex;flex-direction:column;padding-bottom:0}
@@ -55,6 +64,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .eng .rand .oben,.eng .rand .klapp{padding:0;margin-left:0}
 .eng .rand .oben button,.eng .rand .klapp{justify-content:center;padding:0}
 .eng .klapp svg{transform:rotate(180deg)}
+.neu{position:absolute;right:202px;bottom:30px;z-index:3;display:flex;align-items:center;gap:8px;height:54px;padding:0 22px 0 17px;border-radius:27px;background:var(--c);color:var(--auf);font-weight:700;box-shadow:0 6px 18px #0b122438}
+.eng .neu{right:84px}
 
 /* Zeilen */
 .z{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;min-height:52px;border-radius:12px;margin:0 -10px;padding:0 10px}
@@ -106,10 +117,52 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .an0 dt{color:var(--mut);padding:10px 0;border-top:1px solid var(--line)}
 .an0 dd{margin:0;padding:10px 0;border-top:1px solid var(--line);font-weight:500}
 .leer{color:var(--mut);padding:14px 0;max-width:44ch}
-.titelzeile{display:flex;gap:10px;align-items:center}
-.titelzeile h1{overflow-wrap:anywhere}
+.titelzeile{display:flex;gap:4px;align-items:center}
+.titelzeile .ok{flex:none}
+input,select,textarea{color:inherit}
+select,input[type=date],input[type=datetime-local],input[type=number],.zeilenfeld input{min-height:44px;max-width:100%;border:0;border-radius:12px;background:var(--flat);padding:0 12px;font-weight:500}
+select option,select optgroup{background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px;margin:0;flex:none;accent-color:var(--um)}
+.schalter{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.zeilenfeld{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;margin:8px 0}
+.zeilenfeld span{color:var(--mut)}
+.frei{display:block;flex:1;width:100%;border:0;background:none;resize:none;overflow:hidden;padding:8px 10px;margin:0 -10px;border-radius:12px;line-height:1.5}
+.frei:hover{background:var(--flat)}
+.frei:focus{background:var(--flat);outline:2px solid var(--ink);outline-offset:0}
+.frei.titel{font:600 31px/1.15 Gabarito,Figtree,sans-serif;margin:0}
+.frei.gross{min-height:110px}
+.an0 dd small,.an0 dd input[type=datetime-local]{display:block;margin-top:6px}
+.kurzwahl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.kurzwahl .kn{padding:0 13px}
+.kurzwahl [aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.regel{display:grid;gap:8px;margin-top:8px;justify-items:start}
+.regel input[type=number]{width:72px}
+.tage{display:flex;flex-wrap:wrap;gap:4px}
+.tage button{width:44px;height:44px;border-radius:50%;background:var(--flat);text-align:center;font-weight:600}
+.tage [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stern{font-size:24px;margin-left:auto}
+.stern[aria-pressed=true]{color:var(--ink)}
+.kn.gefahr{background:#a3123f;color:#fff;box-shadow:none}
+.grau .kn.gefahr{background:#000}
+.kasten{border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);padding:8px 16px;margin:14px 0}
+.klappe{margin:18px 0}
+.klappe summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--mut)}
+.klappe summary::before{content:"›";font-size:22px;line-height:1;transition:rotate .15s}
+.klappe[open] summary::before{rotate:90deg}
+.verweis{font:inherit;min-height:44px}
+.verweis:hover{text-decoration:underline}
+.neuwahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-2px 0 14px}
+.neuwahl select{max-width:180px}
+.neuwahl .kn{margin-left:auto}
+.ziel{display:flex;align-items:center;gap:14px;min-height:60px;border-radius:14px;padding:0 16px;margin-bottom:8px;background:var(--flat);width:100%}
+.ziel b{flex:1;font-weight:600}
+.ziel[aria-current]{background:var(--sel)}
+.ziel.drauf{box-shadow:inset 0 0 0 3px var(--todo)}
 
 /* Schichten */
+.blase{border:0;margin:11vh auto auto;width:min(640px,calc(100% - 28px));max-height:80%;overflow:auto;background:var(--bg);color:var(--ink);border-radius:24px;padding:20px 26px 24px;box-shadow:0 30px 70px #0b122466}
+.blase::backdrop{background:#120c2699}
+.blase h2{font-size:23px;color:var(--ink)}
 .off{background:#fbe3ab;color:#231a45;border-radius:12px;padding:9px 14px;margin:-8px 0 16px;font-weight:600;font-size:15px}
 .grau .off{background:#e6e6e6}
 .toast{position:absolute;z-index:10;left:50%;transform:translateX(-50%);bottom:26px;display:flex;align-items:center;gap:18px;background:#231a45;color:#fff;border-radius:16px;padding:6px 8px 6px 20px;min-height:52px;box-shadow:0 8px 24px #0b122455;max-width:calc(100% - 24px)}
@@ -141,7 +194,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .grau .fehler{color:#000}
 .mehrzeilig{white-space:pre-line;overflow-wrap:anywhere}
 .schritte{list-style:none;margin:8px 0;padding:0}
-.schritte li{padding:6px 0;border-top:1px solid var(--line)}
+.schritte li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line)}
+.schritte .rund{font-size:22px;color:var(--mut);text-align:center}
 .kn:disabled{opacity:.6;cursor:default}
 
 /* Schmales Fenster: ein Blatt, wie in der App */
@@ -159,7 +213,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   .lasche,.eng .lasche{margin-right:3px;padding:0;justify-content:center;position:relative}
   .lasche em,.eng .rand em{display:block;position:absolute;top:3px;right:2px;min-width:18px;font-size:12px;line-height:18px;padding:0 4px}
   .kopf h1{font-size:29px}
-  .re h1{font-size:27px}
+  .re h1,.frei.titel{font-size:27px}
+  .neu,.eng .neu{right:62px;bottom:16px;width:56px;height:56px;padding:0;justify-content:center;border-radius:50%}
+  .neu span{display:none}
+  .reiter{margin-inline:-8px}
+  .reiter button{padding:0 9px}
+  .zeilenfeld{grid-template-columns:86px minmax(0,1fr)}
   .an0{grid-template-columns:86px minmax(0,1fr)}
   .login form{padding:28px 24px;width:calc(100% - 26px);margin-right:26px}
 }
