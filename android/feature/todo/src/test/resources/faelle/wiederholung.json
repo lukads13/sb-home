@@ -1,0 +1,34 @@
+{
+  "hinweis": "Gemeinsame Testfälle für die App (WiederholungFaelleTest.kt) und die Web-App (web/home/test/wiederholung.test.mjs). Ändert sich eine Regel, hier zuerst.",
+  "naechster": [
+    { "name": "jeden Dienstag", "regel": { "art": "woche", "abstand": 1, "tage": [2], "modus": "plan" }, "faellig": "2026-12-15", "heute": "2026-12-15", "text": "Jeden Dienstag", "erwartet": "2026-12-22" },
+    { "name": "drei Wochen zu spät abgehakt", "regel": { "art": "woche", "abstand": 1, "tage": [2], "modus": "plan" }, "faellig": "2026-12-15", "heute": "2027-01-07", "text": "Jeden Dienstag", "erwartet": "2027-01-12" },
+    { "name": "zu früh abgehakt", "regel": { "art": "woche", "abstand": 1, "tage": [2], "modus": "plan" }, "faellig": "2026-12-22", "heute": "2026-12-20", "text": "Jeden Dienstag", "erwartet": "2026-12-29" },
+    { "name": "zwei Tage, gleiche Woche", "regel": { "art": "woche", "abstand": 2, "tage": [4, 1], "modus": "plan" }, "faellig": "2026-12-14", "heute": "2026-12-14", "text": "Alle 2 Wochen am Mo, Do", "erwartet": "2026-12-17" },
+    { "name": "zwei Tage, zwei Wochen weiter", "regel": { "art": "woche", "abstand": 2, "tage": [1, 4], "modus": "plan" }, "faellig": "2026-12-17", "heute": "2026-12-17", "text": "Alle 2 Wochen am Mo, Do", "erwartet": "2026-12-28" },
+    { "name": "Sonntag und Mittwoch", "regel": { "art": "woche", "abstand": 1, "tage": [7, 3], "modus": "plan" }, "faellig": "2026-12-20", "heute": "2026-12-20", "text": "Jede Woche am Mi, So", "erwartet": "2026-12-23" },
+    { "name": "Woche ohne Tage", "regel": { "art": "woche", "abstand": 1, "tage": [], "modus": "plan" }, "faellig": "2026-12-15", "heute": "2026-12-15", "text": "Wöchentlich", "erwartet": "2026-12-22" },
+    { "name": "Freitag zum Montag", "regel": { "art": "werktag", "abstand": 1, "modus": "plan" }, "faellig": "2026-12-18", "heute": "2026-12-18", "text": "Wochentags", "erwartet": "2026-12-21" },
+    { "name": "alle zwei Wochen, Mo bis Fr", "regel": { "art": "werktag", "abstand": 2, "modus": "plan" }, "faellig": "2026-12-18", "heute": "2026-12-18", "text": "Alle 2 Wochen, Mo bis Fr", "erwartet": "2026-12-28" },
+    { "name": "Monatsende im Februar", "regel": { "art": "monat", "abstand": 1, "modus": "plan", "monatstag": 31 }, "faellig": "2027-01-31", "heute": "2027-01-31", "text": "Monatlich am 31.", "erwartet": "2027-02-28" },
+    { "name": "nach dem Februar wieder der 31.", "regel": { "art": "monat", "abstand": 1, "modus": "plan", "monatstag": 31 }, "faellig": "2027-02-28", "heute": "2027-02-28", "text": "Monatlich am 31.", "erwartet": "2027-03-31" },
+    { "name": "alle drei Monate über das Jahr", "regel": { "art": "monat", "abstand": 3, "modus": "plan", "monatstag": 15 }, "faellig": "2026-11-15", "heute": "2026-11-20", "text": "Alle 3 Monate am 15.", "erwartet": "2027-02-15" },
+    { "name": "Schalttag", "regel": { "art": "jahr", "abstand": 1, "modus": "plan" }, "faellig": "2028-02-29", "heute": "2028-02-29", "text": "Jährlich", "erwartet": "2029-02-28" },
+    { "name": "täglich ohne Datum", "regel": { "art": "tag", "abstand": 1, "modus": "plan" }, "faellig": null, "heute": "2026-12-15", "text": "Täglich", "erwartet": "2026-12-16" },
+    { "name": "über die Zeitumstellung", "regel": { "art": "tag", "abstand": 1, "modus": "plan" }, "faellig": "2027-03-28", "heute": "2027-03-28", "text": "Täglich", "erwartet": "2027-03-29" },
+    { "name": "drei Tage ab Erledigen", "regel": { "art": "tag", "abstand": 3, "modus": "erledigen" }, "faellig": "2026-12-15", "heute": "2026-12-18", "text": "Alle 3 Tage nach dem Abhaken", "erwartet": "2026-12-21" },
+    { "name": "Woche ab Erledigen zählt ohne Wochentag", "regel": { "art": "woche", "abstand": 1, "tage": [2], "modus": "erledigen" }, "faellig": "2026-12-15", "heute": "2026-12-18", "text": "Wöchentlich nach dem Abhaken", "erwartet": "2026-12-25" },
+    { "name": "Monat ab Erledigen", "regel": { "art": "monat", "abstand": 1, "modus": "erledigen", "monatstag": 1 }, "faellig": "2026-12-01", "heute": "2027-01-30", "text": "Monatlich nach dem Abhaken", "erwartet": "2027-02-28" }
+  ],
+  "start": [
+    { "name": "heute passt", "regel": { "art": "woche", "abstand": 1, "tage": [2], "modus": "plan" }, "heute": "2026-12-15", "erwartet": "2026-12-15" },
+    { "name": "nächster gewählter Tag", "regel": { "art": "woche", "abstand": 1, "tage": [1, 4], "modus": "plan" }, "heute": "2026-12-15", "erwartet": "2026-12-17" },
+    { "name": "Samstag zum Montag", "regel": { "art": "werktag", "abstand": 1, "modus": "plan" }, "heute": "2026-12-19", "erwartet": "2026-12-21" },
+    { "name": "monatlich beginnt heute", "regel": { "art": "monat", "abstand": 1, "modus": "plan" }, "heute": "2026-12-19", "erwartet": "2026-12-19" }
+  ],
+  "ungueltig": [
+    { "art": "stunde", "abstand": 1 },
+    { "abstand": 1 },
+    {}
+  ]
+}
