@@ -36,7 +36,7 @@ fun <T> Reiter(eintraege: List<T>, gewaehlt: T, farbe: Color, text: (T) -> Strin
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(text(e), style = MaterialTheme.typography.titleMedium, color = if (an) Farben.Tinte else Farben.TextLeise, maxLines = 1)
-                    if (an) Box(Modifier.matchParentSize().padding(bottom = 3.dp), contentAlignment = Alignment.BottomCenter) { Welle(farbe) }
+                    if (an) Box(Modifier.matchParentSize().padding(bottom = 3.dp), contentAlignment = Alignment.BottomCenter) { Welle(Farben.strich(farbe)) }
                 }
             }
         }

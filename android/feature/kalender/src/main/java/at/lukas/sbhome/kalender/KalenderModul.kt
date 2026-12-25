@@ -45,8 +45,8 @@ object KalenderModul : SbModul {
     override val titel = "Kalender"
     override val beschreibung = "Termine aus dem Google Kalender"
     override val symbol = Symbole.Kalender
-    override val farbe = Farben.Kalender
-    override val flaeche = Farben.KalenderHell
+    override val farbe get() = Farben.Kalender
+    override val flaeche get() = Farben.KalenderHell
     override val hatEinstellungen = true
 
     /** Termine, die heute noch kommen oder laufen. */

@@ -144,7 +144,7 @@ class SchnellnotizActivity : ComponentActivity() {
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .background(Farben.Weiss)
+                    .background(Farben.Blatt)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
                     .imePadding()
@@ -173,7 +173,7 @@ class SchnellnotizActivity : ComponentActivity() {
                     TextButton(onClick = ::imEditor, enabled = !leer) { Text("Editor", color = if (leer) Farben.TextLeise else Farben.Tinte) }
                     Box(Modifier.weight(1f))
                     OutlinedButton(onClick = { speichern(merker = true) }, enabled = !leer) { Text("Merker, ${NotizLogik.MERKER_TAGE} Tage") }
-                    Button(onClick = { speichern(merker = false) }, colors = ButtonDefaults.buttonColors(containerColor = NotizModul.flaeche, contentColor = Farben.Tinte)) { Text("Fertig") }
+                    Button(onClick = { speichern(merker = false) }, colors = ButtonDefaults.buttonColors(containerColor = NotizModul.flaeche, contentColor = Farben.AufFarbe)) { Text("Fertig") }
                 }
             }
         }

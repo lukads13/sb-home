@@ -428,6 +428,10 @@ object LeseLogik {
         return listOfNotNull(lesedauer(info.woerter), fortschrittText(info.fortschritt)).joinToString(", ").ifEmpty { null }
     }
 
+    /** Kopf der Leseansicht, z. B. „noch 4 Min.“. */
+    fun restText(woerter: Int, anteil: Float): String =
+        if (anteil >= 0.98f) "Fertig" else "noch ${maxOf(1, ((woerter * (1 - anteil)).toInt() + WOERTER_PRO_MINUTE / 2) / WOERTER_PRO_MINUTE)} Min."
+
     // ---------- Mehrfachauswahl ----------
 
     /** Tippen auf einen Eintrag in der Auswahl: an oder ab. */

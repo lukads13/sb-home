@@ -77,7 +77,7 @@ private fun AnpassenZeile(m: SbModul, a: Anordnung, aendern: (ModulAuswahl) -> U
         Box(
             Modifier.size(40.dp).clip(RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp)).background(if (an) m.flaeche else Farben.Nebel),
             contentAlignment = Alignment.Center,
-        ) { Icon(m.symbol, contentDescription = null, tint = if (an) Farben.Tinte else Farben.TextLeise, modifier = Modifier.size(23.dp)) }
+        ) { Icon(m.symbol, contentDescription = null, tint = if (an) Farben.AufFarbe else Farben.TextLeise, modifier = Modifier.size(23.dp)) }
         Text(
             m.titel,
             style = MaterialTheme.typography.titleMedium,

@@ -60,7 +60,7 @@ class TeilenActivity : ComponentActivity() {
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                            .background(Farben.Weiss)
+                            .background(Farben.Blatt)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                             .navigationBarsPadding()
                             .padding(20.dp),

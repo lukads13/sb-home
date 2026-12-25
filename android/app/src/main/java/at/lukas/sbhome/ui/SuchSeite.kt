@@ -80,7 +80,7 @@ fun SuchSeite(
         frage = text.trim()
     }
     val gruppen = ueberallSuchen(module, frage)
-    Column(Modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
+    Column(Modifier.fillMaxSize().background(Farben.Blatt).imePadding()) {
         SuchKopf(text, "In allen Modulen", schreiben, zurueck)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             val anzahl = gruppen.sumOf { it.treffer.size }
@@ -105,7 +105,7 @@ fun SuchSeite(
                 Text("Auch in Erledigtem und im Archiv", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(horizontal = 20.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     mehr.forEach { m ->
-                        Button(onClick = { genauer(m) }, colors = ButtonDefaults.buttonColors(containerColor = m.flaeche, contentColor = Farben.Tinte), modifier = Modifier.heightIn(min = 48.dp)) { Text(m.titel) }
+                        Button(onClick = { genauer(m) }, colors = ButtonDefaults.buttonColors(containerColor = m.flaeche, contentColor = Farben.AufFarbe), modifier = Modifier.heightIn(min = 48.dp)) { Text(m.titel) }
                     }
                 }
             }
@@ -138,7 +138,7 @@ internal fun Gruppe(g: Fundgruppe, oeffne: (String, String) -> Unit, weg: ((Such
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(g.modul.flaeche), contentAlignment = Alignment.Center) {
-                        Icon(g.modul.symbol, contentDescription = null, tint = Farben.Tinte, modifier = Modifier.size(18.dp))
+                        Icon(g.modul.symbol, contentDescription = null, tint = Farben.AufFarbe, modifier = Modifier.size(18.dp))
                     }
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(t.titel, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte, maxLines = 2, overflow = TextOverflow.Ellipsis)

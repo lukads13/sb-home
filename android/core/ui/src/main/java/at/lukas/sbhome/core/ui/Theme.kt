@@ -1,10 +1,15 @@
 package at.lukas.sbhome.core.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -12,42 +17,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import at.lukas.sbhome.core.ui.R
-
-/**
- * Farben des Konzepts Heft (docs/DESIGN.md). Feste Farben statt Material You, damit beide Handys gleich
- * aussehen. Jede Modulfarbe gibt es zweimal: hell als Fläche (Lasche, Knopf, Welle), darauf immer [Tinte];
- * und dunkel für Schrift und Symbole auf dem weißen Blatt.
- */
-object Farben {
-    /** Der Umschlag hinter dem Blatt, darauf [Weiss]. */
-    val Umschlag = Color(0xFF4C2F94)
-    val Tinte = Color(0xFF231A45)
-    val Weiss = Color(0xFFFFFFFF)
-    val TextLeise = Color(0xFF5F5880)
-    /** Leise Schrift auf [Tinte], z. B. in einem Hinweis unten. */
-    val TinteGedaempft = Color(0xFFC9C0E6)
-    /** Ruhige Fläche auf dem Blatt. */
-    val Nebel = Color(0xFFF4F0FB)
-    val Linie = Color(0xFFE3DCF1)
-    val Auswahl = Color(0xFFE4DAF7)
-    val Verbunden = Color(0xFF4FDCC4)
-    val Warnung = Color(0xFFF7C65B)
-
-    // Modulfarben: Schrift und Symbole auf dem Blatt
-    val Todo = Color(0xFF7A5200)
-    val Kalender = Color(0xFFB23C0A)
-    val Notizen = Color(0xFF0B6B5E)
-    val Leseliste = Color(0xFF6D3FB3)
-    val Fotos = Color(0xFFB3265F)
-
-    // Modulfarben: Flächen, darauf Tinte
-    val TodoHell = Color(0xFFF7C65B)
-    val KalenderHell = Color(0xFFF59E6B)
-    val NotizenHell = Color(0xFF4FDCC4)
-    val LeselisteHell = Color(0xFFB98CF2)
-    val FotosHell = Color(0xFFF592B5)
-}
 
 @OptIn(ExperimentalTextApi::class)
 private fun familie(datei: Int, vararg gewichte: Int) = FontFamily(
@@ -82,28 +51,44 @@ private val schrift = Typography().let { t ->
     )
 }
 
+/** Rahmen für alles, was die App zeigt. Wartet, bis das gewählte Aussehen geladen ist, damit nichts aufblitzt. */
 @Composable
 fun SbHomeTheme(inhalt: @Composable () -> Unit) {
+    if (!Aussehen.geladen) return
+    Leistensymbole(hell = Farben.dunkel)
     MaterialTheme(
-        colorScheme = lightColorScheme(
+        colorScheme = (if (Farben.dunkel) darkColorScheme() else lightColorScheme()).copy(
             primary = Farben.Tinte,
-            onPrimary = Farben.Weiss,
+            onPrimary = Farben.Blatt,
             secondary = Farben.Umschlag,
-            background = Farben.Weiss,
+            background = Farben.Blatt,
             onBackground = Farben.Tinte,
-            surface = Farben.Weiss,
+            surface = Farben.Blatt,
             onSurface = Farben.Tinte,
             onSurfaceVariant = Farben.TextLeise,
+            error = Farben.Fehler,
+            onError = Farben.Blatt,
             secondaryContainer = Farben.Auswahl,
             onSecondaryContainer = Farben.Tinte,
             outlineVariant = Farben.Linie,
+            outline = Farben.TextLeise,
             surfaceVariant = Farben.Nebel,
-            surfaceContainerLow = Farben.Weiss,
-            surfaceContainer = Farben.Weiss,
-            surfaceContainerHigh = Farben.Weiss,
+            surfaceContainerLow = Farben.Blatt,
+            surfaceContainer = Farben.Blatt,
+            surfaceContainerHigh = Farben.Blatt,
             surfaceContainerHighest = Farben.Nebel,
         ),
         typography = schrift,
         content = inhalt,
     )
+}
+
+/** Die Symbole von Android ganz unten, passend zum Blatt darunter. */
+@Composable
+private fun Leistensymbole(hell: Boolean) {
+    val ansicht = LocalView.current
+    SideEffect {
+        val fenster = generateSequence(ansicht.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        if (fenster != null) WindowCompat.getInsetsController(fenster, ansicht).isAppearanceLightNavigationBars = !hell
+    }
 }

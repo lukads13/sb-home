@@ -33,8 +33,8 @@ object NotizModul : SbModul {
     override val titel = "Notizen"
     override val beschreibung = "Notizen zum Aufheben und Nachschlagen, auch ohne Netz"
     override val symbol = Zettel
-    override val farbe = Farben.Notizen
-    override val flaeche = Farben.NotizenHell
+    override val farbe get() = Farben.Notizen
+    override val flaeche get() = Farben.NotizenHell
 
     /** Sprungziel: `notiz/<id>`. */
     @Composable

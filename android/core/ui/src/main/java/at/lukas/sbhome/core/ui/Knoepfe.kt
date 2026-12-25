@@ -31,7 +31,7 @@ fun BoxScope.NeuKnopf(was: String, flaeche: Color, neu: () -> Unit) {
         onClick = neu,
         shape = CircleShape,
         containerColor = flaeche,
-        contentColor = Farben.Tinte,
+        contentColor = Farben.AufFarbe,
         modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).size(60.dp),
     ) { Icon(Symbole.Plus, contentDescription = was, modifier = Modifier.size(28.dp)) }
 }
@@ -44,9 +44,9 @@ fun Wahl(text: String, an: Boolean, flaeche: Color, modifier: Modifier = Modifie
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (an) flaeche else Farben.Weiss)
+            Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (an) flaeche else Farben.Blatt)
                 .then(if (an) Modifier else Modifier.border(1.5.dp, Farben.Linie, CircleShape)).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(text, style = MaterialTheme.typography.labelLarge, color = Farben.Tinte, maxLines = 1) }
+        ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (an) Farben.AufFarbe else Farben.Tinte, maxLines = 1) }
     }
 }

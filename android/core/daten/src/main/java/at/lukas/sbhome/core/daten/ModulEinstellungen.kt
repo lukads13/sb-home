@@ -63,6 +63,19 @@ class ModulEinstellungen(private val context: Context) {
         context.sbhomeEinstellungen.edit { it[stickerSchluessel(profil)] = an }
     }
 
+    /** Theme und Umschlag des Profils als Name; null = noch nichts gewählt. Was sie bedeuten, weiß core:ui. */
+    fun aussehen(profil: Profil): Flow<Pair<String?, String?>> =
+        context.sbhomeEinstellungen.data.map { it[themaSchluessel(profil)] to it[umschlagSchluessel(profil)] }
+
+    suspend fun aussehenSetzen(profil: Profil, thema: String, umschlag: String) {
+        context.sbhomeEinstellungen.edit {
+            it[themaSchluessel(profil)] = thema
+            it[umschlagSchluessel(profil)] = umschlag
+        }
+    }
+
+    private fun themaSchluessel(p: Profil) = stringPreferencesKey("thema_${p.name}")
+    private fun umschlagSchluessel(p: Profil) = stringPreferencesKey("umschlag_${p.name}")
     private fun stickerSchluessel(p: Profil) = booleanPreferencesKey("sticker_${p.name}")
 
     /** Heißt noch nach der früheren unteren Leiste, damit alte Einstellungen gelten. */

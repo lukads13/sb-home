@@ -82,7 +82,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             else -> vm.listeOeffnen(null)
         }
     }
-    Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt).imePadding()) {
         when {
             !a.kontoGeprueft -> Kopf("To-do")
             !a.angemeldet -> {
@@ -357,8 +357,8 @@ internal fun ErledigtLeiste(a: Aufgabe, rueckgaengig: () -> Unit, weg: () -> Uni
         delay(5000)
         weg()
     }
-    Row(Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("„${a.titel}“ erledigt", color = Farben.Weiss, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().background(Farben.Leiste).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("„${a.titel}“ erledigt", color = Farben.AufDunkel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.TodoHell) }
     }
 }

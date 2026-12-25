@@ -54,7 +54,7 @@ internal fun NotizZeile(n: Notiz, jetzt: Instant, unter: String?, oeffnen: () ->
     val vorschau = remember(n, fund) { fund ?: NotizLogik.vorschau(n) }
     val haken = remember(n) { NotizLogik.hakenStand(n.text) }
     Column(
-        Modifier.fillMaxWidth().background(Farben.Weiss)
+        Modifier.fillMaxWidth().background(Farben.Blatt)
             .combinedClickable(onClick = oeffnen, onClickLabel = "Öffnen", onLongClick = lang, onLongClickLabel = "Aktionen"),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -100,7 +100,7 @@ internal fun WischZeile(text: String, gewischt: () -> Unit, modifier: Modifier =
         val breite = constraints.maxWidth.toFloat()
         Box(Modifier.matchParentSize().background(NotizModul.farbe).padding(horizontal = 20.dp)) {
             Text(
-                text, color = Farben.Weiss, style = MaterialTheme.typography.titleMedium,
+                text, color = Farben.Blatt, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.align(if (versatz.value >= 0) Alignment.CenterStart else Alignment.CenterEnd),
             )
         }

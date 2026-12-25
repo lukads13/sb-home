@@ -62,7 +62,7 @@ internal fun ColumnScope.SuchSeite(z: TodoZustand, vm: TodoViewModel) {
             selected = z.ansicht.sucheMitErledigten,
             onClick = vm::sucheErledigteUmschalten,
             label = { Text("Erledigte zeigen") },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Tinte, selectedLabelColor = Farben.Weiss),
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Tinte, selectedLabelColor = Farben.Blatt),
         )
     }
     HorizontalDivider(color = Farben.Linie)

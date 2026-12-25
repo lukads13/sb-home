@@ -62,7 +62,7 @@ fun MicrosoftSeite(modifier: Modifier, vm: MicrosoftViewModel, zurueck: () -> Un
     val z by vm.zustand.collectAsStateWithLifecycle()
     val heute = LocalDate.now()
     val faellig = MicrosoftLogik.faellig(z.aufgaben, heute)
-    Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt).imePadding()) {
         TodoKopf(z, faellig.size, zurueck, vm::laden, vm::abmelden)
         if (z.laedt) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Farben.Todo)
         z.fehler?.let { Hinweis(it) }
@@ -86,8 +86,8 @@ private fun TodoKopf(z: MicrosoftZustand, faellig: Int, zurueck: () -> Unit, lad
     } else null
     Kopf("To-do", unter, zurueck) {
         if (z.angemeldet) {
-            TextButton(onClick = laden) { Text("Aktualisieren", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
-            TextButton(onClick = abmelden) { Text("Abmelden", color = Farben.TinteGedaempft, style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = laden) { Text("Aktualisieren", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = abmelden) { Text("Abmelden", color = Farben.TextLeise, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -97,7 +97,7 @@ private fun Hinweis(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        color = Farben.Tinte,
+        color = Farben.AufFarbe,
         modifier = Modifier.fillMaxWidth().background(Farben.Warnung).padding(horizontal = 20.dp, vertical = 10.dp),
     )
 }
@@ -182,7 +182,7 @@ private fun Chip(text: String, gewaehlt: Boolean, klick: () -> Unit) {
         selected = gewaehlt,
         onClick = klick,
         label = { Text(text, maxLines = 1) },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Todo, selectedLabelColor = Farben.Weiss),
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Todo, selectedLabelColor = Farben.Blatt),
     )
 }
 
@@ -224,10 +224,10 @@ private fun ErledigtLeiste(a: MsAufgabe, rueckgaengig: () -> Unit, weg: () -> Un
         weg()
     }
     Row(
-        Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 20.dp, end = 8.dp),
+        Modifier.fillMaxWidth().background(Farben.Leiste).padding(start = 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("„${a.titel}“ erledigt", color = Farben.Weiss, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("„${a.titel}“ erledigt", color = Farben.AufDunkel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.TodoHell) }
     }
 }

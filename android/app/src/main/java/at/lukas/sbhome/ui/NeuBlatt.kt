@@ -84,7 +84,7 @@ fun NeuBlatt(
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = schliessen, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, label = { Text("Neu") }, maxLines = 4,
@@ -109,7 +109,7 @@ fun NeuBlatt(
                     zuletzt?.takeIf { text.isBlank() }?.let { "„$it“ ist gespeichert." }.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                Button(onClick = los, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte, contentColor = Farben.Weiss)) {
+                Button(onClick = los, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte, contentColor = Farben.Blatt)) {
                     Text(if (text.isBlank()) "Fertig" else art.knopf)
                 }
             }

@@ -47,7 +47,7 @@ internal fun TerminSeite(
 ) {
     val d by vm.details.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    Column(modifier.fillMaxSize().background(Farben.Weiss)) {
+    Column(modifier.fillMaxSize().background(Farben.Blatt)) {
         val det = d
         Kopf(
             "Termin",

@@ -24,6 +24,8 @@ import at.lukas.sbhome.core.ui.LocalModulOeffnen
 import androidx.compose.runtime.remember
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.SbHomeTheme
+import at.lukas.sbhome.core.ui.ThemaWahl
+import at.lukas.sbhome.core.ui.UmschlagWahl
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.core.ui.Kopf
 import androidx.activity.compose.BackHandler
@@ -61,6 +63,7 @@ import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.LocalAnmelden
+import at.lukas.sbhome.core.ui.LocalGanzeBreite
 import at.lukas.sbhome.core.ui.LocalSticker
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
@@ -84,9 +87,6 @@ private const val EINSTELLUNGEN = "einstellungen"
 private const val ANPASSEN = "anpassen"
 private const val KALENDER = "kalender"
 private const val ANMELDEN = "anmelden"
-
-/** Fläche der Lasche „Heute“, solange ein Modul offen ist: das Weiß des Blatts, abgedunkelt. */
-private val HeuteFlaeche = Color(0xFFE0E0E0)
 
 /** Wurzel der App: das Heft mit einem Blatt für Heute und jedes Modul, erreichbar über die Laschen rechts. */
 @Composable
@@ -122,6 +122,8 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     var modulEinstellungen by rememberSaveable { mutableStateOf(false) }
     var laschenOffen by rememberSaveable { mutableStateOf(true) }
     val modul = module.firstOrNull { it.id == bereich }
+    var ganzeBreite by remember { mutableStateOf(false) }
+    val setzeBreite: (Boolean) -> Unit = remember { { ganzeBreite = it } }
     var suchtext by rememberSaveable { mutableStateOf("") }
     var offeneSammlung by rememberSaveable { mutableStateOf<String?>(null) }
     var neuOffen by rememberSaveable { mutableStateOf(false) }
@@ -193,6 +195,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                 setzen = { m, e, an -> scope.launch { pinnwand.setzen(m, e, an) } },
             ),
             LocalSticker provides sticker,
+            LocalGanzeBreite provides setzeBreite,
             LocalAnmelden provides { seite = ANMELDEN },
             LocalModulOeffnen provides { id, stelle -> if (module.any { it.id == id }) oeffnen(id, stelle) },
         ) {
@@ -200,7 +203,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             // Ausgeblendete Module zeigen keine Karten.
             val karten = laschen.flatMap { key(it.id) { it.heuteKarten() } }
             HeftRahmen(
-                laschen = listOf(Lasche(HEUTE, "Heute", Symbole.Sonne, HeuteFlaeche), Lasche(PINNWAND_BLATT, "Pinnwand", Symbole.Pin, HeuteFlaeche)) +
+                laschen = listOf(Lasche(HEUTE, "Heute", Symbole.Sonne, Farben.LascheAllgemein), Lasche(PINNWAND_BLATT, "Pinnwand", Symbole.Pin, Farben.LascheAllgemein)) +
                     laschen.map { key(it.id) { Lasche(it.id, it.titel, it.symbol, it.flaeche, it.laschenZahl()) } },
                 allgemein = 2,
                 aktiv = bereich,
@@ -210,6 +213,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                 // Im Modul dessen Einstellungen, sonst die der App.
                 einstellungen = { if (seite == null && modul?.hatEinstellungen == true) modulEinstellungen = true else seite = seite ?: EINSTELLUNGEN },
                 suche = if (bereich == SUCHE && seite == null) null else ({ suchtext = ""; oeffnen(SUCHE, null) }),
+                ganz = ganzeBreite,
             ) {
                 Box(Modifier.fillMaxSize()) {
                     BackHandler(enabled = seite != null, onBack = schliessen)
@@ -229,7 +233,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                             fertig = schliessen,
                         )
                         seite == EINSTELLUNGEN -> EinstellungenSeite(
-                            Modifier, updates, profil, wartend, profile::waehlen, stand, profile::abmelden, sticker, profile::stickerSetzen,
+                            Modifier, updates, profil, wartend, profile::waehlen, stand, profile::abmelden, sticker, profile::stickerSetzen, profile::aussehen,
                             anordnen = { seite = ANPASSEN }, zurueck = schliessen,
                         )
                         modul != null && modulEinstellungen -> modul.Einstellungen(Modifier) { modulEinstellungen = false }
@@ -337,10 +341,10 @@ private class Ruecknahme(val text: String, val zurueck: () -> Unit)
 private fun RueckgaengigLeiste(r: Ruecknahme, modifier: Modifier, weg: () -> Unit) {
     LaunchedEffect(r) { delay(6000); weg() }
     Row(
-        modifier.padding(start = 12.dp, end = 88.dp, bottom = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Farben.Tinte).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+        modifier.padding(start = 12.dp, end = 88.dp, bottom = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Farben.Leiste).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(r.text, color = Farben.Weiss, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(r.text, color = Farben.AufDunkel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         TextButton(onClick = { r.zurueck(); weg() }) { Text("Rückgängig", color = Farben.TodoHell) }
     }
 }
@@ -357,6 +361,7 @@ private fun EinstellungenSeite(
     abmelden: () -> Unit,
     sticker: Boolean,
     stickerSetzen: (Boolean) -> Unit,
+    aussehen: (ThemaWahl, UmschlagWahl) -> Unit,
     anordnen: () -> Unit,
     zurueck: () -> Unit,
 ) {
@@ -376,6 +381,7 @@ private fun EinstellungenSeite(
                 Icon(Symbole.Zurueck, contentDescription = null, tint = Farben.TextLeise, modifier = Modifier.rotate(180f))
             }
             HorizontalDivider(color = Farben.Linie)
+            AussehenBereich(profil, aussehen)
             Row(
                 Modifier.fillMaxWidth().toggleable(sticker, role = Role.Switch, onValueChange = stickerSetzen).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,

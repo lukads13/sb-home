@@ -115,7 +115,7 @@ fun KalenderHeuteTag(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = view
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SonneMitGesicht()
             Text("jetzt ${KalenderRaster.uhrzeit(z.jetzt)}", style = MaterialTheme.typography.titleMedium, fontFamily = Gabarito, color = Farben.Tinte)
-            Welle(Farben.TodoHell, Modifier.weight(1f))
+            Welle(Farben.strich(Farben.TodoHell), Modifier.weight(1f))
         }
         blatt.kommt.forEach { TagesZeile(it, z.jetzt, termin) }
         when {
@@ -207,7 +207,7 @@ private fun WochenSchnellansicht(
     schliessen: () -> Unit,
 ) {
     val tage = z.wochenTage
-    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Weiss) {
+    ModalBottomSheet(onDismissRequest = schliessen, containerColor = Farben.Blatt) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -252,7 +252,7 @@ private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, todos: List<ZeitE
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            val farbe = when { d == heute -> Farben.Weiss; d < heute -> Farben.TextLeise; else -> Farben.Tinte }
+            val farbe = when { d == heute -> Farben.Blatt; d < heute -> Farben.TextLeise; else -> Farben.Tinte }
             Text(KalenderRaster.wochentagKurz(d), color = farbe, style = MaterialTheme.typography.labelMedium)
             Text("${d.dayOfMonth}", color = farbe, fontWeight = FontWeight(800), fontSize = 17.sp, lineHeight = 18.sp)
         }
@@ -275,8 +275,8 @@ private fun WochenZeile(d: LocalDate, z: HeuteKalenderZustand, todos: List<ZeitE
                     val b = KalenderLogik.anteilAm(d, t.ende).coerceAtLeast(a + 0.015f).coerceAtMost(1f)
                     Box(Modifier.offset(x = breite * a, y = 3.dp).width(breite * (b - a)).height(16.dp).clip(RoundedCornerShape(4.dp)).background(t.grund()))
                 }
-                Box(Modifier.offset(x = breite / 3).width(1.dp).fillMaxHeight().background(Farben.Weiss))
-                Box(Modifier.offset(x = breite * 2 / 3).width(1.dp).fillMaxHeight().background(Farben.Weiss))
+                Box(Modifier.offset(x = breite / 3).width(1.dp).fillMaxHeight().background(Farben.Blatt))
+                Box(Modifier.offset(x = breite * 2 / 3).width(1.dp).fillMaxHeight().background(Farben.Blatt))
             }
             Text(info, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

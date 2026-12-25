@@ -215,6 +215,14 @@ class LeseLogikTest {
     }
 
     @Test
+    fun restBeimLesen() {
+        assertEquals("noch 8 Min.", LeseLogik.restText(1600, 0f))
+        assertEquals("noch 4 Min.", LeseLogik.restText(1600, 0.5f))
+        assertEquals("noch 1 Min.", LeseLogik.restText(1600, 0.95f))
+        assertEquals("Fertig", LeseLogik.restText(1600, 1f))
+    }
+
+    @Test
     fun lesedauerUndFortschritt() {
         assertEquals(5, LeseLogik.woerter(listOf(Absatz("text", "Ein  Satz mit"), Absatz("punkt", " vier\nWörtern"))))
         assertEquals(null, LeseLogik.lesedauer(0))

@@ -96,7 +96,7 @@ fun PinnwandSeite(
 ) {
     val zaehler = WandLogik.zaehler(zettel, { it.was.tag }, heute)
     val uebrige = zettel.filter { it.was.tag == null }
-    Column(Modifier.fillMaxSize().background(Farben.Weiss).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(Farben.Blatt).verticalScroll(rememberScrollState())) {
         Kopf("Pinnwand", unter = "Was länger gilt als heute")
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 10.dp, bottom = NeuKnopfPlatz), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             zaehler.forEach { z -> key(z.modul.id, z.was.eintrag) { Zaehler(z, ChronoUnit.DAYS.between(heute, z.was.tag), oeffne, abnehmen) } }
@@ -130,7 +130,7 @@ private fun Papier(farbe: Color, modifier: Modifier = Modifier, inhalt: @Composa
     Box(Modifier.fillMaxWidth()) {
         Box(modifier.fillMaxWidth().clip(ZettelForm).background(farbe)) { inhalt() }
         // Der Pin
-        Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(16.dp).border(3.dp, Farben.Weiss, CircleShape).padding(2.dp).background(Farben.Tinte, CircleShape))
+        Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(16.dp).border(3.dp, Farben.AufDunkel, CircleShape).padding(2.dp).background(Farben.AufFarbe, CircleShape))
     }
 }
 
@@ -150,7 +150,7 @@ private fun Haengend(farbe: Color, oeffnen: () -> Unit, abnehmen: (() -> Unit)?,
                 onLongClickLabel = "Von der Pinnwand nehmen".takeIf { abnehmen != null }, onLongClick = abnehmen?.let { { menue = true } },
             ),
         ) { inhalt() }
-        DropdownMenu(expanded = menue, onDismissRequest = { menue = false }, containerColor = Farben.Weiss) {
+        DropdownMenu(expanded = menue, onDismissRequest = { menue = false }, containerColor = Farben.Blatt) {
             DropdownMenuItem(text = { Text("Von der Pinnwand nehmen", color = Farben.Tinte) }, onClick = { menue = false; abnehmen?.invoke() })
         }
     }
@@ -159,10 +159,10 @@ private fun Haengend(farbe: Color, oeffnen: () -> Unit, abnehmen: (() -> Unit)?,
 @Composable
 private fun Zaehler(z: AnDerWand<PinnZettel>, tage: Long, oeffne: (String, String) -> Unit, abnehmen: (String, String) -> Unit) = Angeheftet(z, oeffne, abnehmen) {
     Row(Modifier.heightIn(min = 76.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (tage == 0L) "!" else "$tage", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 46.sp, lineHeight = 50.sp), color = Farben.Tinte, modifier = Modifier.widthIn(min = 40.dp))
+        Text(if (tage == 0L) "!" else "$tage", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 46.sp, lineHeight = 50.sp), color = Farben.AufFarbe, modifier = Modifier.widthIn(min = 40.dp))
         Column(Modifier.padding(start = 16.dp)) {
-            Text(WandLogik.tageText(tage), style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte)
-            Text(z.was.titel, style = MaterialTheme.typography.titleLarge, color = Farben.Tinte, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(WandLogik.tageText(tage), style = MaterialTheme.typography.bodyMedium, color = Farben.AufFarbe)
+            Text(z.was.titel, style = MaterialTheme.typography.titleLarge, color = Farben.AufFarbe, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -171,11 +171,11 @@ private fun Zaehler(z: AnDerWand<PinnZettel>, tage: Long, oeffne: (String, Strin
 private fun Zettel(z: AnDerWand<PinnZettel>, oeffne: (String, String) -> Unit, abnehmen: (String, String) -> Unit) = Angeheftet(z, oeffne, abnehmen) {
     Column(Modifier.heightIn(min = 64.dp).padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(z.modul.symbol, contentDescription = z.modul.titel, tint = Farben.Tinte, modifier = Modifier.size(16.dp))
-            if (z.was.geteilt) Text("geteilt", style = MaterialTheme.typography.bodySmall, color = Farben.Tinte, modifier = Modifier.padding(start = 6.dp))
+            Icon(z.modul.symbol, contentDescription = z.modul.titel, tint = Farben.AufFarbe, modifier = Modifier.size(16.dp))
+            if (z.was.geteilt) Text("geteilt", style = MaterialTheme.typography.bodySmall, color = Farben.AufFarbe, modifier = Modifier.padding(start = 6.dp))
         }
-        Text(z.was.titel, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (z.was.text.isNotBlank()) Text(z.was.text, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        Text(z.was.titel, style = MaterialTheme.typography.titleMedium, color = Farben.AufFarbe, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (z.was.text.isNotBlank()) Text(z.was.text, style = MaterialTheme.typography.bodyMedium, color = Farben.AufFarbe, maxLines = 5, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -186,15 +186,15 @@ private fun SammelZettel(s: Sammlung, gruppen: List<Fundgruppe>, oeffnen: () -> 
         Column(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 gruppen.forEach { Box(Modifier.size(12.dp).background(it.modul.flaeche, CircleShape)) }
-                if (s.geteilt) Text("geteilt", style = MaterialTheme.typography.bodySmall, color = Farben.Tinte)
+                if (s.geteilt) Text("geteilt", style = MaterialTheme.typography.bodySmall, color = Farben.AufFarbe)
             }
-            Text(s.name, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(s.name, style = MaterialTheme.typography.titleMedium, color = Farben.AufFarbe, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(sammlungStand(gruppen), style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise)
             // Reihum aus jedem Modul das Beste
             gruppen.flatMap { g -> g.treffer.withIndex().map { (i, t) -> Triple(i, g.modul, t) } }.sortedBy { it.first }.take(3).forEach { (_, m, t) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(m.symbol, contentDescription = m.titel, tint = Farben.Tinte, modifier = Modifier.size(14.dp))
-                    Text(t.titel, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                    Icon(m.symbol, contentDescription = m.titel, tint = Farben.AufFarbe, modifier = Modifier.size(14.dp))
+                    Text(t.titel, style = MaterialTheme.typography.bodyMedium, color = Farben.AufFarbe, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
@@ -209,8 +209,8 @@ private fun Karte(k: AnDerWand<PinnKarte>, oeffne: (String) -> Unit) {
     eben.forEach { (i, z) -> zeilen.add(i.coerceAtMost(zeilen.size), z) }
     Papier(k.modul.flaeche) {
         Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 16.dp, bottom = 10.dp)) {
-            Text(k.was.titel, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte, modifier = Modifier.semantics { heading() })
-            if (zeilen.isEmpty()) Text("Nichts offen", style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, modifier = Modifier.padding(vertical = 4.dp))
+            Text(k.was.titel, style = MaterialTheme.typography.titleMedium, color = Farben.AufFarbe, modifier = Modifier.semantics { heading() })
+            if (zeilen.isEmpty()) Text("Nichts offen", style = MaterialTheme.typography.bodyMedium, color = Farben.AufFarbe, modifier = Modifier.padding(vertical = 4.dp))
             zeilen.forEachIndexed { i, z ->
                 val erledigt = eben.any { it.second.id == z.id }
                 val abhaken = z.abhaken
@@ -218,7 +218,8 @@ private fun Karte(k: AnDerWand<PinnKarte>, oeffne: (String) -> Unit) {
                     if (abhaken != null) {
                         AbhakKreis(
                             z.id, erledigt,
-                            Modifier.offset(x = (-10).dp).clip(CircleShape).toggleable(erledigt, role = Role.Checkbox) { an ->
+                            rand = Farben.AufFarbe,
+                            modifier = Modifier.offset(x = (-10).dp).clip(CircleShape).toggleable(erledigt, role = Role.Checkbox) { an ->
                                 abhaken(an)
                                 if (an) {
                                     val neu = i to z
@@ -233,12 +234,12 @@ private fun Karte(k: AnDerWand<PinnKarte>, oeffne: (String) -> Unit) {
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            z.text, style = MaterialTheme.typography.bodyMedium, color = Farben.Tinte, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            z.text, style = MaterialTheme.typography.bodyMedium, color = Farben.AufFarbe, maxLines = 3, overflow = TextOverflow.Ellipsis,
                             textDecoration = if (erledigt) TextDecoration.LineThrough else null,
                         )
                         z.anteil?.let { a ->
-                            Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).clip(CircleShape).background(Farben.Tinte.copy(alpha = 0.2f))) {
-                                Box(Modifier.fillMaxWidth(a.coerceIn(0f, 1f)).height(5.dp).clip(CircleShape).background(Farben.Tinte))
+                            Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).clip(CircleShape).background(Farben.AufFarbe.copy(alpha = 0.2f))) {
+                                Box(Modifier.fillMaxWidth(a.coerceIn(0f, 1f)).height(5.dp).clip(CircleShape).background(Farben.AufFarbe))
                             }
                         }
                     }
@@ -247,7 +248,7 @@ private fun Karte(k: AnDerWand<PinnKarte>, oeffne: (String) -> Unit) {
             val mehrZiel = k.was.mehrZiel
             if (k.was.mehr > 0 && mehrZiel != null) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { oeffne(mehrZiel) }, contentAlignment = Alignment.CenterStart) {
-                    Text("und ${k.was.mehr} weitere", style = MaterialTheme.typography.titleSmall, color = Farben.Tinte)
+                    Text("und ${k.was.mehr} weitere", style = MaterialTheme.typography.titleSmall, color = Farben.AufFarbe)
                 }
             }
         }

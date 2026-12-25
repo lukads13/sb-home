@@ -67,10 +67,12 @@ class ArtikelAufbereitungTest {
 
     @Test
     fun leseSeiteEnthaeltTitelUndEinstellungen() {
-        val s = LeseSeite.html("Titel <mit> Zeichen", "beispiel.at", "<p>Inhalt</p>", dunkel = true, groesse = 20)
+        val farben = LeseFarben(hinter = "#1D1733", schrift = "#F4F0FF", leise = "#B8AFD6", linie = "#3D3361", mark = "#392F5C", link = "#B98CF2")
+        val s = LeseSeite.html("Titel <mit> Zeichen", "beispiel.at", "<p>Inhalt</p>", farben, groesse = 20)
         assertTrue(s.contains("Titel &lt;mit&gt; Zeichen"))
         assertTrue(s.contains("<main id=\"artikel\"><p>Inhalt</p></main>"))
-        assertTrue(s.contains("window.einstellen(true, 20);"))
+        assertTrue(s.contains("--groesse: 20px; --hinter: #1D1733; --schrift: #F4F0FF;"))
+        assertTrue(LeseSeite.einstellenAufruf(farben, 22).let { it.startsWith("window.einstellen({\"hinter\":\"#1D1733\"") && it.endsWith("}, 22);") })
         assertEquals("window.markieren([\"a \\\"b\\\"\"]);", LeseSeite.markierenAufruf(listOf("a \"b\"")))
     }
 }

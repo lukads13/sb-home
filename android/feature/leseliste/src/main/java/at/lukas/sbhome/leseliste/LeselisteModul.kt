@@ -39,8 +39,8 @@ object LeselisteModul : SbModul {
     override val titel = "Bibliothek"
     override val beschreibung = "Gespeicherte Artikel und Videos sichten und sortieren"
     override val symbol = Symbole.Buch
-    override val farbe = Farben.Leseliste
-    override val flaeche = Farben.LeselisteHell
+    override val farbe get() = Farben.Leseliste
+    override val flaeche get() = Farben.LeselisteHell
     override val hatEinstellungen = true
 
     /** Einstellungen der Bibliothek: Kategorien selbst pflegen. */

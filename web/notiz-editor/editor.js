@@ -162,6 +162,12 @@ window.notiz = {
     zustandZeigen()
     if (neu) editor.commands.focus("end")
   },
+  /** Farben des Themes: { blatt, tinte, leise, linie, nebel, auswahl, modul } als CSS-Werte. */
+  farben(werte, dunkel) {
+    const wurzel = document.documentElement.style
+    for (const [name, wert] of Object.entries(werte)) wurzel.setProperty("--" + name, wert)
+    wurzel.colorScheme = dunkel ? "dark" : "light"
+  },
   /** Meldet sofort, was noch wartet (vor dem Schließen). */
   jetzt,
 }
