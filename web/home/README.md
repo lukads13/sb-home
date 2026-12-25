@@ -18,6 +18,7 @@ direkt aus PocketBase am Heimserver, mit denselben Konten und Regeln. Kein eigen
 | `js/daten.js` | Stand aller Module, Änderungen, Live-Meldungen, offline |
 | `js/heimserver.js`, `js/kiste.js` | Zugriff auf PocketBase, letzter Stand im Browser |
 | `js/aussehen.js`, `js/weg.js` | Theme und Umschlag je Person, Adressen der Ansichten |
+| `js/kalender.js` | Termine aus Google über den Heimserver, monatsweise geladen (Einrichtung: `server/pocketbase/README.md`) |
 | `js/schreiber.js` | Titel und Text offener Notizen: speichern, Entwürfe, andere Fassungen |
 | `editor/` | Editor der Notizen, gebaut aus `web/notiz-editor` (dort `npm run bauen`), derselbe wie in der App |
 | `sw.js` | Vorrat, damit sich die Seite auch ohne Heimserver öffnet |

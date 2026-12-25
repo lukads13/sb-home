@@ -94,6 +94,47 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tagb .z .t{min-height:40px;padding:4px 0}
 .tagb p{align-self:center;color:var(--mut)}
 
+.z time{font:600 16px Gabarito,sans-serif}
+.z.vorbei{opacity:.72}
+.termin .t b{hyphens:auto}
+.jetzt{display:flex;align-items:center;gap:12px;min-height:46px;font:600 16px Gabarito,sans-serif}
+.jetzt svg{width:38px;height:38px;margin-left:-4px}
+.welle{height:6px;background:var(--todo);flex:1;-webkit-mask:var(--w) 0 0/16px 6px repeat-x;mask:var(--w) 0 0/16px 6px repeat-x;--w:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6'%3E%3Cpath d='M0 3q4-4 8 0t8 0' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")}
+
+/* Kalender: --t und --ts sind Farbe und Schrift aus Google, sonst das Orange des Moduls */
+.tf{background:var(--t,var(--kalender))!important;color:var(--ts,var(--auf))}
+.grau .tf{filter:grayscale(1)}
+.durch{text-decoration:line-through}
+.pu.mitte{display:inline-block;margin-right:4px}
+.blaettern{display:flex;align-items:center}
+.links{transform:rotate(180deg)}
+.wk{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));margin:12px -8px 0}
+.kt{text-align:center;font-size:14px;font-weight:600;color:var(--mut);padding-bottom:8px}
+.kt b{display:grid;place-items:center;width:38px;height:38px;margin:2px auto 0;border-radius:50%;font:600 19px Gabarito,sans-serif;color:var(--ink)}
+.kt.h b{background:var(--kalender);color:var(--auf)}
+.kd{padding:0 3px 6px;display:grid;gap:3px;align-content:start}
+.kd button,.mon button:not(.tagz){display:block;width:100%;min-height:26px;font-size:14px;font-weight:600;line-height:1.25;padding:4px 7px;border-radius:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kd .td,.mon .td{box-shadow:inset 0 0 0 1.5px var(--todo)}
+.std{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 44px)}
+.std.h{background-color:color-mix(in srgb,var(--kalender) 13%,transparent)}
+.uhrz{position:relative}
+.uhrz span{position:absolute;right:9px;font-size:14px;color:var(--mut);transform:translateY(-50%)}
+.ter{position:absolute;display:flex;flex-direction:column;border-radius:8px;padding:5px 8px;font-size:14px;line-height:1.22;font-weight:600;overflow:hidden;hyphens:auto;box-shadow:0 0 0 1px var(--bg)}
+.ter small{font-weight:500;font-size:14px}
+.ter.an{outline:3px solid var(--ink)}
+.linie{position:absolute;left:0;right:0;height:2px;background:var(--ink);z-index:1;pointer-events:none}
+.mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:12px}
+.mon>div{background:var(--bg);min-height:104px;padding:4px}
+.mon>.k{min-height:0;text-align:center;font-weight:600;font-size:14px;color:var(--mut)}
+.mon button:not(.tagz){margin-top:3px}
+.tagz{min-width:44px;height:30px;padding:0 8px;border-radius:15px;font:600 16px Gabarito,sans-serif;text-align:center}
+.tagz:hover{background:var(--flat)}
+.mon .h .tagz{background:var(--kalender);color:var(--auf)}
+.fern .tagz{color:var(--mut)}
+.einrichten{max-width:640px}
+.einrichten li{margin:10px 0}
+.einrichten code{display:block;margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--flat);font-size:14px;overflow-wrap:anywhere;user-select:all}
+
 /* Eingabe */
 .feld{display:flex;align-items:center;gap:10px;min-height:50px;border-radius:14px;background:var(--flat);padding:0 14px;margin:10px 0}
 .feld input{flex:1;border:0;background:none;outline:0;height:48px;font-size:16px}
@@ -236,6 +277,17 @@ a{color:inherit}
   .reiter button{padding:0 9px}
   .zeilenfeld{grid-template-columns:86px minmax(0,1fr)}
   .an0{grid-template-columns:86px minmax(0,1fr)}
+  .wk{grid-template-columns:26px repeat(7,minmax(0,1fr))}
+  .kt b{width:30px;height:30px;font-size:16px}
+  .ter{padding:3px;overflow-wrap:anywhere}
+  .ter small{display:none}
+  .kd{padding:0 1px 4px}
+  .kd button{padding:4px 3px;text-overflow:clip}
+  .uhrz span{right:4px}
+  .mon>div{min-height:62px;padding:2px}
+  .tagz{min-width:0;width:100%;padding:0}
+  .mon button:not(.tagz){font-size:0;min-height:8px;height:8px;padding:0}
+  .kopf:has(.blaettern){flex-wrap:wrap}
   .login form{padding:28px 24px;width:calc(100% - 26px);margin-right:26px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
