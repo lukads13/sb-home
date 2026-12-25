@@ -1,0 +1,66 @@
+// Symbole, Sticker und die kleinen Bausteine, die jede Seite benutzt.
+import { html } from './ansicht.js';
+
+const SYMBOLE = {
+  heute: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
+  todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.3l2.5 2.4 4.700-5"/>',
+  regler: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/>',
+  weit: '<path d="M9 5l7 7-7 7"/>',
+  zu: '<path d="M6 6l12 12M18 6L6 18"/>',
+  zwei: '<circle cx="8.500" cy="8.500" r="3.500"/><path d="M2.500 19.500c.6-3.700 3-5.500 6-5.500s5.400 1.800 6 5.500M15 5.300a3.500 3.500 0 0 1 0 6.400M17.500 14.500c2.200.6 3.600 2.300 4 5"/>',
+};
+
+export const Symbol = ({ n, klasse = 'i', name }) =>
+  html`<svg class=${klasse} viewBox="0 0 24 24" role=${name ? 'img' : null} aria-label=${name} aria-hidden=${name ? null : 'true'} dangerouslySetInnerHTML=${{ __html: SYMBOLE[n] }} />`;
+
+/** Farbe eines Moduls für alles darunter (`--c`). */
+export const farbe = (modul) => ({ '--c': `var(--${modul})` });
+
+const STICKER = [
+  { form: 'M24 5l5.6 11.7 12.9 1.7-9.4 9 2.300 12.800L24 34l-11.400 6.200 2.300-12.800-9.400-9 12.900-1.700z', farbe: 'todo', y: 23, dreh: -9 },
+  { form: 'M24 41C10 32 6 25 6 18a9.500 9.500 0 0 1 18-4 9.500 9.500 0 0 1 18 4c0 7-4 14-18 23z', farbe: 'fotos', y: 21, dreh: 7 },
+  { form: 'M9 7l9 5q6-2 12 0l9-5v18a15 14 0 0 1-30 0z', farbe: 'bib', y: 24, dreh: -5 },
+  { form: 'M24 5c14 9 17 23 3 33l-1 5h-4l-1-5C7 28 10 14 24 5z', farbe: 'notizen', y: 24, dreh: 8 },
+];
+
+/** Welcher Sticker, hängt an der Id: Dieselbe Aufgabe bekommt immer denselben. */
+export function Sticker({ id }) {
+  const s = STICKER[[...id].reduce((n, z) => (n * 31 + z.charCodeAt(0)) % 9973, 7) % STICKER.length];
+  return html`<svg class="st" viewBox="-2 -2 52 52" aria-hidden="true" style=${{ '--dr': `${s.dreh}deg` }}>
+    <path d=${s.form} fill="#fff" stroke="#231a4540" stroke-width="9.5" stroke-linejoin="round" />
+    <path d=${s.form} fill="#fff" stroke="#fff" stroke-width="7.5" stroke-linejoin="round" />
+    <path d=${s.form} fill=${`var(--${s.farbe})`} />
+    <g fill="none" stroke="#231a45" stroke-linecap="round">
+      <path d=${`M19 ${s.y}v.01M29 ${s.y}v.01`} stroke-width="3.6" />
+      <path d=${`M21 ${s.y + 4.5}q3 3 6 0`} stroke-width="2.6" />
+    </g>
+  </svg>`;
+}
+
+export const Haken = ({ aufgabe, klebt, umschalten }) =>
+  html`<button class=${`ok${klebt ? ' da' : ''}`} aria-pressed=${String(!!aufgabe.erledigt)}
+    aria-label=${`${aufgabe.titel} ${aufgabe.erledigt ? 'wieder öffnen' : 'abhaken'}`} onClick=${() => umschalten(aufgabe.id)}>
+    ${aufgabe.erledigt ? html`<${Sticker} id=${aufgabe.id} />` : html`<i></i>`}
+  </button>`;
+
+export const Geteilt = () => html`<${Symbol} n="zwei" klasse="i gt" name="geteilt" />`;
+
+/** Eine Aufgabe als Zeile: Häkchen, Titel, darunter klein, wozu sie gehört. */
+export const AufgabenZeile = ({ aufgabe, unter, geteilt, an, klebt, oeffnen, umschalten }) =>
+  html`<div class=${`z${an ? ' an' : ''}`} style=${farbe('todo')}>
+    <${Haken} aufgabe=${aufgabe} klebt=${klebt} umschalten=${umschalten} />
+    <button class="t" aria-current=${an ? 'true' : null} onClick=${() => oeffnen(aufgabe.id)}>
+      <b class=${aufgabe.erledigt ? 'weg' : ''}>${aufgabe.titel}${geteilt && html`<${Geteilt} />`}</b>
+      ${unter && html`<small>${unter}</small>`}
+    </button>
+  </div>`;
+
+export const Kopf = ({ titel, unter, children }) =>
+  html`<div class="kopf"><div><h1>${titel}</h1>${unter && html`<small>${unter}</small>`}</div>${children}</div>`;
+
+/** Kopfzeile eines geöffneten Eintrags mit Modul und Schließen. */
+export const EintragKopf = ({ modul, name, schliessen }) =>
+  html`<div class="zu" style=${farbe(modul)}>
+    <span><i class="pu"></i>${name}</span>
+    <button class="rund" aria-label="Eintrag schließen" onClick=${schliessen}><${Symbol} n="zu" /></button>
+  </div>`;
