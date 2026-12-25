@@ -35,6 +35,7 @@ export class Daten {
     this.offline = false;
     this.geladenAm = null;
     this.unterwegs = new Map();
+    this.schlange = new Map();
     this.bewegung = 0;
     this.lauf = {};
   }
@@ -163,6 +164,19 @@ export class Daten {
     this.melden();
   }
 
+  /**
+   * Änderungen am selben Eintrag gehen nacheinander hinaus. PocketBase liest beim Ändern den ganzen
+   * Satz und schreibt ihn zurück, zwei gleichzeitige würden sich sonst gegenseitig überschreiben.
+   */
+  anstellen(id, tun) {
+    const vorher = this.schlange.get(id);
+    const jetzt = vorher ? vorher.then(tun, tun) : tun();
+    this.schlange.set(id, jetzt);
+    const raus = () => this.schlange.get(id) === jetzt && this.schlange.delete(id);
+    jetzt.then(raus, raus);
+    return jetzt;
+  }
+
   async senden(id, tun, zurueck) {
     if (this.offline) {
       zurueck();
@@ -181,7 +195,7 @@ export class Daten {
       return !n;
     };
     try {
-      const antwort = await tun();
+      const antwort = await this.anstellen(id, tun);
       if (lauf !== this.lauf) return antwort;
       if (fertig()) antwort && this.setzen(antwort.collectionName, antwort);
       this.merken();
