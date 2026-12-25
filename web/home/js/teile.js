@@ -1,9 +1,11 @@
 // Symbole, Sticker und die kleinen Bausteine, die jede Seite benutzt.
-import { html } from './ansicht.js';
+import { html, useEffect, useRef } from './ansicht.js';
 
 const SYMBOLE = {
   heute: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
   todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.3l2.5 2.4 4.700-5"/>',
+  notizen: '<path d="M6 4h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM20 14h-4a2 2 0 0 0-2 2v4M8 9h8M8 13h4"/>',
+  mehr: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
   regler: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   weit: '<path d="M9 5l7 7-7 7"/>',
@@ -78,3 +80,15 @@ export const EintragKopf = ({ modul, name, schliessen, children }) =>
     ${children}
     <button class="rund" aria-label="Eintrag schließen" onClick=${schliessen}><${Symbol} n="zu" /></button>
   </div>`;
+
+/** Ein Blatt über der Seite, schließt mit Esc, × oder einem Klick daneben. */
+export function Blatt({ titel, schliessen, children }) {
+  const blatt = useRef(null);
+  useEffect(() => {
+    blatt.current.showModal();
+  }, []);
+  return html`<dialog class="blase" ref=${blatt} aria-label=${titel} onClose=${schliessen} onClick=${(v) => v.target === blatt.current && blatt.current.close()}>
+    <div class="zu"><h2>${titel}</h2><button class="rund" aria-label="Schließen" onClick=${() => blatt.current.close()}><${Symbol} n="zu" /></button></div>
+    ${children}
+  </dialog>`;
+}

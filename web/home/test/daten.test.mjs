@@ -107,7 +107,7 @@ test('der Vorrat für offline nennt jede Datei der Seite', () => {
   const wurzel = new URL('../', import.meta.url);
   const dateien = (ordner) => readdirSync(new URL(ordner, wurzel), { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? dateien(`${ordner}${e.name}/`) : [`${ordner}${e.name}`]));
-  const da = [...dateien('js/'), ...dateien('schrift/'), 'style.css', 'icon.svg', 'manifest.webmanifest'].filter((d) => !d.includes('LICENSE'));
+  const da = [...dateien('js/'), ...dateien('editor/'), ...dateien('schrift/'), 'style.css', 'icon.svg', 'manifest.webmanifest'].filter((d) => !d.includes('LICENSE'));
   const genannt = [...readFileSync(new URL('sw.js', wurzel), 'utf8').matchAll(/^ {2}'([^']+)',$/gm)].map((m) => m[1]).filter((d) => d !== './');
   assert.deepEqual(genannt.sort(), da.sort());
 });

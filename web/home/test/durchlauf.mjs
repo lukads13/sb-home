@@ -14,8 +14,9 @@ import { starten } from './server.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pocketbase = process.env.POCKETBASE || 'pocketbase';
 const bilder = process.argv[2];
-const PB = 'http://127.0.0.1:18090';
-const SEITE = 'http://localhost:18080/home/';
+const PORT = Number(process.env.PORT || 18080);
+const PB = `http://127.0.0.1:${PORT + 10}`;
+const SEITE = `http://localhost:${PORT}/home/`;
 const PASSWORT = 'nur-zum-testen-1';
 const ordner = mkdtempSync(join(tmpdir(), 'sbhome-'));
 cpSync(fileURLToPath(new URL('../../../server/pocketbase', import.meta.url)), ordner, { recursive: true });
@@ -25,7 +26,7 @@ const args = [`--dir=${ordner}/pb_data`, `--migrationsDir=${ordner}/pb_migration
 execFileSync(pocketbase, ['superuser', 'upsert', 'test@test.lan', PASSWORT, ...args], { stdio: 'ignore' });
 let pb;
 async function pbStarten() {
-  pb = spawn(pocketbase, ['serve', '--http=127.0.0.1:18090', ...args], { stdio: 'ignore' });
+  pb = spawn(pocketbase, ['serve', `--http=127.0.0.1:${PORT + 10}`, ...args], { stdio: 'ignore' });
   for (let i = 0; i < 50; i++) {
     if (await fetch(`${PB}/api/health`).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 100));
@@ -40,7 +41,7 @@ async function api(pfad, felder, token, methode = 'POST') {
 }
 
 await pbStarten();
-const web = await starten(18080, PB);
+const web = await starten(PORT, PB);
 const browser = await chromium.launch();
 const heute = tagVon(new Date());
 const fehler = [];
@@ -217,9 +218,102 @@ try {
   await p.locator('dialog').waitFor({ state: 'detached' });
   schritt('Geplant, Löschen mit Rückfrage, Neu mit der Taste N');
 
+  // --- Notizen ---
+  const notizen = async (wer = 'lukas') => (await api('/api/collections/notizen/records?perPage=200', undefined, token[wer], 'GET')).items;
+  const notiz = async (titel, wer) => (await notizen(wer)).find((n) => n.titel === titel);
+  await satz('juliane', 'notizen', { titel: 'Nur für mich', text: 'Geschenkidee', erstellt_am: jetzt, geaendert_am: jetzt });
+  const liste = await satz('juliane', 'notizen', { titel: 'Einkauf Silvester', text: '- [x] Sekt\n- [ ] **Raclettekäse**', geteilt: true, erstellt_am: jetzt, geaendert_am: jetzt });
+  await p.keyboard.press('3');
+  await zeile('Einkauf Silvester').waitFor();
+  assert.equal(await p.getByText('Nur für mich').count(), 0);
+  await p.keyboard.press('n');
+  const ed = p.frameLocator('iframe.editor');
+  await ed.locator('.ProseMirror').waitFor();
+  await p.locator('iframe.editor.da').waitFor();
+  await ed.getByLabel('Titel').fill('Vanillekipferl');
+  await p.keyboard.press('Enter');
+  await ed.locator('.ProseMirror:focus').waitFor();
+  await p.keyboard.type('Teig **kalt** stellen');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('- 170 Grad');
+  await bis(async () => /Teig \*\*kalt\*\* stellen[^]*- 170 Grad/.test((await notiz('Vanillekipferl'))?.text));
+  await zeile('Vanillekipferl').getByText('Teig kalt stellen').waitFor();
+  assert.equal(await notiz('Vanillekipferl', 'juliane'), undefined);
+  await bild('notiz');
+  schritt('Neue Notiz schreiben, privat und von selbst gespeichert');
+
+  const menue = async (name) => {
+    await p.getByLabel('Was mit der Notiz geschehen soll').click();
+    await p.locator('.menue button', { hasText: name }).click();
+  };
+  await menue('Mit Juliane teilen');
+  await bis(() => notiz('Vanillekipferl', 'juliane'));
+  await menue('Labels');
+  await p.locator('dialog').getByLabel('Neues Label').fill('Rezepte');
+  await p.keyboard.press('Enter');
+  await p.locator('dialog').getByLabel('Rezepte').waitFor();
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Rezepte', exact: true }).click();
+  assert.equal(await zeile('Einkauf Silvester').count(), 0);
+  await bild('notizen-label');
+  await p.getByRole('button', { name: 'Rezepte', exact: true }).click();
+  await menue('Merker');
+  await zeile('Vanillekipferl').getByText('noch 7 Tage').waitFor();
+  await menue('Archivieren');
+  await p.getByText('Wähl links eine Notiz').waitFor();
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await zeile('Vanillekipferl').waitFor();
+  schritt('Teilen, Label, Merker, Archivieren mit Rückgängig');
+
+  await zeile('Einkauf Silvester').locator('.t').click();
+  await ed.locator('.ProseMirror', { hasText: 'Raclettekäse' }).waitFor();
+  await ed.locator('input[type=checkbox]').nth(1).click();
+  await bis(async () => /\[x\] \*\*Raclettekäse/.test((await notiz('Einkauf Silvester', 'juliane')).text));
+  await api(`/api/collections/notizen/records/${liste.id}`, { text: '- [x] Sekt\n- [ ] Brot', basis: 2, geraet: 'handy' }, token.juliane, 'PATCH');
+  await ed.locator('.ProseMirror', { hasText: 'Brot' }).waitFor();
+  await p.waitForTimeout(300);
+  // Beide schreiben gleichzeitig: Julianes Text kommt, während hier noch getippt wird
+  await ed.locator('.ProseMirror').click();
+  await p.keyboard.press('Control+End');
+  await p.keyboard.type(' vom PC');
+  await api(`/api/collections/notizen/records/${liste.id}`, { text: 'Text vom Handy', basis: 3, geraet: 'handy' }, token.juliane, 'PATCH');
+  await bis(async () => /vom PC/.test((await notiz('Einkauf Silvester')).text) && (await notiz('Einkauf Silvester (andere Fassung)'))?.text === 'Text vom Handy');
+  await zeile('(andere Fassung)').waitFor();
+  schritt('Gemeinsame Liste: abhaken, Änderung vom Handy, gleichzeitiges Schreiben behält beide Texte');
+
+  await zeile('(andere Fassung)').locator('.t').click();
+  assert.equal(await p.locator('.menue button', { hasText: 'Papierkorb' }).count(), 0);
+  // Schnell durchklicken, noch bevor der Editor geladen hat, darf keinen Text kosten
+  const vorher = JSON.stringify(await notizen());
+  for (let i = 0; i < 12; i++) {
+    await zeile('Vanillekipferl').locator('.t').click();
+    await p.waitForTimeout(i * 12);
+    await zeile('(andere Fassung)').locator('.t').click();
+    await p.waitForTimeout(i * 12);
+  }
+  await p.waitForTimeout(1000);
+  assert.equal(JSON.stringify(await notizen()), vorher);
+  await zeile('Vanillekipferl').locator('.t').click();
+  await menue('In den Papierkorb');
+  await p.getByRole('button', { name: /^Papierkorb/ }).click();
+  await zeile('Vanillekipferl').locator('.t').click();
+  await p.locator('.gelesen', { hasText: 'Teig kalt stellen' }).waitFor();
+  await bild('notizen-papierkorb');
+  await p.locator('.re').getByRole('button', { name: 'Zurückholen' }).click();
+  await ed.locator('.ProseMirror', { hasText: '170 Grad' }).waitFor();
+  schritt('Papierkorb und Zurückholen, Fremdes lässt sich nicht löschen');
+
   await p.keyboard.press('1');
   await p.getByRole('button', { name: 'Einstellungen' }).click();
   await p.getByRole('button', { name: 'Dunkel' }).click();
+  await p.keyboard.press('3');
+  await zeile('Einkauf Silvester').first().locator('.t').click();
+  await p.locator('iframe.editor.da').waitFor();
+  await p.waitForTimeout(200);
+  await bild('notiz-dunkel');
+  await p.goBack();
+  await p.goBack();
+  await p.locator('.li h1', { hasText: 'Einstellungen' }).waitFor();
   await p.getByRole('button', { name: 'Meer' }).click();
   await bild('einstellungen');
   await p.reload();
@@ -265,7 +359,7 @@ try {
   schritt('Ohne Heimserver: letzter Stand zum Ansehen, auch nach Neuladen');
 
   await pbStarten();
-  const web2 = await starten(18080, PB);
+  const web2 = await starten(PORT, PB);
   await p.locator('.off').waitFor({ state: 'detached', timeout: 40000 });
   await bis(async () => (await lesen(paket.id)).beschreibung === 'offline getippt');
   schritt('Verbindung kommt von selbst wieder, angefangener Text wird gespeichert');

@@ -18,6 +18,8 @@ direkt aus PocketBase am Heimserver, mit denselben Konten und Regeln. Kein eigen
 | `js/daten.js` | Stand aller Module, Änderungen, Live-Meldungen, offline |
 | `js/heimserver.js`, `js/kiste.js` | Zugriff auf PocketBase, letzter Stand im Browser |
 | `js/aussehen.js`, `js/weg.js` | Theme und Umschlag je Person, Adressen der Ansichten |
+| `js/schreiber.js` | Titel und Text offener Notizen: speichern, Entwürfe, andere Fassungen |
+| `editor/` | Editor der Notizen, gebaut aus `web/notiz-editor` (dort `npm run bauen`), derselbe wie in der App |
 | `sw.js` | Vorrat, damit sich die Seite auch ohne Heimserver öffnet |
 | `js/fremd/` | Preact 11.3.0 und htm 3.1.1 (MIT), unverändert bis auf Dateinamen und den Import in `hooks.js` |
 
@@ -49,7 +51,7 @@ Regel, zuerst dort den Fall ändern, dann Kotlin und JavaScript.
    	root * /srv/web-home
    	header Cache-Control no-cache
    	header X-Content-Type-Options nosniff
-   	header X-Frame-Options DENY
+   	header X-Frame-Options SAMEORIGIN
    	file_server
    }
    handle /api/* {

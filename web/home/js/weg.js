@@ -33,6 +33,9 @@ export function oeffnen(modul, id) {
   setzen(adresse(jetzt.ganz, { modul, id }), !!jetzt.eintrag, jetzt.eintrag ? history.state : { ausListe: true });
 }
 
+/** Der offene Eintrag hat eine neue Id bekommen. */
+export const ersetzen = (modul, id) => setzen(adresse(lesen().ganz, { modul, id }), true, history.state);
+
 export function schliessen() {
   const jetzt = lesen();
   if (!jetzt.eintrag) return;
