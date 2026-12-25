@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="notiz_neu_hinten">#8A5A00</color>
+    <color name="notiz_neu_hinten">#0B6B5E</color>
     <string name="notiz_neu">Neue Notiz</string>
 </resources>

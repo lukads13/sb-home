@@ -1,0 +1,1 @@
+Notizen: Das Symbol „Neue Notiz“ hat jetzt die Farbe des Moduls, die Knöpfe im Editor sind etwas größer.

@@ -302,7 +302,7 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
     /** Nur für eigene Notizen; das prüft auch der Heimserver. */
     fun teilen(n: Notiz, an: Boolean) {
         val partner = NotizLogik.partner(ansicht.value.profil)
-        aendern(n, if (an) "$partner sieht die Notiz ab dem nächsten Abgleich" else "$partner sieht die Notiz nicht mehr") { it.copy(geteilt = an) }
+        aendern(n, if (an) "Mit $partner geteilt" else "$partner sieht die Notiz nicht mehr") { it.copy(geteilt = an) }
     }
 
     /** Nur Lage und Schalter, nie der Text: Der kann inzwischen weitergeschrieben sein. */
