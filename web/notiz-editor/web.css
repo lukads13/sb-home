@@ -1,0 +1,10 @@
+/* Nur im Browser: Leiste oben und umbrochen statt über der Tastatur, Platz für den Knopf „Neu“ */
+#leiste { order: -1; border-top: 0; border-bottom: 1px solid var(--linie); }
+#leiste > div { flex-wrap: wrap; padding: 2px 8px 4px; }
+#leiste button { min-width: 44px; height: 44px; padding: 0 9px; }
+#leiste button:hover { background: var(--nebel); }
+#blatt { padding-bottom: 96px; }
+.ProseMirror { max-width: 70ch; }
+.ProseMirror li[data-checked] > label { cursor: pointer; }
+/* Ohne Wirkung nimmt „Wiederholen“ nur eine zweite Zeile ein */
+#leiste button[aria-label=Wiederholen]:disabled { display: none; }

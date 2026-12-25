@@ -6,6 +6,7 @@ in der App, ohne Netz. Gespeichert wird Markdown.
 ```
 npm ci
 npm run bauen   # schreibt android/feature/notizen/src/main/assets/notiz-editor.html
+                # und web/home/editor/ für SB Home im Browser
 npm test        # prüft die gebaute Datei in Chromium, braucht Playwright (sonst übersprungen)
 ```
 
