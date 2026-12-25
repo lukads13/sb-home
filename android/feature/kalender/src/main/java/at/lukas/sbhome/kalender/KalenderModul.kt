@@ -1,5 +1,11 @@
 package at.lukas.sbhome.kalender
 
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import at.lukas.sbhome.core.ui.PinnZettel
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,6 +56,22 @@ object KalenderModul : SbModul {
         return KalenderRaster.alsNaechstesAb(z.termine, z.jetzt).first().second.size
     }
 
+    /** Angeheftete Termine zählen an der Pinnwand die Tage, wiederkehrende bis zum nächsten Mal. */
+    @Composable
+    override fun pinnZettel(eintraege: Set<String>): List<PinnZettel> {
+        val context = LocalContext.current
+        var termine by remember { mutableStateOf<Map<String, Termin>>(emptyMap()) }
+        val scope = rememberCoroutineScope()
+        LifecycleResumeEffect(eintraege) {
+            val laden = scope.launch { termine = KalenderQuelle(context).angeheftete(eintraege, LocalDate.now()) }
+            onPauseOrDispose { laden.cancel() }
+        }
+        val heute = LocalDate.now()
+        return termine.filterKeys { it in eintraege }.map { (s, t) ->
+            PinnZettel(s, t.titel, ziel = KalenderZiel.termin(t), tag = maxOf(t.beginn.toLocalDate(), heute))
+        }
+    }
+
     @Composable
     override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {
         val vm: KalenderViewModel = viewModel()
@@ -88,7 +110,7 @@ object KalenderModul : SbModul {
             offen != null -> {
                 BackHandler { vm.schliessen() }
                 TerminSeite(modifier, vm, zurueck = vm::schliessen, menue = { d ->
-                    if (!d.schreibbar || d.wiederkehrend) emptyList()
+                    listOf(pinnwandEintrag(id, TerminPin.schluessel(d))) + if (!d.schreibbar || d.wiederkehrend) emptyList()
                     else listOf(
                         MenueEintrag("Bearbeiten") { mitSchreibrecht { vm.bearbeiten(d) } },
                         MenueEintrag("Löschen") { mitSchreibrecht { loeschFrage = d } },

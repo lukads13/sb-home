@@ -1,5 +1,7 @@
 package at.lukas.sbhome.notizen.ui
 
+import at.lukas.sbhome.notizen.NotizModul
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -84,7 +86,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
             unter = n?.let { listOfNotNull(statusText(it, jetzt), NotizLogik.teilText(it, z.ansicht.ich, z.ansicht.profil)).joinToString(" · ").ifEmpty { null } }
                 ?: if (n == null && z.ansicht.bereich == Bereich.Geteilt) "Geteilt mit ${NotizLogik.partner(z.ansicht.profil)}" else null,
             zurueck = vm::schliessen,
-            menue = if (n == null) emptyList() else notizMenue(n, vm) { labels = true },
+            menue = if (n == null) emptyList() else listOf(pinnwandEintrag(NotizModul.id, n.id)) + notizMenue(n, vm) { labels = true },
         )
         Leiste(z, vm)
         if (n != null && (n.quelleUrl.isNotEmpty() || n.quelleTitel.isNotEmpty())) {

@@ -97,6 +97,8 @@ private fun Beschrieben(blatt: @Composable () -> Unit) = CompositionLocalProvide
 @Composable
 fun HeftRahmen(
     laschen: List<Lasche>,
+    /** So viele Laschen am Anfang gehören keinem Modul. */
+    allgemein: Int,
     aktiv: String?,
     offen: Boolean,
     klappen: (Boolean) -> Unit,
@@ -132,7 +134,7 @@ fun HeftRahmen(
                 if (suche != null) IconButton(onClick = suche) { Icon(Symbole.Lupe, contentDescription = "Suchen", tint = Farben.Weiss) }
                 IconButton(onClick = einstellungen) { Icon(Symbole.Regler, contentDescription = "Einstellungen", tint = Farben.Weiss) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Laschen(laschen, aktiv, rollen, waehlen)
+                    Laschen(laschen, allgemein, aktiv, rollen, waehlen)
                     if (!passt) VerborgeneLaschen(rollen)
                 }
                 IconButton(onClick = { klappen(false) }) {
@@ -152,15 +154,15 @@ fun HeftRahmen(
 }
 
 @Composable
-private fun Laschen(laschen: List<Lasche>, aktiv: String?, rollen: ScrollState, waehlen: (String) -> Unit) {
+private fun Laschen(laschen: List<Lasche>, allgemein: Int, aktiv: String?, rollen: ScrollState, waehlen: (String) -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rollen).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(LaschenAbstand, Alignment.Bottom),
     ) {
         laschen.forEachIndexed { i, l ->
             LaschenKnopf(l, l.id == aktiv) { waehlen(l.id) }
-            // „Heute“ gehört allen, darum ein kleiner Abstand zu den Modulen.
-            if (i == 0) Spacer(Modifier.height(7.dp))
+            // Heute und Pinnwand gehören allen, darum ein kleiner Abstand zu den Modulen.
+            if (i + 1 == allgemein) Spacer(Modifier.height(7.dp))
         }
     }
 }

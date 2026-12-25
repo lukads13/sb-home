@@ -1,5 +1,7 @@
 package at.lukas.sbhome.todo.ui
 
+import at.lukas.sbhome.todo.TodoModul
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,7 +101,7 @@ internal fun ColumnScope.AufgabeSeite(z: TodoZustand, a: Aufgabe, l: Liste, vm: 
         )
     }
 
-    Kopf(l.name, null, { vm.aufgabeOeffnen(null) }) {
+    Kopf(l.name, null, { vm.aufgabeOeffnen(null) }, menue = listOf(pinnwandEintrag(TodoModul.id, a.id))) {
         IconButton(onClick = { aendern { it.copy(wichtig = !it.wichtig) } }) {
             Text(
                 if (a.wichtig) "★" else "☆",

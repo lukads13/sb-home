@@ -64,6 +64,13 @@ object SammelLogik {
             .sortedWith(compareBy<Vorschlag> { it.grund.ordinal }.thenBy { it.aufgabe.faellig }.thenBy { it.aufgabe.erstelltAm })
     }
 
+    /** Offenes ohne Tag, für „Irgendwann“ an der Pinnwand: Wichtiges zuerst, dann das Neueste. Was heute in Mein Tag steht, fehlt. */
+    fun irgendwann(aufgaben: List<Aufgabe>, eintraege: List<MeinTagEintrag>, heute: LocalDate): List<Aufgabe> {
+        val vorgenommen = eintraege.filter { it.tag == heute }.map { it.aufgabe }.toSet()
+        return aufgaben.filter { !it.erledigt && it.faellig == null && it.id !in vorgenommen }
+            .sortedWith(compareByDescending<Aufgabe> { it.wichtig }.thenByDescending { it.erstelltAm })
+    }
+
     /** Liste, die „Neu“ vorschlägt: die gerade offene, sonst die erste eigene, sonst die erste geteilte. */
     fun vorgeschlageneListe(listen: List<Liste>, offen: String?): Liste? {
         val u = TodoLogik.uebersicht(listen)

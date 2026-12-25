@@ -25,6 +25,8 @@ object Symbole {
 
     /** Heute. */
     val Sonne = strich("Sonne", "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M5.6 18.4l1.3-1.3M17.1 6.9l1.3-1.3")
+    /** Pinnwand. */
+    val Pin = strich("Pin", "M12 15.5V21M8.5 3.5h7M9.5 3.5v5L6.5 12v2.500h11V12l-3-3.500v-5")
     val Regler = strich("Regler", "M4 8h9M19 8h1M4 16h1M11 16h9", "M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0")
     val Ok = strich("Ok", "M5 12.5l4.5 4.5L19 7.5")
     val Lupe = strich("Lupe", "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0", "M16 16l4.5 4.5")

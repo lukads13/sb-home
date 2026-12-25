@@ -16,6 +16,8 @@ data class TerminDetails(
     val wiederkehrend: Boolean,
     val erinnerungen: List<Int>,
     val schreibbar: Boolean,
+    /** Kennung bei Google, auf allen Handys gleich; null, solange der Termin noch nicht synchronisiert ist. */
+    val syncId: String? = null,
 )
 
 /** Was im Modul dauerhaft eingestellt ist. `aus` = ausgeblendete Kalender, `standard` = Kalender für neue Termine. */

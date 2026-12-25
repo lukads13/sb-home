@@ -1,5 +1,6 @@
 package at.lukas.sbhome.leseliste.ui
 
+import kotlinx.coroutines.flow.first
 import at.lukas.sbhome.core.daten.HeimserverAbgleich
 import at.lukas.sbhome.core.daten.AnmeldeStand
 import at.lukas.sbhome.core.daten.HeimserverSitzung
@@ -25,6 +26,7 @@ import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Wann
 import at.lukas.sbhome.leseliste.VideoLogik
+import at.lukas.sbhome.leseliste.VideoQuelle
 import at.lukas.sbhome.leseliste.VideoStand
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -215,6 +217,21 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
     fun zeigeWiedervorlage() {
         blatt(Bereich.Lesen)
         reiter(Status.Wiedervorlage)
+    }
+
+    /** Ziel von außen: ein bestimmter Eintrag, sobald die Liste geladen ist. */
+    fun zeigeEintrag(id: String) {
+        viewModelScope.launch {
+            val e = speicher.eintrag(id) ?: return@launch
+            zustand.first { z -> z.eintraege.any { it.id == id } }
+            videoSchliessen()
+            when {
+                LeseLogik.bereichVon(e) == Bereich.Lesen -> lesen(e)
+                VideoLogik.quelle(e.url) != VideoQuelle.Extern -> { lesenSchliessen(); videoAnsehen(e) }
+                // Diese Videos laufen nur in ihrer eigenen App: die Liste zeigen, in der es steht.
+                else -> { lesenSchliessen(); blatt(Bereich.Videos) }
+            }
+        }
     }
 
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie, auswahl = null) }

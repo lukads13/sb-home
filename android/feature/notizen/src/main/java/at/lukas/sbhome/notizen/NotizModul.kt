@@ -1,5 +1,8 @@
 package at.lukas.sbhome.notizen
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import at.lukas.sbhome.core.ui.PinnZettel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -40,6 +43,16 @@ object NotizModul : SbModul {
 
     @Composable
     override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) = EinstellungenSeite(modifier, zurueck)
+
+    @Composable
+    override fun pinnZettel(eintraege: Set<String>): List<PinnZettel> {
+        val vm: NotizViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet) return emptyList()
+        return z.stand.notizen.filter { it.id in eintraege && it.geloeschtAm == null }.map { n ->
+            PinnZettel(n.id, NotizLogik.anzeigeTitel(n), NotizLogik.vorschau(n, 120), ZIEL_NOTIZ + n.id, geteilt = n.geteilt)
+        }
+    }
 
     const val ZIEL_NOTIZ = "notiz/"
 }

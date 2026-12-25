@@ -1,5 +1,7 @@
 package at.lukas.sbhome.leseliste.ui
 
+import at.lukas.sbhome.leseliste.LeselisteModul
+import at.lukas.sbhome.core.ui.pinnwandEintrag
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.focus.focusRequester
@@ -740,6 +742,8 @@ private fun EintragZeile(
                 DropdownMenuItem(text = { Text("Original öffnen") }, onClick = { menu = false; runCatching { uri.openUri(e.url) } })
             }
             DropdownMenuItem(text = { Text("Kategorie ändern") }, onClick = { menu = false; kategorieAendern() })
+            val pin = pinnwandEintrag(LeselisteModul.id, e.id)
+            DropdownMenuItem(text = { Text(if (pin.haken == true) "Von der Pinnwand nehmen" else "An die Pinnwand") }, onClick = { menu = false; pin.aktion() })
             HorizontalDivider(color = Farben.Linie)
             if (video) {
                 if (stand != Status.Neu.text) DropdownMenuItem(text = { Text("Zurück auf „Neu“") }, onClick = { menu = false; status(Status.Neu, null) })
@@ -790,6 +794,7 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
             titel = e.seite.ifBlank { "Lesen" },
             zurueck = vm::lesenSchliessen,
             menue = listOf(
+                pinnwandEintrag(LeselisteModul.id, e.id),
                 MenueEintrag("Dunkel lesen", haken = z.dunkel) { vm.dunkelUmschalten() },
                 MenueEintrag("Original öffnen") { runCatching { uri.openUri(e.url) } },
             ),

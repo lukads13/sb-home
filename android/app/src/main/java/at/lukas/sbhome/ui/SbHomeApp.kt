@@ -1,5 +1,8 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.daten.PinnwandSpeicher
+import at.lukas.sbhome.core.ui.PinnwandZugang
+import at.lukas.sbhome.core.ui.LocalPinnwand
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -66,6 +69,7 @@ import at.lukas.sbhome.core.daten.anordnen
 data class Ziel(val modul: String, val seite: String? = null)
 
 private const val HEUTE = "heute"
+private const val PINNWAND_BLATT = "pinnwand"
 private const val EINSTELLUNGEN = "einstellungen"
 private const val ANPASSEN = "anpassen"
 private const val KALENDER = "kalender"
@@ -108,15 +112,18 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     var modulEinstellungen by rememberSaveable { mutableStateOf(false) }
     var laschenOffen by rememberSaveable { mutableStateOf(true) }
     val modul = module.firstOrNull { it.id == bereich }
+    // Woher ein Sprung kam; „Zurück“ führt wieder dorthin.
+    var vorher by rememberSaveable { mutableStateOf(HEUTE) }
     val oeffnen: (String, String?) -> Unit = { id, stelle ->
+        if (stelle == null) vorher = HEUTE else if (id != bereich) vorher = bereich
         bereich = id
         bereichZiel = stelle
         seite = null
         modulEinstellungen = false
     }
     val schliessen = { seite = if (seite == ANPASSEN) EINSTELLUNGEN else null }
-    // Zurück führt immer erst nach Heute und von dort aus der App. Was tiefer liegt, meldet sich später an und gewinnt.
-    BackHandler(enabled = bereich != HEUTE) { oeffnen(HEUTE, null) }
+    // Zurück führt nach einem Sprung dorthin, wo man war, sonst nach Heute und von dort aus der App. Was tiefer liegt, meldet sich später an und gewinnt.
+    BackHandler(enabled = bereich != HEUTE) { oeffnen(vorher, null) }
     BackHandler(enabled = modulEinstellungen) { modulEinstellungen = false }
     LaunchedEffect(ziel) {
         if (ziel != null && module.any { it.id == ziel.modul }) {
@@ -145,8 +152,15 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             return@SbHomeTheme
         }
         val suche = remember { SucheZugang() }
+        val pinnwand = remember { PinnwandSpeicher.von(context) }
+        val pins by pinnwand.pins.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { pinnwand.laden() }
         CompositionLocalProvider(
             LocalSuche provides suche,
+            LocalPinnwand provides PinnwandZugang(
+                haengt = { m, e -> pins.any { it.modul == m && it.eintrag == e } },
+                setzen = { m, e, an -> scope.launch { pinnwand.setzen(m, e, an) } },
+            ),
             LocalSticker provides sticker,
             LocalAnmelden provides { seite = ANMELDEN },
             LocalModulOeffnen provides { id, stelle -> if (module.any { it.id == id }) oeffnen(id, stelle) },
@@ -155,8 +169,9 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             // Ausgeblendete Module zeigen keine Karten.
             val karten = laschen.flatMap { key(it.id) { it.heuteKarten() } }
             HeftRahmen(
-                laschen = listOf(Lasche(HEUTE, "Heute", Symbole.Sonne, HeuteFlaeche)) +
+                laschen = listOf(Lasche(HEUTE, "Heute", Symbole.Sonne, HeuteFlaeche), Lasche(PINNWAND_BLATT, "Pinnwand", Symbole.Pin, HeuteFlaeche)) +
                     laschen.map { key(it.id) { Lasche(it.id, it.titel, it.symbol, it.flaeche, it.laschenZahl()) } },
+                allgemein = 2,
                 aktiv = bereich,
                 offen = laschenOffen,
                 klappen = { laschenOffen = it },
@@ -186,7 +201,18 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                         anordnen = { seite = ANPASSEN }, zurueck = schliessen,
                     )
                     modul != null && modulEinstellungen -> modul.Einstellungen(Modifier) { modulEinstellungen = false }
-                    modul != null -> key(modul.id) { modul.Seite(Modifier, bereichZiel) { oeffnen(HEUTE, null) } }
+                    modul != null -> key(modul.id) { modul.Seite(Modifier, bereichZiel) { oeffnen(vorher, null) } }
+                    bereich == PINNWAND_BLATT -> {
+                        val platz = pins.withIndex().associate { (i, p) -> (p.modul to p.eintrag) to i }
+                        PinnwandSeite(
+                            karten = laschen.flatMap { m -> key(m.id) { m.pinnKarten().map { AnDerWand(m, it) } } },
+                            zettel = laschen.flatMap { m ->
+                                key(m.id) { m.pinnZettel(pins.filter { it.modul == m.id }.map { it.eintrag }.toSet()).map { AnDerWand(m, it) } }
+                            }.sortedBy { platz[it.modul.id to it.was.eintrag] },
+                            oeffne = { id, stelle -> oeffnen(id, stelle) },
+                            abnehmen = { id, eintrag -> scope.launch { pinnwand.setzen(id, eintrag, false) } },
+                        )
+                    }
                     else -> HeuteSeite(
                         karten = karten,
                         oeffne = { oeffnen(it.modul, it.ziel) },
