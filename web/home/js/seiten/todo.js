@@ -2,6 +2,7 @@ import { html, useState } from '../ansicht.js';
 import * as aufgaben from '../aufgaben.js';
 import * as logik from '../logik/todo.js';
 import { AufgabenZeile, Geteilt, Kopf, Leer, Reiter, Stand } from '../teile.js';
+import { Eingabe } from '../textfeld.js';
 import { NeueAufgabe } from './neu.js';
 
 const SICHTEN = [['', 'Mein Tag'], ['listen', 'Listen'], ['geplant', 'Geplant']];
@@ -98,16 +99,12 @@ function EineListe({ k, id }) {
 
 function ListeVerwalten({ k, l }) {
   const [fragt, setFragt] = useState(false);
-  const umbenennen = (v) => {
-    const name = v.target.value.trim();
-    if (name) k.tun(() => aufgaben.listeAendern(k.daten, l.id, { name }).then(() => null));
-    else v.target.value = l.name;
-  };
+  const umbenennen = (name) => name.trim() && k.tun(() => aufgaben.listeAendern(k.daten, l.id, { name: name.trim() }).then(() => null));
   const loeschen = async () => {
     if (await k.tun(() => aufgaben.listeLoeschen(k.daten, l.id))) k.gehe('todo.listen');
   };
   return html`
-    <label class="zeilenfeld"><span>Name</span><input value=${l.name} maxlength="200" onChange=${umbenennen} /></label>
+    <label class="zeilenfeld"><span>Name</span><${Eingabe} wert=${l.name} maxlength="200" uebernehmen=${umbenennen} /></label>
     ${(!l.besitzer || l.besitzer === k.ich) && html`<label class="schalter"><input type="checkbox" checked=${!!l.geteilt}
       onChange=${(v) => k.tun(() => aufgaben.listeAendern(k.daten, l.id, { geteilt: v.target.checked }).then(() => null))} />Mit ${k.partner} teilen</label>`}
     ${fragt
