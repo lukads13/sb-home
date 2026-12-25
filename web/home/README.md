@@ -76,8 +76,14 @@ Regel, zuerst dort den Fall ändern, dann Kotlin und JavaScript.
 Am PC im Repo-Ordner `.\web\home\ausrollen.ps1` starten. Im Browser reicht danach Neu laden. Die Web-App
 braucht kein Release und keine neue APK.
 
+## Die alte Seite der Bibliothek
+
+Diese Web-App ersetzt `web/bibliothek` (Port 8004, `/bibliothek/`). Sobald sie am Pi läuft: den Ordner
+`pocketbase-public/bibliothek` durch eine Weiterleitung auf `/home/#/bib` ersetzen und `web/bibliothek` im Repo löschen.
+
 ## Grenzen
 
+- Artikel und Videos öffnen im Original. Leseansicht, Markieren, Player und Lesefortschritt gibt es nur am Handy.
 - Erinnerungen lassen sich hier setzen, die Benachrichtigung kommt am Handy.
 - Text, der beim Verbindungsabbruch gerade getippt wird, bleibt als Entwurf im Browser und wird danach gespeichert.
 - Ohne Heimserver nur ansehen. Eintragen geht wieder mit Verbindung (von Lukas am 25.12.2026 so entschieden).

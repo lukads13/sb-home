@@ -2,7 +2,7 @@
 // Heimserver. Lehnt er ab oder ist er weg, kommt der alte Stand zurück und der Aufrufer erfährt es.
 import { HeimserverFehler } from './heimserver.js';
 
-export const SAMMLUNGEN = ['todo_listen', 'todo_aufgaben', 'todo_mein_tag', 'notizen', 'labels'];
+export const SAMMLUNGEN = ['todo_listen', 'todo_aufgaben', 'todo_mein_tag', 'notizen', 'labels', 'lese_eintraege', 'lese_notizen'];
 const ZEICHEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const NEU_VERSUCHEN_MS = 20000;
 

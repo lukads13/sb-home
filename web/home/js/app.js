@@ -9,6 +9,7 @@ import { tagVon } from './logik/datum.js';
 import { Schreiber } from './schreiber.js';
 import { Anmelden } from './seiten/anmelden.js';
 import { AufgabeSeite } from './seiten/aufgabe.js';
+import { BibliothekLinks, BibliothekRechts, EintragSeite } from './seiten/bibliothek.js';
 import { EinstellungenLinks, EinstellungenRechts } from './seiten/einstellungen.js';
 import { HeuteLinks, HeuteRechts } from './seiten/heute.js';
 import { NeuBlatt } from './seiten/neu.js';
@@ -19,7 +20,7 @@ import { Symbol, farbe } from './teile.js';
 import { entwuerfeLeeren } from './textfeld.js';
 import * as weg from './weg.js';
 
-const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }, { id: 'notizen', name: 'Notizen' }];
+const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }, { id: 'notizen', name: 'Notizen' }, { id: 'bib', name: 'Bibliothek' }];
 const HINWEIS_MS = 6000;
 const VERSTECKT_MS = 60000;
 
@@ -136,6 +137,7 @@ function Heft({ profil, look, setLook, abmelden }) {
     klassen: aussehen.klassen(look),
     offen: ort.eintrag,
     gehe: weg.gehe,
+    sagen: (text) => setHinweis({ text }),
     oeffnen: weg.oeffnen,
     ersetzen: weg.ersetzen,
     neueNotiz: (felder) => weg.oeffnen('notizen', schreiber.neu(felder).id),
@@ -146,13 +148,15 @@ function Heft({ profil, look, setLook, abmelden }) {
     heute: () => html`<${HeuteLinks} k=${k} />`,
     todo: () => html`<${TodoLinks} k=${k} ort=${ort} />`,
     notizen: () => html`<${NotizenLinks} k=${k} ort=${ort} />`,
+    bib: () => html`<${BibliothekLinks} k=${k} ort=${ort} />`,
     einstellungen: () => html`<${EinstellungenLinks} profil=${profil} aussehen=${look} aendern=${(a) => setLook({ ...look, ...a })} abmelden=${abmelden} />`,
   }[seite]();
-  const Eintrag = { todo: AufgabeSeite, notizen: NotizSeite }[ort.eintrag?.modul];
+  const Eintrag = { todo: AufgabeSeite, notizen: NotizSeite, bib: EintragSeite }[ort.eintrag?.modul];
   const rechteSeite = Eintrag ? html`<${Eintrag} key=${ort.eintrag.id} k=${k} id=${ort.eintrag.id} />` : {
     heute: () => html`<${HeuteRechts} k=${k} />`,
     todo: () => html`<${TodoRechts} k=${k} ort=${ort} />`,
     notizen: () => html`<${NotizenRechts} />`,
+    bib: () => html`<${BibliothekRechts} />`,
     einstellungen: () => html`<${EinstellungenRechts} module=${MODULE} />`,
   }[seite]();
   // „Neu“ meint auf der Seite der Notizen gleich eine Notiz
@@ -180,8 +184,8 @@ function Heft({ profil, look, setLook, abmelden }) {
       </div>
       <button class="klapp" aria-label=${look.eng ? 'Namen zeigen' : 'Nur Symbole'} onClick=${() => setLook({ ...look, eng: !look.eng })}><${Symbol} n="weit" /><span>Schmaler</span></button>
     </nav>
-    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe(seite === 'notizen' ? 'notizen' : 'todo')} aria-label="Neu" onClick=${() => neuRef.current()}><${Symbol} n="plus" /><span>Neu</span></button>`}
-    ${neuOffen && html`<${NeuBlatt} k=${k} schliessen=${() => setNeuOffen(false)} />`}
+    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe(['notizen', 'bib'].includes(seite) ? seite : 'todo')} aria-label="Neu" onClick=${() => neuRef.current()}><${Symbol} n="plus" /><span>Neu</span></button>`}
+    ${neuOffen && html`<${NeuBlatt} k=${k} art=${seite === 'bib' ? 'bib' : 'todo'} schliessen=${() => setNeuOffen(false)} />`}
     ${hinweis && html`<${Hinweis} hinweis=${hinweis} schliessen=${() => setHinweis(null)} />`}
   </div>`;
 }
