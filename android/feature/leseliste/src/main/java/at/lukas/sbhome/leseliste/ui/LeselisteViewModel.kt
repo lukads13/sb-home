@@ -193,9 +193,27 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { speicher.metaSetzen(BEREICH, b.name) }
     }
 
+    /** Reiter unter dem Kopf: Lesen, Videos oder die Notizen zu beiden. */
+    fun blatt(b: Bereich?) {
+        ansicht(if (b == null) LeseAnsichtArt.Notizen else LeseAnsichtArt.Liste)
+        if (b != null) bereich(b)
+    }
+
+    /**
+     * „Neu“ in der Bibliothek: ein Link von Hand. Danach zeigt die Liste, wo er liegt. Gibt es ihn schon,
+     * springt sie zu diesem Eintrag, statt ihn doppelt anzulegen.
+     */
+    fun linkAufnehmen(url: String) {
+        viewModelScope.launch {
+            val e = speicher.eintragNachUrl(url) ?: LeseAbgleich.linkAufnehmen(getApplication(), url, "")
+            blatt(LeseLogik.bereichVon(e))
+            _zustand.update { it.copy(kategorie = null, status = it.bereich.reiter.firstOrNull { s -> s.text == LeseLogik.anzeigeStatus(e) } ?: Status.Neu) }
+        }
+    }
+
     /** Ziel von außen, etwa die Heute-Karte: Wiedervorlage gibt es nur unter Lesen. */
     fun zeigeWiedervorlage() {
-        bereich(Bereich.Lesen)
+        blatt(Bereich.Lesen)
         reiter(Status.Wiedervorlage)
     }
 
@@ -322,7 +340,7 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             r.vorher.forEach { alt ->
                 val e = jetzt[alt.id] ?: return@forEach
-                LeseAbgleich.eintragAendern(getApplication(), e.copy(status = alt.status, wiedervorlage = alt.wiedervorlage, kategorie = alt.kategorie))
+                LeseAbgleich.eintragAendern(getApplication(), e.copy(status = alt.status, wiedervorlage = alt.wiedervorlage, kategorie = alt.kategorie, fertigAm = alt.fertigAm))
             }
         }
     }

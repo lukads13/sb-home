@@ -80,4 +80,23 @@ class SammelLogikTest {
         val e = MeinTagEintrag("abc", "auf", heute, Instant.parse("2026-12-18T08:00:00Z"), "u1")
         assertEquals(e, TodoJson.meinTag(TodoJson.mitId(e.id, TodoJson.felder(e))))
     }
+
+    @Test
+    fun tagBeimAnlegen() {
+        val tag = LocalDate.of(2026, 12, 25)
+        assertEquals(null, Wann.Heute.faellig(tag))
+        assertEquals(null, Wann.Offen.faellig(tag))
+        assertEquals(LocalDate.of(2026, 12, 26), Wann.Morgen.faellig(tag))
+        assertEquals(LocalDate.of(2027, 1, 1), Wann.Woche.faellig(tag))
+    }
+
+    @Test
+    fun neuSchlaegtOffeneOderErsteEigeneListeVor() {
+        val geteilt = Liste("g", "Einkauf", "x", true)
+        val eigene = Liste("m", "Haushalt", "x", false)
+        assertEquals("g", SammelLogik.vorgeschlageneListe(listOf(geteilt, eigene), "g")?.id)
+        assertEquals("m", SammelLogik.vorgeschlageneListe(listOf(geteilt, eigene), "@mein_tag")?.id)
+        assertEquals("g", SammelLogik.vorgeschlageneListe(listOf(geteilt), null)?.id)
+        assertEquals(null, SammelLogik.vorgeschlageneListe(emptyList(), null))
+    }
 }

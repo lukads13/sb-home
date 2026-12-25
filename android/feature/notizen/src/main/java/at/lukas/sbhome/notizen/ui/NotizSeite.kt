@@ -1,6 +1,13 @@
 package at.lukas.sbhome.notizen.ui
 
-import at.lukas.sbhome.core.ui.Symbole
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import at.lukas.sbhome.core.ui.Wahl
+import at.lukas.sbhome.core.ui.SucheAnbieten
+import at.lukas.sbhome.core.ui.Stand
+import at.lukas.sbhome.core.ui.Reiter
+import at.lukas.sbhome.core.ui.NeuKnopfPlatz
+import at.lukas.sbhome.core.ui.NeuKnopf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,12 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -66,7 +67,7 @@ import java.time.Instant
 internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> Unit) {
     val z by vm.zustand.collectAsStateWithLifecycle()
     val a = z.ansicht
-    BackHandler(enabled = a.editor != null || a.suche != null || a.labelFilter != null || a.bereich != Bereich.Notizen) {
+    BackHandler(enabled = a.editor != null || a.suche != null || a.labelFilter != null || a.bereich !in Bereich.REITER) {
         when {
             a.editor != null -> vm.schliessen()
             a.suche != null -> vm.suchen(null)
@@ -87,10 +88,10 @@ internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> U
         else -> Column(modifier.fillMaxSize().background(Farben.Weiss)) {
             if (a.suche != null) SuchSeite(z, a.suche, vm)
             else when (a.bereich) {
-                Bereich.Notizen, Bereich.Nachschlagen -> Uebersicht(z, vm)
+                in Bereich.REITER -> Uebersicht(z, vm)
                 Bereich.Archiv -> ArchivSeite(z, vm)
                 Bereich.Papierkorb -> PapierkorbSeite(z, vm)
-                Bereich.Labels -> LabelSeite(z, vm)
+                else -> LabelSeite(z, vm)
             }
         }
     }
@@ -113,8 +114,9 @@ internal fun Leiste(z: NotizZustand, vm: NotizViewModel) {
 @Composable
 private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel) {
     val jetzt = jetzt()
-    val nachschlagen = z.ansicht.bereich == Bereich.Nachschlagen
-    val alle = NotizLogik.uebersicht(z.stand.notizen, nachschlagen, jetzt)
+    val bereich = z.ansicht.bereich
+    val alle = if (bereich == Bereich.Geteilt) NotizLogik.geteilt(z.stand.notizen, jetzt)
+    else NotizLogik.uebersicht(z.stand.notizen, bereich == Bereich.Nachschlagen, jetzt)
     val labels = SuchLogik.benutzt(z.stand.labels, alle)
     // Ist das gefilterte Label hier nicht (mehr) in Gebrauch, zählt der Filter nicht
     val filter = z.ansicht.labelFilter?.takeIf { id -> labels.any { it.id == id } }
@@ -129,29 +131,28 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel) {
             MenueEintrag("Papierkorb") { vm.bereichZeigen(Bereich.Papierkorb) },
             MenueEintrag("Labels verwalten") { vm.bereichZeigen(Bereich.Labels) },
         ),
-    ) {
-        IconButton(onClick = { vm.suchen("") }) { Icon(Symbole.Lupe, contentDescription = "In allen Notizen suchen") }
-    }
+        stand = NotizLogik.zuletzt(z.stand.notizen, jetzt)?.let { n ->
+            { Stand(NotizLogik.anzeigeTitel(n), "zuletzt notiert", NotizModul.flaeche) { vm.oeffnen(n.id) } }
+        },
+    )
+    if (z.stand.notizen.isNotEmpty()) SucheAnbieten { vm.suchen("") }
+    Reiter(Bereich.REITER, bereich, NotizModul.flaeche, text = { it.text }, waehlen = vm::bereichZeigen)
     Leiste(z, vm)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BereichChip("Notizen", !nachschlagen) { vm.bereichZeigen(Bereich.Notizen) }
-        BereichChip("Nachschlagen", nachschlagen) { vm.bereichZeigen(Bereich.Nachschlagen) }
-    }
     if (labels.isNotEmpty()) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            labels.forEach { l -> BereichChip(l.name, l.id == filter) { vm.labelFiltern(if (l.id == filter) null else l.id) } }
+            labels.forEach { l -> Wahl(l.name, l.id == filter, NotizModul.flaeche) { vm.labelFiltern(if (l.id == filter) null else l.id) } }
         }
     }
-    HorizontalDivider(color = Farben.Linie)
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (z.stand.geladen && liste.isEmpty()) {
                 item {
                     Leer(
-                        if (nachschlagen) "Was du länger aufheben willst, zum Beispiel Maße oder Haushaltstipps. Es bleibt hier stehen, bis du es wegräumst."
+                        if (bereich == Bereich.Geteilt) "Noch nichts geteilt. Was du hier neu anlegst, sieht ${NotizLogik.partner(z.ansicht.profil)} gleich mit."
+                        else if (bereich == Bereich.Nachschlagen) "Was du länger aufheben willst, zum Beispiel Maße oder Haushaltstipps. Es bleibt hier stehen, bis du es wegräumst."
                         else "Noch keine Notiz. Mit „Neu“ legst du eine an.",
                     )
                 }
@@ -162,27 +163,11 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel) {
                     modifier = Modifier.animateItem(),
                 ) { NotizZeile(n, jetzt, unter = NotizLogik.teilText(n, z.ansicht.ich, z.ansicht.profil), oeffnen = { vm.oeffnen(n.id) }, lang = { aktionenFuer = n }, labels = z.stand.labels) }
             }
-            // Platz, damit der Knopf die letzte Notiz nicht verdeckt
-            item { Box(Modifier.heightIn(min = 88.dp)) }
+            item { Spacer(Modifier.height(NeuKnopfPlatz)) }
         }
-        ExtendedFloatingActionButton(
-            onClick = vm::neu,
-            containerColor = NotizModul.flaeche,
-            contentColor = Farben.Tinte,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        ) { Text("+ Neu", style = MaterialTheme.typography.titleMedium) }
+        NeuKnopf("Neue Notiz", NotizModul.flaeche, vm::neu)
     }
     HinweisLeiste(z, vm)
-}
-
-@Composable
-private fun BereichChip(text: String, an: Boolean, waehlen: () -> Unit) {
-    FilterChip(
-        selected = an,
-        onClick = waehlen,
-        label = { Text(text) },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Tinte, selectedLabelColor = Farben.Weiss),
-    )
 }
 
 @Composable

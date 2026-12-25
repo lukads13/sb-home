@@ -111,4 +111,17 @@ class NotizLogikTest {
         // Vor dem ersten Abgleich kennt das Handy sein Konto noch nicht
         assertNull(NotizLogik.teilText(Notiz("b"), null, Profil.Lukas))
     }
+
+    @Test
+    fun geteiltesUndZuletztNotiert() {
+        val alle = listOf(
+            Notiz("1", geteilt = true, geaendertAm = vor(3)),
+            Notiz("2", geteilt = true, nachschlagen = true, geaendertAm = vor(2)),
+            Notiz("3", geaendertAm = vor(1)),
+            Notiz("4", geteilt = true, geaendertAm = jetzt, archiviertAm = jetzt),
+        )
+        assertEquals(listOf("1", "2"), NotizLogik.geteilt(alle, jetzt).map { it.id })
+        assertEquals("3", NotizLogik.zuletzt(alle, jetzt)?.id)
+        assertEquals(null, NotizLogik.zuletzt(emptyList(), jetzt))
+    }
 }

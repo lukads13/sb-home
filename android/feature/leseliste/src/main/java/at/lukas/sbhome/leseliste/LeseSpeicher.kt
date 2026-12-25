@@ -1,5 +1,6 @@
 package at.lukas.sbhome.leseliste
 
+import java.time.LocalDate
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -19,7 +20,7 @@ private const val VIDEO_STAND =
  * der Abgleich bringt Änderungen später zum Heimserver und holt dessen Stand.
  */
 class LeseSpeicher private constructor(context: Context) :
-    SQLiteOpenHelper(context, "leseliste.db", null, 4) {
+    SQLiteOpenHelper(context, "leseliste.db", null, 5) {
 
     private val _stand = MutableStateFlow(0)
 
@@ -31,7 +32,8 @@ class LeseSpeicher private constructor(context: Context) :
             """CREATE TABLE eintraege (
                 id TEXT PRIMARY KEY, url TEXT NOT NULL, titel TEXT NOT NULL, seite TEXT NOT NULL,
                 art TEXT NOT NULL, kategorie TEXT NOT NULL, status TEXT NOT NULL, wiedervorlage TEXT NOT NULL,
-                gespeichert TEXT NOT NULL, neu INTEGER NOT NULL, offen INTEGER NOT NULL, titel_vorlaeufig INTEGER NOT NULL)""",
+                gespeichert TEXT NOT NULL, neu INTEGER NOT NULL, offen INTEGER NOT NULL, titel_vorlaeufig INTEGER NOT NULL,
+                fertig_am TEXT NOT NULL DEFAULT '')""",
         )
         db.execSQL(
             """CREATE TABLE notizen (
@@ -56,6 +58,8 @@ class LeseSpeicher private constructor(context: Context) :
         }
         // Version 4: wo ein Video steht (Sekunden) und wie lang es ist, nur am Handy
         if (alt < 4) db.execSQL(VIDEO_STAND)
+        // Version 5: wann etwas fertig gelesen oder geschaut war, nur am Handy
+        if (alt < 5) db.execSQL("ALTER TABLE eintraege ADD COLUMN fertig_am TEXT NOT NULL DEFAULT ''")
     }
 
     private fun geaendert() { _stand.value++ }
@@ -68,11 +72,10 @@ class LeseSpeicher private constructor(context: Context) :
         }
     }
 
-    suspend fun eintrag(id: String): Eintrag? = withContext(Dispatchers.IO) {
-        readableDatabase.rawQuery("SELECT * FROM eintraege WHERE id = ?", arrayOf(id)).use { c ->
-            if (c.moveToFirst()) eintragAus(c) else null
-        }
-    }
+    suspend fun eintrag(id: String): Eintrag? = withContext(Dispatchers.IO) { gemerkt(readableDatabase, id) }
+
+    private fun gemerkt(db: SQLiteDatabase, id: String): Eintrag? =
+        db.rawQuery("SELECT * FROM eintraege WHERE id = ?", arrayOf(id)).use { c -> if (c.moveToFirst()) eintragAus(c) else null }
 
     suspend fun eintragNachUrl(url: String): Eintrag? = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery("SELECT * FROM eintraege WHERE url = ?", arrayOf(url)).use { c ->
@@ -82,7 +85,7 @@ class LeseSpeicher private constructor(context: Context) :
 
     /** Speichert eine Änderung am Handy und merkt sie für den Abgleich vor. */
     suspend fun eintragAendern(e: Eintrag) = withContext(Dispatchers.IO) {
-        writableDatabase.insertWithOnConflict("eintraege", null, werte(e.copy(offen = true)), SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.insertWithOnConflict("eintraege", null, werte(LeseLogik.mitFertigTag(e.copy(offen = true), gemerkt(writableDatabase, e.id), LocalDate.now())), SQLiteDatabase.CONFLICT_REPLACE)
         geaendert()
     }
 
@@ -91,7 +94,7 @@ class LeseSpeicher private constructor(context: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
-            z.speichern.forEach {
+            z.speichern.map { LeseLogik.mitFertigTag(it, gemerkt(db, it.id), LocalDate.now()) }.forEach {
                 db.insertWithOnConflict("eintraege", null, werte(it.copy(neu = false, offen = false, titelVorlaeufig = false)), SQLiteDatabase.CONFLICT_REPLACE)
             }
             z.loeschen.forEach { db.delete("eintraege", "id = ?", arrayOf(it)) }
@@ -131,6 +134,7 @@ class LeseSpeicher private constructor(context: Context) :
         art = c.text("art"), kategorie = c.text("kategorie"), status = c.text("status"),
         wiedervorlage = c.text("wiedervorlage"), gespeichert = c.text("gespeichert"),
         neu = c.zahl("neu") == 1, offen = c.zahl("offen") == 1, titelVorlaeufig = c.zahl("titel_vorlaeufig") == 1,
+        fertigAm = c.text("fertig_am"),
     )
 
     private fun werte(e: Eintrag) = ContentValues().apply {
@@ -139,6 +143,7 @@ class LeseSpeicher private constructor(context: Context) :
         put("wiedervorlage", e.wiedervorlage); put("gespeichert", e.gespeichert)
         put("neu", if (e.neu) 1 else 0); put("offen", if (e.offen) 1 else 0)
         put("titel_vorlaeufig", if (e.titelVorlaeufig) 1 else 0)
+        put("fertig_am", e.fertigAm)
     }
 
     // ---------- Notizen ----------

@@ -91,7 +91,7 @@ private fun Beschrieben(blatt: @Composable () -> Unit) = CompositionLocalProvide
 
 /**
  * Rahmen des Hefts (docs/DESIGN.md): der Umschlag, darauf ein Blatt für die Seite und rechts der Streifen
- * mit dem Regler für die Einstellungen und einer Lasche je Modul, unten beim Daumen. Der Pfeil klappt die
+ * mit Lupe, Regler für die Einstellungen und einer Lasche je Modul, unten beim Daumen. Der Pfeil klappt die
  * Laschen ein, dann bekommt das Blatt die ganze Breite.
  */
 @Composable
@@ -102,6 +102,8 @@ fun HeftRahmen(
     klappen: (Boolean) -> Unit,
     waehlen: (String) -> Unit,
     einstellungen: () -> Unit,
+    /** null = hier gibt es nichts zu durchsuchen. */
+    suche: (() -> Unit)?,
     blatt: @Composable () -> Unit,
 ) {
     val rollen = rememberScrollState()
@@ -127,6 +129,7 @@ fun HeftRahmen(
             Column(
                 Modifier.align(Alignment.CenterEnd).width(StreifenBreite).fillMaxHeight().navigationBarsPadding().padding(top = 4.dp, bottom = 6.dp),
             ) {
+                if (suche != null) IconButton(onClick = suche) { Icon(Symbole.Lupe, contentDescription = "Suchen", tint = Farben.Weiss) }
                 IconButton(onClick = einstellungen) { Icon(Symbole.Regler, contentDescription = "Einstellungen", tint = Farben.Weiss) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Laschen(laschen, aktiv, rollen, waehlen)

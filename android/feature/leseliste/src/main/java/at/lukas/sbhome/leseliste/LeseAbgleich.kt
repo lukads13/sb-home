@@ -1,5 +1,8 @@
 package at.lukas.sbhome.leseliste
 
+import at.lukas.sbhome.leseliste.ui.KATEGORIEN_UMBENANNT
+import at.lukas.sbhome.leseliste.ui.KATEGORIEN_LISTE
+import java.time.LocalDate
 import android.content.Context
 import at.lukas.sbhome.core.daten.AbgleichLogik
 import at.lukas.sbhome.core.daten.Abgleicher
@@ -96,6 +99,28 @@ class LeseAbgleich(context: Context) : Abgleicher {
             val besitzer = speicher.meta(BESITZER)
             if (besitzer == null) HeimserverAbgleich.bald(context) // wird beim Abgleich nachgereicht
             else HeimserverAbgleich.aendern(context, EINTRAEGE, e.id, if (e.neu) Art.Anlegen else Art.Aendern, LeseLogik.eintragFelder(e, besitzer))
+        }
+
+        /** Legt einen Link unter „Neu“ ab. Ob Lesen oder Video, erkennt die Adresse; die Kategorie wird vorgeschlagen. */
+        suspend fun linkAufnehmen(context: Context, url: String, titel: String): Eintrag {
+            // Der Vorschlag folgt Umbenennungen; gibt es die Kategorie nicht mehr, bleibt sie leer.
+            val speicher = LeseSpeicher.von(context)
+            val vorhanden = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), speicher.eintraege())
+            val umbenannt = LeseLogik.umbenanntLesen(speicher.meta(KATEGORIEN_UMBENANNT))
+            val e = Eintrag(
+                id = LeseLogik.neueId(),
+                url = url,
+                titel = titel,
+                seite = LeseLogik.seiteAusUrl(url),
+                art = if (LeseLogik.istVideo(url)) "Video" else "Artikel",
+                kategorie = LeseLogik.vorschlagFolgen(LeseLogik.kategorieVorschlag(url, titel), umbenannt, vorhanden).orEmpty(),
+                status = Status.Neu.text,
+                gespeichert = LeseLogik.pbDatum(LocalDate.now()),
+                neu = true,
+                titelVorlaeufig = true,
+            )
+            eintragAendern(context, e)
+            return e
         }
 
         /** Löscht einen Eintrag am Handy und, beim nächsten Abgleich, am Heimserver (erst die Notiz, dann den Eintrag). */
