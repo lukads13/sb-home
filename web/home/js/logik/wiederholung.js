@@ -25,6 +25,21 @@ export function regel(o) {
   };
 }
 
+/** Das Gegenstück zu `regel`: wie die App es am Heimserver ablegt. */
+export function alsJson(w) {
+  const { art, abstand, tage, abErledigen, monatstag } = w;
+  return { art, abstand, tage, modus: abErledigen ? 'erledigen' : 'plan', ...(monatstag ? { monatstag } : {}) };
+}
+
+/** Neue Regel; Woche merkt sich den Tag des Fälligkeitsdatums, Monat den Monatstag. */
+export const vorlage = (art, faellig) => ({
+  art,
+  abstand: 1,
+  tage: art === 'werktag' ? WERKTAGE : art === 'woche' ? [wochentag(faellig)] : [],
+  abErledigen: false,
+  monatstag: art === 'monat' ? tagImMonat(faellig) : null,
+});
+
 export function text(w) {
   const { text: name, einzahl, mehrzahl } = ARTEN[w.art];
   const einheit = w.abstand > 1 ? mehrzahl : einzahl;
