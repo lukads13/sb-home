@@ -249,14 +249,16 @@ function loeschen(e) {
 }
 
 function termine(e) {
-  const { kalender, von, bis } = e.requestInfo().query
+  // Mit `kurz` kommen nur Titel, Zeit und Ort, für Suche und Pinnwand über gut zwei Jahre
+  const { kalender, von, bis, kurz } = e.requestInfo().query
   const a = Date.parse(von)
   const b = Date.parse(bis)
-  if (!kalender || !(b > a) || b - a > 400 * 86400000) throw new BadRequestError("Kalender und Zeitraum fehlen.")
+  if (!kalender || !(b > a) || b - a > 800 * 86400000) throw new BadRequestError("Kalender und Zeitraum fehlen.")
   const felder = formular({ timeMin: new Date(a).toISOString(), timeMax: new Date(b).toISOString(), singleEvents: "true", maxResults: "2500" })
   // Ohne den Arbeitsort, der ist kein Termin
   const arten = ["birthday", "default", "focusTime", "fromGmail", "outOfOffice"].map((t) => `&eventTypes=${t}`).join("")
-  const { kopf, items } = googleListe(e.auth.id, `/calendars/${encodeURIComponent(kalender)}/events`, felder + arten)
+  const nur = kurz ? `&${formular({ fields: "accessRole,nextPageToken,items(id,summary,location,start,end,status,recurringEventId,visibility)" })}` : ""
+  const { kopf, items } = googleListe(e.auth.id, terminPfad(kalender), felder + arten + nur)
   return e.json(200, {
     termine: items.filter((t) => t.status !== "cancelled" && t.start && t.end).map((t) => termin(t, kopf)),
   })

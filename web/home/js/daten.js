@@ -2,7 +2,7 @@
 // Heimserver. Lehnt er ab oder ist er weg, kommt der alte Stand zurück und der Aufrufer erfährt es.
 import { HeimserverFehler } from './heimserver.js';
 
-export const SAMMLUNGEN = ['todo_listen', 'todo_aufgaben', 'todo_mein_tag', 'notizen', 'labels', 'lese_eintraege', 'lese_notizen'];
+export const SAMMLUNGEN = ['todo_listen', 'todo_aufgaben', 'todo_mein_tag', 'notizen', 'labels', 'lese_eintraege', 'lese_notizen', 'pinnwand', 'sammlungen'];
 const ZEICHEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const NEU_VERSUCHEN_MS = 20000;
 
@@ -110,7 +110,11 @@ export class Daten {
     try {
       for (let versuch = 0; ; versuch++) {
         const vorher = this.bewegung;
-        const listen = await Promise.all(SAMMLUNGEN.map((s) => this.server.alle(s)));
+        const listen = await Promise.all(SAMMLUNGEN.map((s) => this.server.alle(s).catch((f) => {
+          // Eine Sammlung, die am Heimserver noch nicht eingerichtet ist, soll die übrigen Module nicht aufhalten
+          if (f.status === 404) return [];
+          throw f;
+        })));
         if (lauf !== this.lauf) return;
         // Hat sich beim Laden etwas geändert, ist die Antwort vielleicht schon alt
         if (vorher === this.bewegung && !this.unterwegs.size) {

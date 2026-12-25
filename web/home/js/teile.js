@@ -3,9 +3,10 @@ import { html, useLayoutEffect, useRef } from './ansicht.js';
 
 const SYMBOLE = {
   heute: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
+  wand: '<path d="M8.5 3.5h7l-1 6 3 3.5v1.5h-11V13l3-3.5z"/><path d="M12 14.5V21"/>',
   todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.3l2.5 2.4 4.700-5"/>',
   notizen: '<path d="M6 4h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM20 14h-4a2 2 0 0 0-2 2v4M8 9h8M8 13h4"/>',
-  bib: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500M12 6.500C14 5 17 4.500 20 5v13c-3-.5-6 0-8 1.500M12 6.500v13"/>',
+  bib: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.5M12 6.500C14 5 17 4.500 20 5v13c-3-.5-6 0-8 1.5M12 6.500v13"/>',
   kalender: '<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10.500h16"/>',
   raus: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   lupe: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
@@ -14,7 +15,7 @@ const SYMBOLE = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   weit: '<path d="M9 5l7 7-7 7"/>',
   zu: '<path d="M6 6l12 12M18 6L6 18"/>',
-  zwei: '<circle cx="8.500" cy="8.500" r="3.500"/><path d="M2.500 19.500c.6-3.700 3-5.500 6-5.500s5.400 1.800 6 5.500M15 5.300a3.500 3.500 0 0 1 0 6.400M17.500 14.500c2.200.6 3.600 2.300 4 5"/>',
+  zwei: '<circle cx="8.500" cy="8.500" r="3.5"/><path d="M2.500 19.500c.6-3.700 3-5.500 6-5.500s5.400 1.800 6 5.500M15 5.300a3.5 3.5 0 0 1 0 6.400M17.500 14.500c2.200.6 3.600 2.300 4 5"/>',
 };
 
 export const Symbol = ({ n, klasse = 'i', name }) =>
@@ -85,10 +86,11 @@ export const Kopf = ({ titel, unter, children }) =>
   html`<div class="kopf"><div><h1>${titel}</h1>${unter && html`<small>${unter}</small>`}</div>${children}</div>`;
 
 /** Kopfzeile eines geöffneten Eintrags mit Modul und Schließen. */
-export const EintragKopf = ({ modul, name, schliessen, children }) =>
+export const EintragKopf = ({ modul, name, schliessen, nadel, children }) =>
   html`<div class="zu" style=${farbe(modul)}>
     <span><i class="pu"></i>${name}</span>
     ${children}
+    ${nadel && html`<button class="rund nadel" aria-label="An die Pinnwand" title=${nadel.an ? 'Hängt an der Pinnwand' : 'An die Pinnwand'} aria-pressed=${String(nadel.an)} onClick=${nadel.umschalten}><${Symbol} n="wand" /></button>`}
     <button class="rund" aria-label="Eintrag schließen" onClick=${schliessen}><${Symbol} n="zu" /></button>
   </div>`;
 
