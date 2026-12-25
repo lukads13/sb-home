@@ -9,9 +9,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 const val ZIEL_MODUL = "sbhome_ziel_modul"
 const val ZIEL_SEITE = "sbhome_ziel_seite"
 
-/** Wo ein Modul in der Hülle erscheint. */
-enum class Platz { Leiste, Mehr }
-
 /**
  * Eine Zeile einer Heute-Karte, z. B. eine Aufgabe aus „Mein Tag“. Mit [abhaken] zeigt die Hülle ein
  * Häkchen; das Modul erledigt über seine Warteschlange, also auch offline. `ziel` öffnet die Stelle im Modul.
@@ -46,11 +43,13 @@ interface SbModul {
     /** Fest und kurz, z. B. "leseliste"; auch Ziel von Benachrichtigungen. */
     val id: String
     val titel: String
-    /** Eine Zeile für „Mehr“. */
+    /** Eine Zeile für „Module anordnen“. */
     val beschreibung: String
     val symbol: ImageVector
+    /** Dunkle Modulfarbe für Schrift und Symbole auf dem Blatt. */
     val farbe: Color
-    val platz: Platz
+    /** Helle Modulfarbe als Fläche, z. B. für die Lasche; darauf steht `Farben.Tinte`. */
+    val flaeche: Color
     /** false = gemergt, aber am Handy noch ausgeblendet. */
     val sichtbar: Boolean get() = true
 
@@ -59,8 +58,8 @@ interface SbModul {
     fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit)
 
     /**
-     * true = das Modul hat eine Einstellungsseite. Dann steht im Menü (drei Punkte) im Kopf des Moduls
-     * unten „Einstellungen“, und unter Mehr → Module anpassen ein Zahnrad.
+     * true = das Modul hat eine Einstellungsseite. Sie öffnet sich über den Regler oben rechts im Umschlag,
+     * solange das Modul zu sehen ist. Ohne eigene Seite öffnet der Regler die Einstellungen der App.
      */
     val hatEinstellungen: Boolean get() = false
 
@@ -71,4 +70,8 @@ interface SbModul {
     /** Optional: Karten für „Heute“, z. B. fällige Wiedervorlagen. */
     @Composable
     fun heuteKarten(): List<HeuteKarte> = emptyList()
+
+    /** Optional: kleine Zahl an der Lasche für das, was heute noch offen ist. 0 = keine. */
+    @Composable
+    fun laschenZahl(): Int = 0
 }

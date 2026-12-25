@@ -37,7 +37,7 @@ import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.leseliste.LeseLogik
 
 private val Rot = Color(0xFFA8302A)
-private val Gesperrt = Color(0xFFB3BBC8)
+private val Gesperrt = Farben.Linie
 
 /** Einstellungen der Leseliste: Kategorien umbenennen, neu anlegen und leere löschen. */
 @Composable
@@ -49,7 +49,7 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
     val anzahl = LeseLogik.anzahlJeKategorie(z.eintraege)
 
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        Kopf(titel = "Kategorien", unter = "Einstellungen der Bibliothek", zurueck = zurueck, einstellungen = null)
+        Kopf(titel = "Kategorien", unter = "Einstellungen der Bibliothek", zurueck = zurueck)
         if (z.profil == null) {
             Text(
                 "Melde dich zuerst in der Bibliothek an.",
@@ -98,7 +98,7 @@ internal fun KategorienSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck
         }
         Button(
             onClick = { bearbeiten = "" },
-            colors = ButtonDefaults.buttonColors(containerColor = Farben.Leseliste),
+            colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.Tinte),
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
         ) { Text("Neue Kategorie") }
     }

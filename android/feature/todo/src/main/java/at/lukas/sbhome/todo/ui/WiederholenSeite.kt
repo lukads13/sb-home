@@ -61,7 +61,7 @@ internal fun ColumnScope.WiederholenSeite(a: Aufgabe, speichern: (Wiederholung?)
 
     Kopf("Wiederholen", a.titel, zurueck) {
         TextButton(onClick = { speichern(regel); zurueck() }) {
-            Text("Fertig", color = Farben.TodoHell, style = MaterialTheme.typography.labelLarge)
+            Text("Fertig", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge)
         }
     }
     Column(
@@ -142,6 +142,6 @@ private fun Auswahl(text: String, an: Boolean, waehlen: () -> Unit) {
         selected = an,
         onClick = waehlen,
         label = { Text(text) },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.Todo, selectedLabelColor = Farben.Weiss),
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Farben.TodoHell, selectedLabelColor = Farben.Tinte),
     )
 }

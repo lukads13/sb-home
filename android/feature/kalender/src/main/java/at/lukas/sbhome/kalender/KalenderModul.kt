@@ -1,5 +1,6 @@
 package at.lukas.sbhome.kalender
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.MenueEintrag
-import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.ui.EinstellungenSeite
@@ -35,8 +35,20 @@ object KalenderModul : SbModul {
     override val beschreibung = "Termine aus dem Google Kalender"
     override val symbol = Symbole.Kalender
     override val farbe = Farben.Kalender
-    override val platz = Platz.Leiste
+    override val flaeche = Farben.KalenderHell
     override val hatEinstellungen = true
+
+    /** Termine, die heute noch kommen oder laufen. */
+    @Composable
+    override fun laschenZahl(): Int {
+        val vm: KalenderHeuteViewModel = viewModel()
+        LifecycleResumeEffect(Unit) {
+            vm.neuLaden()
+            onPauseOrDispose { }
+        }
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        return KalenderRaster.alsNaechstesAb(z.termine, z.jetzt).first().second.size
+    }
 
     @Composable
     override fun Einstellungen(modifier: Modifier, zurueck: () -> Unit) {

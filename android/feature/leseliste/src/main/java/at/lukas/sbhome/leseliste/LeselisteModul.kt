@@ -1,5 +1,6 @@
 package at.lukas.sbhome.leseliste
 
+import at.lukas.sbhome.core.ui.Reiter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,7 +9,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeuteKarte
-import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
 import androidx.activity.compose.BackHandler
@@ -27,7 +27,7 @@ object LeselisteModul : SbModul {
     override val beschreibung = "Gespeicherte Artikel und Videos sichten und sortieren"
     override val symbol = Symbole.Buch
     override val farbe = Farben.Leseliste
-    override val platz = Platz.Mehr
+    override val flaeche = Farben.LeselisteHell
     override val hatEinstellungen = true
 
     /** Einstellungen der Bibliothek: Kategorien selbst pflegen. */

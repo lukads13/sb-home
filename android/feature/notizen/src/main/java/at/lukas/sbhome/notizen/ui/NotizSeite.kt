@@ -1,5 +1,6 @@
 package at.lukas.sbhome.notizen.ui
 
+import at.lukas.sbhome.core.ui.Symbole
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,9 +75,9 @@ internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> U
         }
     }
     when {
-        !a.kontoGeprueft -> Column(modifier.fillMaxSize()) { Kopf(TITEL, null, zurueck) }
+        !a.kontoGeprueft -> Column(modifier.fillMaxSize()) { Kopf(TITEL) }
         !a.angemeldet -> Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-            Kopf(TITEL, null, zurueck)
+            Kopf(TITEL)
             NichtAngemeldet(
                 text = "Deine Notizen liegen am Heimserver und als Kopie am Handy, damit sie auch ohne Netz gehen. Dafür braucht SB Home einmal die Anmeldung, sie gilt für alle Module.",
                 farbe = NotizModul.farbe,
@@ -86,7 +87,7 @@ internal fun NotizSeite(modifier: Modifier, vm: NotizViewModel, zurueck: () -> U
         else -> Column(modifier.fillMaxSize().background(Farben.Weiss)) {
             if (a.suche != null) SuchSeite(z, a.suche, vm)
             else when (a.bereich) {
-                Bereich.Notizen, Bereich.Nachschlagen -> Uebersicht(z, vm, zurueck)
+                Bereich.Notizen, Bereich.Nachschlagen -> Uebersicht(z, vm)
                 Bereich.Archiv -> ArchivSeite(z, vm)
                 Bereich.Papierkorb -> PapierkorbSeite(z, vm)
                 Bereich.Labels -> LabelSeite(z, vm)
@@ -110,7 +111,7 @@ internal fun Leiste(z: NotizZustand, vm: NotizViewModel) {
 }
 
 @Composable
-private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel, zurueck: () -> Unit) {
+private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel) {
     val jetzt = jetzt()
     val nachschlagen = z.ansicht.bereich == Bereich.Nachschlagen
     val alle = NotizLogik.uebersicht(z.stand.notizen, nachschlagen, jetzt)
@@ -122,14 +123,14 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel, zurueck:
     aktionenFuer?.let { NotizAktionen(it, z, vm) { aktionenFuer = null } }
 
     Kopf(
-        TITEL, null, zurueck,
+        TITEL,
         menue = listOf(
             MenueEintrag("Archiv") { vm.bereichZeigen(Bereich.Archiv) },
             MenueEintrag("Papierkorb") { vm.bereichZeigen(Bereich.Papierkorb) },
             MenueEintrag("Labels verwalten") { vm.bereichZeigen(Bereich.Labels) },
         ),
     ) {
-        IconButton(onClick = { vm.suchen("") }) { Icon(Lupe, contentDescription = "In allen Notizen suchen", tint = Farben.Weiss) }
+        IconButton(onClick = { vm.suchen("") }) { Icon(Symbole.Lupe, contentDescription = "In allen Notizen suchen") }
     }
     Leiste(z, vm)
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,8 +167,8 @@ private fun ColumnScope.Uebersicht(z: NotizZustand, vm: NotizViewModel, zurueck:
         }
         ExtendedFloatingActionButton(
             onClick = vm::neu,
-            containerColor = NotizModul.farbe,
-            contentColor = Farben.Weiss,
+            containerColor = NotizModul.flaeche,
+            contentColor = Farben.Tinte,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
         ) { Text("+ Neu", style = MaterialTheme.typography.titleMedium) }
     }
@@ -190,7 +191,7 @@ private fun ColumnScope.ArchivSeite(z: NotizZustand, vm: NotizViewModel) {
     val liste = NotizLogik.archiv(z.stand.notizen, jetzt)
     var aktionenFuer by remember { mutableStateOf<Notiz?>(null) }
     aktionenFuer?.let { NotizAktionen(it, z, vm) { aktionenFuer = null } }
-    Kopf("Archiv", anzahlText(liste.size), { vm.bereichZeigen(Bereich.Notizen) }, einstellungen = null)
+    Kopf("Archiv", anzahlText(liste.size), { vm.bereichZeigen(Bereich.Notizen) })
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (liste.isEmpty()) item { Leer("Leer. Wische eine Notiz zur Seite, dann liegt sie hier. Gelöscht wird im Archiv nichts.") }
@@ -232,7 +233,6 @@ private fun ColumnScope.PapierkorbSeite(z: NotizZustand, vm: NotizViewModel) {
     Kopf(
         "Papierkorb", anzahlText(liste.size), { vm.bereichZeigen(Bereich.Notizen) },
         menue = if (liste.isEmpty()) emptyList() else listOf(MenueEintrag("Papierkorb leeren …") { leeren = true }),
-        einstellungen = null,
     )
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {

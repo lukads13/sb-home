@@ -1,9 +1,11 @@
 package at.lukas.sbhome
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import at.lukas.sbhome.core.ui.ZIEL_MODUL
@@ -17,7 +19,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Oben liegt der dunkle Umschlag, unten das helle Blatt.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         ziel.value = zielAus(intent)
         setContent { SbHomeApp(ziel = ziel.value, zielErledigt = { ziel.value = null }) }
     }

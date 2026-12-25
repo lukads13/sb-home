@@ -15,7 +15,6 @@ import at.lukas.sbhome.core.daten.Abgleicher
 import at.lukas.sbhome.core.daten.ZeitQuelle
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.Kopf
-import at.lukas.sbhome.core.ui.Platz
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.kalender.KalenderModul
@@ -28,15 +27,15 @@ import at.lukas.sbhome.todo.TodoModul
 import at.lukas.sbhome.todo.TodoZeitQuelle
 
 /**
- * Alle eingebauten Module, in der Reihenfolge der Leiste und von „Mehr“.
+ * Alle eingebauten Module, in der Reihenfolge ihrer Laschen, solange niemand sie umordnet.
  * Ein neues Modul ist hier eine Zeile.
  */
 val alleModule: List<SbModul> = listOf(
-    PlatzhalterModul("fotos", "Fotos", Symbole.Bild, Farben.Fotos, "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein."),
     TodoModul,
     KalenderModul,
-    LeselisteModul,
     NotizModul,
+    LeselisteModul,
+    PlatzhalterModul("fotos", "Fotos", Symbole.Bild, Farben.Fotos, Farben.FotosHell, "Die Foto-App bleibt vorerst eigenständig. Später zieht sie hier als Modul ein."),
 )
 
 /**
@@ -63,10 +62,10 @@ private class PlatzhalterModul(
     override val titel: String,
     override val symbol: ImageVector,
     override val farbe: Color,
+    override val flaeche: Color,
     private val text: String,
 ) : SbModul {
     override val beschreibung = text
-    override val platz = Platz.Leiste
 
     @Composable
     override fun Seite(modifier: Modifier, ziel: String?, zurueck: () -> Unit) {

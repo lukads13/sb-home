@@ -66,7 +66,7 @@ internal fun TerminFormular(
     val e = f.eingabe
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
         Kopf(if (f.id == null) "Neuer Termin" else "Termin bearbeiten", zurueck = abbrechen) {
-            TextButton(onClick = speichern, enabled = !f.speichert) { Text("Speichern", color = Farben.Weiss, style = MaterialTheme.typography.titleMedium) }
+            TextButton(onClick = speichern, enabled = !f.speichert) { Text("Speichern", color = Farben.Tinte, style = MaterialTheme.typography.titleMedium) }
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -85,7 +85,7 @@ internal fun TerminFormular(
                 Switch(
                     checked = e.ganztags,
                     onCheckedChange = { aendern(e.mitGanztags(it)) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Farben.Todo),
+                    colors = SwitchDefaults.colors(checkedTrackColor = Farben.Kalender),
                 )
             }
             ZeitZeile(if (e.ganztags) "Erster Tag" else "Beginn", e.beginn, e.ganztags) { aendern(e.mitBeginn(it)) }

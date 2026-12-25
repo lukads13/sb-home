@@ -36,7 +36,7 @@ internal fun EinstellungenSeite(modifier: Modifier, zurueck: () -> Unit) {
     val context = LocalContext.current
     var symbol by remember { mutableStateOf(LauncherSymbol.an(context)) }
     Column(modifier.fillMaxSize().background(Farben.Weiss)) {
-        Kopf("Einstellungen", unter = "Notizen", zurueck = zurueck, einstellungen = null)
+        Kopf("Einstellungen", unter = "Notizen", zurueck = zurueck)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Row(
                 Modifier.fillMaxWidth().toggleable(value = symbol, role = Role.Switch) { an -> LauncherSymbol.setzen(context, an); symbol = an },

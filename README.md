@@ -38,7 +38,7 @@ Der Schlüssel wird nie eingecheckt. Geht er verloren, lassen sich Updates nicht
 installierte App einspielen (dann einmal deinstallieren und neu installieren).
 
 ## Lizenzen
-Schrift Atkinson Hyperlegible Next unter der SIL Open Font License, siehe `docs/lizenzen/`.
+Schriften Gabarito, Figtree und Atkinson Hyperlegible Next (Leseansicht und Notiz-Editor) unter der SIL Open Font License, siehe `docs/lizenzen/`.
 
 ## Dokumente
 - [`CLAUDE.md`](CLAUDE.md): Arbeitsregeln

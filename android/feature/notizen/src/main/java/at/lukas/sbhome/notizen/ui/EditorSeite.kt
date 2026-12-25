@@ -69,7 +69,7 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
 
     OhneSchieben()
 
-    // Unter der Seite liegt die Leiste der App. Die Tastatur verdeckt sie zuerst, also zählt nur der Rest.
+    // Unter der Seite liegt die Leiste von Android. Die Tastatur verdeckt sie zuerst, also zählt nur der Rest.
     // Es zählt gleich die Zielhöhe der Tastatur: Der Editor ändert seine Größe einmal, nicht bei jedem Bild.
     val dichte = LocalDensity.current
     var unten by remember { mutableIntStateOf(0) }
@@ -84,7 +84,6 @@ internal fun EditorSeite(modifier: Modifier, z: NotizZustand, e: EditorStand, vm
             unter = n?.let { listOfNotNull(statusText(it, jetzt), NotizLogik.teilText(it, z.ansicht.ich, z.ansicht.profil)).joinToString(" · ").ifEmpty { null } },
             zurueck = vm::schliessen,
             menue = if (n == null) emptyList() else notizMenue(n, vm) { labels = true },
-            einstellungen = null,
         )
         Leiste(z, vm)
         if (n != null && (n.quelleUrl.isNotEmpty() || n.quelleTitel.isNotEmpty())) {

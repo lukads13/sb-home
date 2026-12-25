@@ -104,7 +104,7 @@ internal fun ColumnScope.MeinTagSeite(z: TodoZustand, vm: TodoViewModel) {
         TextButton(onClick = { zeigeVorschlaege = true }) {
             Text(
                 if (vorschlaege.isEmpty()) "Vorschläge" else "Vorschläge (${vorschlaege.size})",
-                color = Farben.TodoHell,
+                color = Farben.Todo,
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -215,7 +215,7 @@ private fun NeueFuerHeute(listenName: String, anlegen: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { senden() }),
             modifier = Modifier.weight(1f),
         )
-        Button(onClick = senden, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Farben.Todo)) { Text("Dazu") }
+        Button(onClick = senden, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Farben.TodoHell, contentColor = Farben.Tinte)) { Text("Dazu") }
     }
 }
 

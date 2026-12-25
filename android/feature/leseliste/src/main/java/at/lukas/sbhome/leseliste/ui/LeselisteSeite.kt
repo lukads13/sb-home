@@ -1,5 +1,6 @@
 package at.lukas.sbhome.leseliste.ui
 
+import at.lukas.sbhome.core.ui.SuchKopf
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.NichtAngemeldet
 import at.lukas.sbhome.core.ui.HeimserverLeiste
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,15 +79,6 @@ import at.lukas.sbhome.leseliste.Notiz
 import at.lukas.sbhome.leseliste.Sortierung
 import at.lukas.sbhome.leseliste.Status
 import at.lukas.sbhome.leseliste.Treffer
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -143,8 +134,8 @@ fun LeselisteSeite(modifier: Modifier, vm: LeselisteViewModel, zurueck: () -> Un
                 alle = { vm.auswahlAlle(LeseLogik.filtern(z.eintraege, z.status, z.kategorie, z.sortierung, z.bereich).map { it.id }) },
                 schliessen = vm::auswahlEnde,
             )
-            z.suche != null -> SuchKopf(z.suche, vm::suchen, vm::sucheSchliessen)
-            else -> LeseKopf(z, zurueck, vm::ansicht, vm::sortierung, vm::sucheOeffnen, vm::auswahlStarten)
+            z.suche != null -> SuchKopf(z.suche, "Titel, Quelle, Notizen", vm::suchen, vm::sucheSchliessen)
+            else -> LeseKopf(z, vm::ansicht, vm::sortierung, vm::sucheOeffnen, vm::auswahlStarten)
         }
         AbgleichLeiste(z, vm::abgleichen)
         Box(Modifier.weight(1f)) {
@@ -205,7 +196,7 @@ private fun FertigFrage(e: Eintrag, ja: () -> Unit, nein: () -> Unit, modifier: 
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = nein) { Text("Noch nicht", color = Farben.TinteGedaempft) }
-            TextButton(onClick = ja) { Text("Ja, fertig", color = Color(0xFFE7B8E1)) }
+            TextButton(onClick = ja) { Text("Ja, fertig", color = Farben.LeselisteHell) }
         }
     }
 }
@@ -215,21 +206,21 @@ private fun AuswahlKopf(anzahl: Int, alleGewaehlt: Boolean, alle: () -> Unit, sc
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Farben.Tinte)
+            .background(Farben.Auswahl)
             .statusBarsPadding()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 60.dp)
             .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = schliessen) { Icon(Symbole.Zurueck, contentDescription = "Auswahl beenden", tint = Farben.Weiss) }
+        IconButton(onClick = schliessen) { Icon(Symbole.Zurueck, contentDescription = "Auswahl beenden", tint = Farben.Tinte) }
         Text(
             if (anzahl == 1) "1 ausgewählt" else "$anzahl ausgewählt",
             style = MaterialTheme.typography.titleLarge,
-            color = Farben.Weiss,
+            color = Farben.Tinte,
             modifier = Modifier.weight(1f),
         )
         TextButton(onClick = alle) {
-            Text(if (alleGewaehlt) "Keine" else "Alle", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
+            Text(if (alleGewaehlt) "Keine" else "Alle", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -251,14 +242,13 @@ private fun RueckgaengigHinweis(text: String, rueckgaengig: () -> Unit, weg: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, color = Farben.Weiss, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Color(0xFFE7B8E1)) }
+        TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.LeselisteHell) }
     }
 }
 
 @Composable
 private fun LeseKopf(
     z: LeseZustand,
-    zurueck: () -> Unit,
     ansicht: (LeseAnsichtArt) -> Unit,
     sortieren: (Sortierung) -> Unit,
     sucheOeffnen: () -> Unit,
@@ -268,69 +258,15 @@ private fun LeseKopf(
     Kopf(
         titel = if (notizen) "Notizen" else "Bibliothek",
         unter = if (z.profil != null && z.eintraege.isNotEmpty()) "${z.eintraege.size} Einträge von ${z.profil.anzeige}" else null,
-        zurueck = { if (notizen) ansicht(LeseAnsichtArt.Liste) else zurueck() },
+        zurueck = if (notizen) ({ ansicht(LeseAnsichtArt.Liste) }) else null,
         menue = if (z.profil != null && !notizen) {
             Sortierung.entries.map { s -> MenueEintrag(s.text, haken = s == z.sortierung) { sortieren(s) } } +
-                MenueEintrag("Mehrere auswählen") { auswaehlen() }
+                MenueEintrag("Mehrere auswählen") { auswaehlen() } +
+                MenueEintrag("Notizen und Markierungen") { ansicht(LeseAnsichtArt.Notizen) }
         } else emptyList(),
     ) {
         if (z.profil != null && !notizen) {
-            IconButton(onClick = sucheOeffnen) { Icon(Lupe, contentDescription = "Suchen", tint = Farben.Weiss) }
-        }
-        if (z.profil != null) {
-            TextButton(onClick = { ansicht(if (notizen) LeseAnsichtArt.Liste else LeseAnsichtArt.Notizen) }) {
-                Text(if (notizen) "Zur Liste" else "Notizen", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-}
-
-/** Lupe als Strich-Symbol wie in core (dort gibt es noch keine). */
-private val Lupe: ImageVector = ImageVector.Builder("Lupe", 24.dp, 24.dp, 24f, 24f).apply {
-    addPath(
-        pathData = addPathNodes("M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5"),
-        stroke = SolidColor(Color.Black),
-        strokeLineWidth = 1.8f,
-        strokeLineCap = StrokeCap.Round,
-    )
-}.build()
-
-@Composable
-private fun SuchKopf(text: String, suchen: (String) -> Unit, schliessen: () -> Unit) {
-    val fokus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { fokus.requestFocus() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Farben.Tinte)
-            .statusBarsPadding()
-            .heightIn(min = 56.dp)
-            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = schliessen) { Icon(Symbole.Zurueck, contentDescription = "Suche schließen", tint = Farben.Weiss) }
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(Color(0xFF24345A)).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Lupe, contentDescription = null, tint = Farben.TinteGedaempft, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Box(Modifier.weight(1f)) {
-                if (text.isEmpty()) Text("Titel, Quelle, Notizen", color = Farben.TinteGedaempft, style = MaterialTheme.typography.bodyLarge)
-                BasicTextField(
-                    value = text,
-                    onValueChange = suchen,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Farben.Weiss),
-                    cursorBrush = SolidColor(Farben.Weiss),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {}),
-                    modifier = Modifier.fillMaxWidth().focusRequester(fokus),
-                )
-            }
-            if (text.isNotEmpty()) {
-                TextButton(onClick = { suchen("") }) { Text("Leeren", color = Farben.TinteGedaempft) }
-            }
+            IconButton(onClick = sucheOeffnen) { Icon(Symbole.Lupe, contentDescription = "Suchen") }
         }
     }
 }
@@ -465,7 +401,7 @@ private fun ColumnScope.Liste(z: LeseZustand, vm: LeselisteViewModel) {
     }
 
     BereichWahl(z, vm::bereich)
-    PrimaryTabRow(selectedTabIndex = z.bereich.reiter.indexOf(z.status).coerceAtLeast(0), containerColor = Farben.Weiss, contentColor = Farben.Tinte) {
+    PrimaryScrollableTabRow(selectedTabIndex = z.bereich.reiter.indexOf(z.status).coerceAtLeast(0), edgePadding = 4.dp, containerColor = Farben.Weiss, contentColor = Farben.Tinte) {
         z.bereich.reiter.forEach { s ->
             Tab(
                 selected = s == z.status,
@@ -726,7 +662,7 @@ private fun EintragZeile(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (gewaehlt == true) Color(0xFFF3E3F1) else Farben.Weiss)
+                .background(if (gewaehlt == true) Farben.Auswahl else Farben.Weiss)
                 .combinedClickable(
                     onClick = {
                         when {
@@ -755,7 +691,7 @@ private fun EintragZeile(
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(if (gewaehlt) Farben.Leseliste else Color.Transparent)
-                        .border(2.dp, if (gewaehlt) Farben.Leseliste else Color(0xFF8A94A8), CircleShape),
+                        .border(2.dp, if (gewaehlt) Farben.Leseliste else Farben.TextLeise, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (gewaehlt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelMedium)
@@ -851,11 +787,18 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
     }
 
     Column(modifier.fillMaxSize().background(hinter)) {
-        Kopf(titel = e.seite.ifBlank { "Lesen" }, zurueck = vm::lesenSchliessen) {
-            TextButton(onClick = { vm.schrift(z.schriftgroesse - 2) }) { Text("A−", color = Farben.Weiss, fontSize = 14.sp) }
-            TextButton(onClick = { vm.schrift(z.schriftgroesse + 2) }) { Text("A+", color = Farben.Weiss, fontSize = 18.sp) }
-            TextButton(onClick = vm::dunkelUmschalten) { Text(if (z.dunkel) "Hell" else "Dunkel", color = Farben.Weiss) }
-            TextButton(onClick = { runCatching { uri.openUri(e.url) } }) { Text("Original", color = Farben.Weiss) }
+        Kopf(
+            titel = e.seite.ifBlank { "Lesen" },
+            zurueck = vm::lesenSchliessen,
+            menue = listOf(
+                MenueEintrag("Dunkel lesen", haken = z.dunkel) { vm.dunkelUmschalten() },
+                MenueEintrag("Original öffnen") { runCatching { uri.openUri(e.url) } },
+            ),
+            grund = hinter,
+            schrift = schrift,
+        ) {
+            IconButton(onClick = { vm.schrift(z.schriftgroesse - 2) }) { Text("A−", fontSize = 15.sp) }
+            IconButton(onClick = { vm.schrift(z.schriftgroesse + 2) }) { Text("A+", fontSize = 19.sp) }
         }
         when (val a = z.artikel) {
             is ArtikelZustand.Da -> ArtikelWebView(
@@ -885,7 +828,7 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
                     )
                     Button(
                         onClick = { runCatching { uri.openUri(e.url) } },
-                        colors = ButtonDefaults.buttonColors(containerColor = Farben.Leseliste),
+                        colors = ButtonDefaults.buttonColors(containerColor = Farben.LeselisteHell, contentColor = Farben.Tinte),
                         modifier = Modifier.padding(top = 12.dp),
                     ) { Text("Original öffnen") }
                 }
@@ -893,20 +836,21 @@ private fun LeseAnsicht(modifier: Modifier, z: LeseZustand, e: Eintrag, vm: Lese
         }
         HorizontalDivider(color = if (z.dunkel) Color(0xFF374151) else Farben.Linie)
         Row(
-            Modifier.fillMaxWidth().background(hinter).padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().background(hinter).padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Vier Knöpfe nebeneinander, auch neben den Laschen
+            val eng = PaddingValues(horizontal = 6.dp)
             val anzahl = notiz?.zitate?.size ?: 0
-            TextButton(onClick = { notizOffen = true }) {
-                Text(if (anzahl > 0) "Notiz ($anzahl)" else "Notiz", color = if (z.dunkel) Color(0xFFE9A8E1) else Farben.Leseliste)
+            TextButton(contentPadding = eng, onClick = { notizOffen = true }) {
+                Text(if (anzahl > 0) "Notiz ($anzahl)" else "Notiz", color = if (z.dunkel) Farben.LeselisteHell else Farben.Leseliste)
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { erlaubnis(); vm.statusAendern(e, Status.Wiedervorlage, Wann.Woche); vm.lesenSchliessen() }) {
+            TextButton(contentPadding = eng, onClick = { erlaubnis(); vm.statusAendern(e, Status.Wiedervorlage, Wann.Woche); vm.lesenSchliessen() }) {
                 Text("Später", color = schrift)
             }
-            TextButton(onClick = { vm.statusAendern(e, Status.Weiterverwenden); vm.lesenSchliessen() }) { Text("Weiterverwenden", color = schrift) }
-            TextButton(onClick = { vm.statusAendern(e, Status.Gelesen); vm.lesenSchliessen() }) { Text("Gelesen", color = schrift) }
+            TextButton(contentPadding = eng, onClick = { vm.statusAendern(e, Status.Weiterverwenden); vm.lesenSchliessen() }) { Text("Weiterverwenden", color = schrift) }
+            TextButton(contentPadding = eng, onClick = { vm.statusAendern(e, Status.Gelesen); vm.lesenSchliessen() }) { Text("Gelesen", color = schrift) }
         }
     }
     if (notizOffen) {
@@ -948,7 +892,7 @@ internal fun NotizBearbeiten(
                 item { Text("Noch keine markierten Stellen. Drück in der Leseansicht lange auf einen Absatz, pass die Auswahl mit den Griffen an und tipp auf „Markieren“.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise) }
             }
             items(zitate) { z ->
-                Row(Modifier.fillMaxWidth().background(Color(0xFFF3E3F1)).padding(start = 12.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().background(Farben.Auswahl).padding(start = 12.dp), verticalAlignment = Alignment.Top) {
                     Text(z, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp), maxLines = 6, overflow = TextOverflow.Ellipsis)
                     TextButton(onClick = { zitate = zitate - z }) { Text("Entfernen", color = Farben.Leseliste) }
                 }

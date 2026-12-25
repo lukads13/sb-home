@@ -93,7 +93,7 @@ internal fun ColumnScope.LabelSeite(z: NotizZustand, vm: NotizViewModel) {
     }
     weg?.let { l -> Frage("„${l.name}“ löschen?", "Nur das Label verschwindet, die Notizen bleiben.", "Löschen", { vm.labelLoeschen(l) }) { weg = null } }
 
-    Kopf("Labels", null, { vm.bereichZeigen(Bereich.Notizen) }, einstellungen = null)
+    Kopf("Labels", null, { vm.bereichZeigen(Bereich.Notizen) })
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (z.stand.labels.isEmpty()) item { Leer("Noch keine Labels. Damit fasst du Notizen zu einem Thema zusammen, auch wenn sie an verschiedenen Orten liegen.") }

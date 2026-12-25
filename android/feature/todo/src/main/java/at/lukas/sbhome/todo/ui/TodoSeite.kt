@@ -1,5 +1,6 @@
 package at.lukas.sbhome.todo.ui
 
+import at.lukas.sbhome.core.ui.MenueEintrag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -11,14 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -28,8 +27,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,9 +83,9 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
     }
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
         when {
-            !a.kontoGeprueft -> Kopf("To-do", null, zurueck)
+            !a.kontoGeprueft -> Kopf("To-do")
             !a.angemeldet -> {
-                Kopf("To-do", null, zurueck)
+                Kopf("To-do")
                 NichtAngemeldet(text = "Deine Listen liegen am Heimserver und als Kopie am Handy, damit sie auch ohne Netz gehen. Dafür braucht SB Home einmal die Anmeldung, sie gilt für alle Module.", farbe = Farben.Todo)
             }
             aufgabe != null && listeVon(z, aufgabe) != null -> AufgabeSeite(z, aufgabe, listeVon(z, aufgabe)!!, vm)
@@ -97,7 +94,7 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             a.offeneListe == Sammel.GEPLANT -> GeplantSeite(z, vm)
             a.offeneListe == Sammel.SUCHE -> SuchSeite(z, vm)
             offen != null -> ListeSeite(z, offen, vm)
-            else -> Uebersicht(z, vm, zurueck)
+            else -> Uebersicht(z, vm)
         }
     }
 }
@@ -115,12 +112,12 @@ internal fun Leiste(z: TodoZustand, vm: TodoViewModel) {
 }
 
 @Composable
-private fun Uebersicht(z: TodoZustand, vm: TodoViewModel, zurueck: () -> Unit) {
+private fun Uebersicht(z: TodoZustand, vm: TodoViewModel) {
     var neu by rememberSaveable { mutableStateOf(false) }
     if (neu) NeueListeDialog(partner(z.ansicht.profil), fertig = { name, geteilt -> neu = false; vm.listeAnlegen(name, geteilt) }, abbrechen = { neu = false })
     val u = TodoLogik.uebersicht(z.stand.listen)
     val offenGesamt = z.stand.aufgaben.count { !it.erledigt }
-    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben", zurueck) {
+    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben") {
         if (z.stand.aufgaben.isNotEmpty()) SuchKnopf(vm)
     }
     Leiste(z, vm)
@@ -244,23 +241,15 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
         )
     }
 
-    Kopf(l.name, if (l.geteilt) "Geteilt mit $partner · ${offen.size} offen" else "Nur für dich · ${offen.size} offen", { vm.listeOeffnen(null) }) {
-        SuchKnopf(vm)
-        Box {
-            TextButton(onClick = { menue = true }) { Text("Liste", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge) }
-            DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
-                DropdownMenuItem(text = { Text("Sortieren …") }, onClick = { menue = false; sortierenOffen = true })
-                DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen = true })
-                if (darfTeilen) {
-                    DropdownMenuItem(
-                        text = { Text(if (l.geteilt) "Nicht mehr teilen" else "Mit $partner teilen") },
-                        onClick = { menue = false; vm.listeAendern(l.copy(geteilt = !l.geteilt)) },
-                    )
-                }
-                DropdownMenuItem(text = { Text("Liste löschen") }, onClick = { menue = false; loeschen = true })
-            }
-        }
-    }
+    Kopf(
+        l.name, if (l.geteilt) "Geteilt mit $partner · ${offen.size} offen" else "Nur für dich · ${offen.size} offen", { vm.listeOeffnen(null) },
+        menue = listOfNotNull(
+            MenueEintrag("Sortieren …") { sortierenOffen = true },
+            MenueEintrag("Umbenennen") { umbenennen = true },
+            if (darfTeilen) MenueEintrag(if (l.geteilt) "Nicht mehr teilen" else "Mit $partner teilen") { vm.listeAendern(l.copy(geteilt = !l.geteilt)) } else null,
+            MenueEintrag("Liste löschen") { loeschen = true },
+        ),
+    ) { SuchKnopf(vm) }
     Leiste(z, vm)
     if (offen.size > 1) SortierZeile(sortierung) { sortierenOffen = true }
     Box(Modifier.weight(1f)) {
@@ -314,10 +303,10 @@ internal fun AufgabeZeile(
     ) {
         IconButton(onClick = abhaken) {
             Box(
-                Modifier.size(26.dp).border(2.dp, Farben.Todo, CircleShape).background(if (a.erledigt) Farben.Todo else Farben.Weiss, CircleShape),
+                Modifier.size(26.dp).border(2.dp, Farben.Todo, CircleShape).background(if (a.erledigt) Farben.TodoHell else Farben.Weiss, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                if (a.erledigt) Text("✓", color = Farben.Weiss, style = MaterialTheme.typography.labelLarge)
+                if (a.erledigt) Text("✓", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge)
             }
         }
         Column(Modifier.weight(1f).padding(start = 6.dp)) {
@@ -385,6 +374,6 @@ private fun NeueAufgabe(anlegen: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { senden() }),
             modifier = Modifier.weight(1f),
         )
-        Button(onClick = senden, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Farben.Todo)) { Text("Dazu") }
+        Button(onClick = senden, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Farben.TodoHell, contentColor = Farben.Tinte)) { Text("Dazu") }
     }
 }

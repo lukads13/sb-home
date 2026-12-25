@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.lukas.sbhome.core.ui.Platz
+import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.SbModul
 import at.lukas.sbhome.notizen.ui.EinstellungenSeite
 import at.lukas.sbhome.notizen.ui.NotizSeite
@@ -23,8 +23,8 @@ object NotizModul : SbModul {
     override val titel = "Notizen"
     override val beschreibung = "Notizen zum Aufheben und Nachschlagen, auch ohne Netz"
     override val symbol = Zettel
-    override val farbe = Color(0xFF8A5A00)
-    override val platz = Platz.Mehr
+    override val farbe = Farben.Notizen
+    override val flaeche = Farben.NotizenHell
 
     /** Sprungziel: `notiz/<id>`. */
     @Composable

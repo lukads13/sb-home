@@ -9,4 +9,4 @@ import at.lukas.sbhome.kalender.Termin
 internal fun Termin.grund(): Color = farbe?.let { Color(it) } ?: Farben.KalenderHell
 
 /** Lesbare Schrift auf einer Terminfarbe. */
-internal fun schriftAuf(grund: Color): Color = if (grund.luminance() > 0.45f) Farben.Tinte else Farben.Weiss
+internal fun schriftAuf(grund: Color): Color = if (grund.luminance() > 0.25f) Farben.Tinte else Farben.Weiss
