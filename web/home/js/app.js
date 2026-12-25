@@ -77,7 +77,8 @@ function Heft({ profil, look, setLook, abmelden }) {
   const [ort, setOrt] = useState(weg.lesen);
   const [hinweis, setHinweis] = useState(null);
   const [klebt, setKlebt] = useState(null);
-  const [neuOffen, setNeuOffen] = useState(false);
+  /** Was der Dialog „Neu“ vorschlägt, null = zu */
+  const [neu, setNeu] = useState(null);
   const rechts = useRef(null);
   const neuRef = useRef(null);
   const { stand } = daten;
@@ -154,6 +155,7 @@ function Heft({ profil, look, setLook, abmelden }) {
     oeffnen: weg.oeffnen,
     ersetzen: weg.ersetzen,
     neueNotiz: (felder) => weg.oeffnen('notizen', schreiber.neu(felder).id),
+    neuerTermin: (tag, stunde) => setNeu({ art: 'kalender', tag, stunde }),
     schliessen: weg.schliessen,
   };
   const seite = [...MODULE.map((m) => m.id), 'einstellungen'].includes(ort.seite) ? ort.seite : 'heute';
@@ -178,7 +180,7 @@ function Heft({ profil, look, setLook, abmelden }) {
   neuRef.current = () => {
     if (daten.offline) return;
     if (seite === 'notizen') k.neueNotiz({ nachschlagen: ort.sicht === 'nachschlagen', geteilt: ort.sicht === 'geteilt' });
-    else setNeuOffen(true);
+    else setNeu({ art: ['bib', 'kalender'].includes(seite) ? seite : 'todo', tag: seite === 'kalender' ? ort.teil : '' });
   };
   const zahlen = { todo: offenHeute(stand, heute), kalender: tagesblatt(termine, heute, Date.now()).kommt.length };
   // Woche und Monat brauchen beide Seiten, bis man etwas öffnet
@@ -201,8 +203,8 @@ function Heft({ profil, look, setLook, abmelden }) {
       </div>
       <button class="klapp" aria-label=${look.eng ? 'Namen zeigen' : 'Nur Symbole'} onClick=${() => setLook({ ...look, eng: !look.eng })}><${Symbol} n="weit" /><span>Schmaler</span></button>
     </nav>
-    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe(['notizen', 'bib'].includes(seite) ? seite : 'todo')} aria-label="Neu" onClick=${() => neuRef.current()}><${Symbol} n="plus" /><span>Neu</span></button>`}
-    ${neuOffen && html`<${NeuBlatt} k=${k} art=${seite === 'bib' ? 'bib' : 'todo'} schliessen=${() => setNeuOffen(false)} />`}
+    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe(['notizen', 'bib', 'kalender'].includes(seite) ? seite : 'todo')} aria-label="Neu" onClick=${() => neuRef.current()}><${Symbol} n="plus" /><span>Neu</span></button>`}
+    ${neu && html`<${NeuBlatt} k=${k} ...${neu} schliessen=${() => setNeu(null)} />`}
     ${hinweis && html`<${Hinweis} hinweis=${hinweis} schliessen=${() => setHinweis(null)} />`}
   </div>`;
 }

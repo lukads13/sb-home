@@ -394,6 +394,70 @@ try {
   await bild('heute-termine');
   schritt('Kalender: Woche, Monat, Termin, Auswahl, Termine auf Heute');
 
+  // --- Termine bearbeiten ---
+  const beiGoogle = (t) => Object.values(google.termine).flat().find((x) => x.summary === t);
+  await p.keyboard.press('3');
+  await p.keyboard.press('n');
+  await p.locator('dialog input:focus').waitFor();
+  await p.keyboard.type('Friseur morgen 15 Uhr');
+  await p.getByLabel('Wo', { exact: true }).fill('Linzer Gasse');
+  await p.locator('dialog').getByLabel('Kalender', { exact: true }).selectOption({ label: 'Familie' });
+  await p.locator('dialog').getByLabel('Erinnerung', { exact: true }).selectOption({ label: '1 Stunde vorher' });
+  assert.equal(await p.getByLabel('Beginn').inputValue(), `${morgen}T15:00`);
+  await bild('termin-neu');
+  await p.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await p.getByText('Steht in „Familie“').waitFor();
+  const friseur = beiGoogle('Friseur');
+  assert.deepEqual([Date.parse(friseur.start.dateTime), Date.parse(friseur.end.dateTime), friseur.location, friseur.reminders], [Date.parse(um(morgen, '15:00')), Date.parse(um(morgen, '16:00')), 'Linzer Gasse', { useDefault: false, overrides: [{ method: 'popup', minutes: 60 }] }]);
+  await p.goto(`${SEITE}#/kalender..${morgen}`);
+  await p.locator('.ter', { hasText: 'Friseur' }).click();
+  await p.getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByLabel('Titel des Termins').fill('Friseurin');
+  await p.getByLabel('Beginn').fill(`${morgen}T16:30`);
+  await bild('termin-aendern');
+  await p.getByRole('button', { name: 'Speichern' }).click();
+  await p.getByText('Termin geändert').waitFor();
+  assert.equal(Date.parse(beiGoogle('Friseurin').end.dateTime), Date.parse(um(morgen, '17:30')));
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await bis(() => beiGoogle('Friseur') && Date.parse(beiGoogle('Friseur').start.dateTime) === Date.parse(um(morgen, '15:00')));
+  await p.locator('.re h1', { hasText: /^Friseur$/ }).waitFor();
+  await p.getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByLabel('Ganztägig').check();
+  await p.getByRole('button', { name: 'Speichern' }).click();
+  await bis(() => beiGoogle('Friseur').start.date === morgen && beiGoogle('Friseur').end.date === plusTage(morgen, 1));
+  await p.locator('.re').getByText('ganztägig').waitFor();
+  // Inzwischen am Handy geändert: nichts überschreiben, den neuen Stand zeigen
+  Object.assign(beiGoogle('Friseur'), { etag: '"neu"', location: 'Getreidegasse' });
+  await p.getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByLabel('Wo', { exact: true }).fill('Irgendwo');
+  await p.getByRole('button', { name: 'Speichern' }).click();
+  await p.getByText('inzwischen geändert').waitFor();
+  assert.equal(beiGoogle('Friseur').location, 'Getreidegasse');
+  await p.getByRole('button', { name: 'Abbrechen' }).click();
+  await p.locator('.re').getByText('Getreidegasse').waitFor();
+  await p.getByRole('button', { name: 'Termin löschen' }).click();
+  await p.getByRole('button', { name: 'Ja, löschen' }).click();
+  await p.getByText('„Friseur“ ist gelöscht').waitFor();
+  assert.equal(beiGoogle('Friseur'), undefined);
+  assert.equal(await p.locator('.kd button', { hasText: 'Friseur' }).count(), 0);
+  schritt('Termine: anlegen, ändern, Rückgängig, ganztägig, gleichzeitige Änderung, löschen');
+
+  await p.locator('.std').nth((new Date(`${morgen}T12:00`).getDay() + 6) % 7).click({ position: { x: 40, y: 5 * 44 + 10 } });
+  assert.equal(await p.getByLabel('Beginn').inputValue(), `${morgen}T12:00`);
+  await p.keyboard.press('Escape');
+  await p.locator('.kd button', { hasText: 'Oma zu Besuch' }).first().click();
+  await p.getByText('ändern in Google Kalender').waitFor();
+  assert.equal(await p.getByRole('button', { name: 'Bearbeiten' }).count(), 0);
+  await p.keyboard.press('1');
+  await p.keyboard.press('n');
+  await p.locator('dialog input').fill('Kaffee mit Eva morgen 14 Uhr');
+  await p.getByRole('button', { name: 'Lieber als Termin' }).click();
+  await p.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await p.locator('.re .termin', { hasText: 'Kaffee mit Eva' }).waitFor();
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await p.locator('.re .termin', { hasText: 'Kaffee mit Eva' }).waitFor({ state: 'detached' });
+  schritt('Termine: Klick in die Woche, aus einer Aufgabe, Serien bleiben Google überlassen');
+
   google.beendet = true;
   await api('/api/kalender/liste', undefined, token.lukas, 'GET');
   google.tokens.clear();
@@ -546,6 +610,7 @@ try {
   console.log('Durchlauf bestanden');
 } catch (f) {
   console.error('Seitenfehler:', fehler);
+  if (bilder) await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(bilder, 'abbruch.png') });
   throw f;
 } finally {
   await browser.close();
