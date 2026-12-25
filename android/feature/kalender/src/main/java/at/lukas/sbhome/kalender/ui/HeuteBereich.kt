@@ -1,10 +1,21 @@
 package at.lukas.sbhome.kalender.ui
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import java.time.ZonedDateTime
+import at.lukas.sbhome.core.ui.Welle
+import at.lukas.sbhome.core.ui.Stand
+import at.lukas.sbhome.core.ui.SonneMitGesicht
+import at.lukas.sbhome.core.ui.Gabarito
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import at.lukas.sbhome.core.ui.Kopf
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,19 +32,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,126 +75,51 @@ import at.lukas.sbhome.kalender.Termin
 import java.time.LocalDate
 
 /*
- * Kalender-Bereich für „Heute“. Die Hülle baut ihn so ein:
- *   unter dem Kopf  KalenderHeuteLinie()
- *   darunter        KalenderHeuteTermine(oeffne = { ziel -> Modul „kalender“ mit diesem Ziel öffnen })
- * Beide teilen sich ein ViewModel. Sprungziele: KalenderZiel.termin(…) und KalenderZiel.tag(…).
+ * Der Kalender auf „Heute“. Die Hülle setzt die drei Teile auf das Blatt, sie teilen sich ein ViewModel:
+ *   im Kopf    KalenderHeuteStand()   „Frei bis 14:30“
+ *   oben       KalenderHeuteTag()     die Termine von heute, dazwischen die Sonne mit der Uhrzeit
+ *   unten      KalenderHeuteMorgen()  die Termine von morgen und die Wochen-Schnellansicht
+ * `oeffne` bekommt ein Sprungziel für das Modul „kalender“: KalenderZiel.termin(…) oder KalenderZiel.tag(…).
  */
 
-/** Schmale Tageslinie von 6 bis 24 Uhr mit Pfeilen für die nächsten Tage (bis 7 voraus). Tipp aufs Datum = zurück auf heute. */
+/** Kurzer Stand des Tages im Kopf von „Heute“. */
 @Composable
-fun KalenderHeuteLinie(vm: KalenderHeuteViewModel = viewModel()) {
+fun KalenderHeuteStand(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = viewModel()) {
     val z by vm.zustand.collectAsStateWithLifecycle()
-    val tag = z.tag
-    val istHeute = z.versatz == 0
-    val titel = when (z.versatz) {
-        0 -> "Heute, ${KalenderRaster.wochentagKurz(tag)} ${tag.dayOfMonth}. ${KalenderRaster.monat(tag)}"
-        1 -> "Morgen, ${KalenderRaster.wochentagKurz(tag)} ${tag.dayOfMonth}. ${KalenderRaster.monat(tag)}"
-        else -> KalenderRaster.datumLang(tag)
-    }
-    val termine = z.termine.filter { !it.ganztags && KalenderRaster.amTag(it, tag) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Pfeil(zurueck = true, an = z.versatz > 0) { vm.tag(-1) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                titel,
-                color = Farben.Tinte,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !istHeute) { vm.zurueckAufHeute() },
-            )
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxWidth()
-                    .height(26.dp)
-                    .semantics { contentDescription = "Tageslinie, ${termine.size} Termine" },
-            ) {
-                val breite = maxWidth
-                val jetzt = KalenderLogik.anteil(z.jetzt.toLocalTime())
-                Box(Modifier.fillMaxWidth().height(2.dp).offset(y = 12.dp).background(Farben.Linie))
-                if (istHeute) Box(Modifier.width(breite * jetzt).height(2.dp).offset(y = 12.dp).background(Farben.TextLeise))
-                termine.forEach { t ->
-                    val a = KalenderLogik.anteilAm(tag, t.beginn)
-                    val b = KalenderLogik.anteilAm(tag, t.ende).coerceAtLeast(a + 0.02f).coerceAtMost(1f)
-                    Box(
-                        Modifier
-                            .offset(x = breite * a, y = 6.dp)
-                            .width(breite * (b - a))
-                            .height(14.dp)
-                            .alpha(if (!t.ende.isAfter(z.jetzt)) 0.45f else 1f)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(t.grund()),
-                    )
-                }
-                if (istHeute) Box(Modifier.offset(x = breite * jetzt - 1.dp).width(2.dp).fillMaxHeight().background(Farben.Tinte))
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) {
-                val breite = maxWidth
-                val klein = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal)
-                Text("6", color = Farben.TextLeise, style = klein)
-                Text("12", color = Farben.TextLeise, style = klein, modifier = Modifier.offset(x = breite / 3 - 6.dp))
-                Text("18", color = Farben.TextLeise, style = klein, modifier = Modifier.offset(x = breite * 2 / 3 - 6.dp))
-                Text("24", color = Farben.TextLeise, style = klein, modifier = Modifier.align(Alignment.CenterEnd))
-            }
-        }
-        Pfeil(zurueck = false, an = z.versatz < KalenderHeuteViewModel.MAX_VORAUS) { vm.tag(1) }
-    }
+    if (!z.erlaubt) return
+    val (text, unter) = KalenderLogik.stand(z.termine, z.jetzt)
+    Stand(text, unter, Farben.KalenderHell) { oeffne(KalenderZiel.tag(z.heute)) }
 }
 
+/** Die Termine von heute: ganztägige zuerst, dann was vorbei ist, die Sonne, was noch kommt. */
 @Composable
-private fun Pfeil(zurueck: Boolean, an: Boolean, klick: () -> Unit) {
-    IconButton(
-        onClick = klick,
-        enabled = an,
-        colors = IconButtonDefaults.iconButtonColors(
-            contentColor = Farben.Tinte,
-            disabledContentColor = Farben.Linie,
-        ),
-    ) {
-        Icon(
-            Symbole.Zurueck,
-            contentDescription = if (zurueck) "Voriger Tag" else "Nächster Tag",
-            modifier = if (zurueck) Modifier else Modifier.rotate(180f),
-        )
-    }
-}
-
-/**
- * Termine des gewählten Tags in einem Fenster fester Höhe, das scrollt. Ein Tipp öffnet den Termin im Modul.
- * Der Knopf „Woche“ öffnet die Schnellansicht von unten. `oeffne` bekommt ein Sprungziel für das Modul „kalender“.
- */
-@Composable
-fun KalenderHeuteTermine(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = viewModel()) {
+fun KalenderHeuteTag(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = viewModel()) {
     val z by vm.zustand.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         vm.neuLaden()
-        onPauseOrDispose { }
-    }
-    val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.neuLaden() }
-    var wocheOffen by remember { mutableStateOf(false) }
-    val todos by vm.todos.collectAsStateWithLifecycle()
-    val tag = z.tag
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (z.versatz == 0) "Als Nächstes" else "Termine am ${KalenderRaster.wochentagKurz(tag)} ${tag.dayOfMonth}.",
-                style = MaterialTheme.typography.titleLarge,
-                color = Farben.Tinte,
-                modifier = Modifier.weight(1f),
-            )
-            if (z.erlaubt) {
-                OutlinedButton(onClick = { wocheOffen = true }, border = BorderStroke(1.5.dp, Farben.Tinte)) {
-                    Text("Woche", color = Farben.Tinte, style = MaterialTheme.typography.titleMedium)
-                }
+        // Nur solange die Seite zu sehen ist: zu jeder vollen Minute die Uhr weiterstellen.
+        val takt = lifecycleScope.launch {
+            while (true) {
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+                vm.uhr()
             }
         }
+        onPauseOrDispose { takt.cancel() }
+    }
+    val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.neuLaden() }
+    val blatt = KalenderRaster.tagesblatt(z.termine, z.jetzt)
+    val termin: (Termin) -> Unit = { oeffne(KalenderZiel.termin(it)) }
+    Column {
+        blatt.ganztags.forEach { TagesZeile(it, z.jetzt, termin) }
+        blatt.vorbei.forEach { TagesZeile(it, z.jetzt, termin) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SonneMitGesicht()
+            Text("jetzt ${KalenderRaster.uhrzeit(z.jetzt)}", style = MaterialTheme.typography.titleMedium, fontFamily = Gabarito, color = Farben.Tinte)
+            Welle(Farben.TodoHell, Modifier.weight(1f))
+        }
+        blatt.kommt.forEach { TagesZeile(it, z.jetzt, termin) }
         when {
-            !z.erlaubt && !z.laedt -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            !z.erlaubt && !z.laedt -> Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     "Erlaube den Zugriff auf deinen Kalender, dann erscheinen hier deine Termine aus dem Google Kalender.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -198,40 +129,70 @@ fun KalenderHeuteTermine(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = 
                     Text("Kalender freigeben")
                 }
             }
-            z.laedt -> Text("Termine werden geladen …", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
-            else -> {
-                HorizontalDivider(color = Farben.Linie)
-                Column(Modifier.fillMaxWidth().heightIn(max = 236.dp).verticalScroll(rememberScrollState())) {
-                    if (z.versatz == 0) {
-                        KalenderRaster.alsNaechstesAb(z.termine, z.jetzt).forEachIndexed { i, (d, liste) ->
-                            Text(
-                                if (i == 0) "Heute" else "Morgen, ${KalenderRaster.wochentagKurz(d)} ${d.dayOfMonth}.",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Farben.TextLeise,
-                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                            )
-                            if (liste.isEmpty()) {
-                                Text(
-                                    if (i == 0) "Heute keine Termine mehr." else "Morgen ist frei.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Farben.TextLeise,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
-                            liste.forEach { t -> TerminZeile(t, z.jetzt) { oeffne(KalenderZiel.termin(it)) } }
-                        }
-                    } else {
-                        val liste = KalenderRaster.heuteListe(z.termine, tag, z.jetzt)
-                        if (liste.isEmpty()) Text("Keine Termine. Der Tag ist frei.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(vertical = 16.dp))
-                        liste.forEach { t -> TerminZeile(t, z.jetzt) { oeffne(KalenderZiel.termin(it)) } }
-                    }
-                }
-                HorizontalDivider(color = Farben.Linie)
-            }
+            z.erlaubt && blatt.kommt.isEmpty() -> Text(
+                "Heute keine Termine mehr.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Farben.TextLeise,
+                modifier = Modifier.padding(start = ZeitSpalte, top = 4.dp),
+            )
         }
+    }
+}
+
+/** Die Termine von morgen; „Woche“ öffnet die Schnellansicht von unten. */
+@Composable
+fun KalenderHeuteMorgen(oeffne: (String) -> Unit, vm: KalenderHeuteViewModel = viewModel()) {
+    val z by vm.zustand.collectAsStateWithLifecycle()
+    if (!z.erlaubt) return
+    val todos by vm.todos.collectAsStateWithLifecycle()
+    var wocheOffen by remember { mutableStateOf(false) }
+    val morgen = z.heute.plusDays(1)
+    val termine = KalenderRaster.termineAm(z.termine, morgen)
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Morgen", style = MaterialTheme.typography.titleLarge, color = Farben.Tinte, modifier = Modifier.semantics { heading() })
+            Text(
+                "${KalenderRaster.wochentagKurz(morgen)} ${morgen.dayOfMonth}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Farben.TextLeise,
+                modifier = Modifier.padding(start = 9.dp).weight(1f),
+            )
+            TextButton(onClick = { wocheOffen = true }) { Text("Ganze Woche", color = Farben.Tinte) }
+        }
+        if (termine.isEmpty()) Text("Morgen ist frei.", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+        termine.forEach { t -> TagesZeile(t, z.jetzt) { oeffne(KalenderZiel.termin(it)) } }
     }
     if (wocheOffen) {
         WochenSchnellansicht(z, todos, vm::woche, tagOeffnen = { wocheOffen = false; oeffne(KalenderZiel.tag(it)) }) { wocheOffen = false }
+    }
+}
+
+/** Breite der Uhrzeit links; darunter beginnt auf „Heute“ jeder Text an derselben Kante. */
+private val ZeitSpalte = 56.dp
+
+/** Ein Termin auf dem Blatt: Uhrzeit, Titel, darunter der Ort. Was vorbei ist, tritt zurück. */
+@Composable
+private fun TagesZeile(t: Termin, jetzt: ZonedDateTime, oeffne: (Termin) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .alpha(if (!t.ganztags && !t.ende.isAfter(jetzt)) 0.6f else 1f)
+            .clickable { oeffne(t) }
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (t.ganztags) {
+            Text("ganztags", style = MaterialTheme.typography.labelMedium, color = Farben.TextLeise, modifier = Modifier.width(ZeitSpalte))
+        } else {
+            Text(KalenderRaster.uhrzeit(t.beginn), style = MaterialTheme.typography.titleMedium, fontFamily = Gabarito, color = Farben.Tinte, modifier = Modifier.width(ZeitSpalte))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(t.titel, style = MaterialTheme.typography.titleMedium, color = Farben.Tinte, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (t.ort.isNotBlank()) Text(t.ort, style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // Die Farbe aus Google, damit man den Kalender erkennt
+        Box(Modifier.padding(start = 8.dp).size(10.dp).clip(CircleShape).background(t.grund()))
     }
 }
 

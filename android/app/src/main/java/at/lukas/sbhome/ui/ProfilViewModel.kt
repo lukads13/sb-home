@@ -47,6 +47,10 @@ class ProfilViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { p -> if (p == null) flowOf(null) else module.auswahl(p) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val sticker: StateFlow<Boolean> = speicher.profil
+        .flatMapLatest { p -> if (p == null) flowOf(true) else module.sticker(p) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     /** null, solange sie noch lädt. */
     val anmeldung: StateFlow<AnmeldeStand?> = HeimserverSitzung.stand(app)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -87,6 +91,11 @@ class ProfilViewModel(app: Application) : AndroidViewModel(app) {
 
     fun waehlen(profil: Profil) {
         viewModelScope.launch { speicher.setzen(profil) }
+    }
+
+    fun stickerSetzen(an: Boolean) {
+        val p = (stand.value as? ProfilStand.Gewaehlt)?.profil ?: return
+        viewModelScope.launch { module.stickerSetzen(p, an) }
     }
 
     fun modulAuswahl(neu: ModulAuswahl) {

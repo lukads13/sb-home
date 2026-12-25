@@ -20,18 +20,16 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
-/** Was der Kalender-Bereich auf „Heute“ zeigt. `versatz` = Tage ab heute (0 bis 7), `woche` = 0 diese, 1 nächste. */
+/** Was der Kalender-Bereich auf „Heute“ zeigt. `woche` = 0 diese, 1 nächste. */
 data class HeuteKalenderZustand(
     val erlaubt: Boolean = false,
     val laedt: Boolean = true,
     val jetzt: ZonedDateTime = ZonedDateTime.now(),
-    val versatz: Int = 0,
     val woche: Int = 0,
     val termine: List<Termin> = emptyList(),
     val wochenbeginn: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY,
 ) {
     val heute: LocalDate get() = jetzt.toLocalDate()
-    val tag: LocalDate get() = heute.plusDays(versatz.toLong())
     val wochenTage: List<LocalDate>
         get() = KalenderRaster.tage(Ansicht.Woche, heute, wochenbeginn).map { it.plusWeeks(woche.toLong()) }
 }
@@ -63,14 +61,11 @@ class KalenderHeuteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Pfeile auf „Heute“: bis zu sieben Tage voraus. */
-    fun tag(schritt: Int) = _zustand.update { it.copy(versatz = (it.versatz + schritt).coerceIn(0, MAX_VORAUS)) }
-
-    fun zurueckAufHeute() = _zustand.update { it.copy(versatz = 0) }
+    /** Die Uhr auf dem Blatt weiterstellen; an einem neuen Tag auch die Termine. */
+    fun uhr() {
+        val jetzt = ZonedDateTime.now()
+        if (jetzt.toLocalDate() != _zustand.value.heute) neuLaden() else _zustand.update { it.copy(jetzt = jetzt) }
+    }
 
     fun woche(w: Int) = _zustand.update { it.copy(woche = w.coerceIn(0, 1)) }
-
-    companion object {
-        const val MAX_VORAUS = 7
-    }
 }

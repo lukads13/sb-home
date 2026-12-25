@@ -48,6 +48,11 @@ import at.lukas.sbhome.core.daten.ModulAuswahl
 import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.LocalAnmelden
+import at.lukas.sbhome.core.ui.LocalSticker
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.semantics.Role
 import at.lukas.sbhome.core.ui.PasswortFalschStreifen
 import at.lukas.sbhome.core.daten.AnmeldeStand
 import androidx.compose.runtime.CompositionLocalProvider
@@ -77,6 +82,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
     val auswahl by profile.auswahl.collectAsStateWithLifecycle()
     val anmeldung by profile.anmeldung.collectAsStateWithLifecycle()
     val anmeldungFragen by profile.anmeldungFragen.collectAsStateWithLifecycle()
+    val sticker by profile.sticker.collectAsStateWithLifecycle()
     val versuch by profile.versuch.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,6 +143,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             return@SbHomeTheme
         }
         CompositionLocalProvider(
+            LocalSticker provides sticker,
             LocalAnmelden provides { seite = ANMELDEN },
             LocalModulOeffnen provides { id, stelle -> if (module.any { it.id == id }) oeffnen(id, stelle) },
         ) {
@@ -170,7 +177,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                         fertig = schliessen,
                     )
                     seite == EINSTELLUNGEN -> EinstellungenSeite(
-                        Modifier, updates, profil, wartend, profile::waehlen, stand, profile::abmelden,
+                        Modifier, updates, profil, wartend, profile::waehlen, stand, profile::abmelden, sticker, profile::stickerSetzen,
                         anordnen = { seite = ANPASSEN }, zurueck = schliessen,
                     )
                     modul != null && modulEinstellungen -> modul.Einstellungen(Modifier) { modulEinstellungen = false }
@@ -211,6 +218,8 @@ private fun EinstellungenSeite(
     profilWaehlen: (Profil) -> Unit,
     anmeldung: AnmeldeStand,
     abmelden: () -> Unit,
+    sticker: Boolean,
+    stickerSetzen: (Boolean) -> Unit,
     anordnen: () -> Unit,
     zurueck: () -> Unit,
 ) {
@@ -228,6 +237,17 @@ private fun EinstellungenSeite(
                     Text("Reihenfolge der Laschen, ein- und ausblenden", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
                 }
                 Icon(Symbole.Zurueck, contentDescription = null, tint = Farben.TextLeise, modifier = Modifier.rotate(180f))
+            }
+            HorizontalDivider(color = Farben.Linie)
+            Row(
+                Modifier.fillMaxWidth().toggleable(sticker, role = Role.Switch, onValueChange = stickerSetzen).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sticker beim Abhaken", style = MaterialTheme.typography.titleMedium)
+                    Text("Aus zeigt ein einfaches Häkchen", style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+                }
+                Switch(checked = sticker, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Farben.Tinte))
             }
             HorizontalDivider(color = Farben.Linie)
             HeimserverBereich(anmeldung, wartend, abmelden)

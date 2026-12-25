@@ -1,5 +1,11 @@
 package at.lukas.sbhome.core.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -170,6 +176,28 @@ fun SuchKopf(text: String, platzhalter: String, suchen: (String) -> Unit, schlie
                 )
             }
             if (text.isNotEmpty()) TextButton(onClick = { suchen("") }) { Text("Leeren", color = Farben.TextLeise) }
+        }
+    }
+}
+
+/** Kurzer Stand rechts im Kopf, z. B. „Frei bis 14:30, noch 4 Stunden“; antippbar, wenn er irgendwohin führt. */
+@Composable
+fun Stand(text: String, unter: String, farbe: Color, oeffnen: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .padding(end = 12.dp)
+            .widthIn(max = 168.dp)
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 14.dp, bottomEnd = 14.dp))
+            .background(Farben.Nebel)
+            .then(if (oeffnen != null) Modifier.clickable(onClick = oeffnen) else Modifier)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(5.dp).fillMaxHeight().background(farbe))
+        Column(Modifier.padding(start = 9.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) {
+            Text(text, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.sp), color = Farben.Tinte, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(unter, style = MaterialTheme.typography.bodySmall, color = Farben.TextLeise, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

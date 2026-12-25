@@ -1,10 +1,18 @@
 package at.lukas.sbhome.ui
 
+import androidx.compose.foundation.layout.offset
+import at.lukas.sbhome.kalender.ui.KalenderHeuteTag
+import at.lukas.sbhome.kalender.ui.KalenderHeuteStand
+import at.lukas.sbhome.kalender.ui.KalenderHeuteMorgen
+import at.lukas.sbhome.core.ui.AbhakKreis
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.toggleable
 import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeuteKarte
 import at.lukas.sbhome.core.ui.KartenZeile
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
@@ -18,7 +26,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,11 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import at.lukas.sbhome.kalender.ui.KalenderHeuteLinie
-import at.lukas.sbhome.kalender.ui.KalenderHeuteTermine
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,8 +56,9 @@ private val wochentag = DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN)
 private val datum = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN)
 
 /**
- * Startseite „Heute“: der Wochentag groß im Kopf, darunter die Tageslinie des Kalenders, die Termine
- * („Als Nächstes“) und die Karten der Module. Den Kalender-Teil liefert das Kalender-Modul.
+ * Startseite „Heute“: ein Blatt für den Tag. Im Kopf der Wochentag und der Stand des Tages, darunter die Termine
+ * mit der Uhrzeit dazwischen, dann was die Module für heute haben, zuletzt morgen. Die Teile des Kalenders
+ * liefert das Kalender-Modul.
  */
 @Composable
 fun HeuteSeite(
@@ -75,43 +79,41 @@ fun HeuteSeite(
     }
 
     Column(modifier.fillMaxSize().background(Farben.Weiss).verticalScroll(rememberScrollState())) {
-        Kopf(wochentag.format(jetzt), unter = datum.format(jetzt))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (kalenderAn) KalenderHeuteLinie()
+        Kopf(wochentag.format(jetzt), unter = datum.format(jetzt)) { if (kalenderAn) KalenderHeuteStand(kalenderOeffnen) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             hinweis()
-            if (kalenderAn) KalenderHeuteTermine(oeffne = kalenderOeffnen)
-
-            // Karten der Module, z. B. fällige Wiedervorlagen der Leseliste
+            if (kalenderAn) KalenderHeuteTag(kalenderOeffnen)
             karten.forEach { k ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.clickable { oeffne(k) }) {
-                        ModulVorschau(farbe = k.farbe, titel = k.titel, text = k.text)
-                    }
-                    if (k.zeilen.isNotEmpty()) key(k.modul, k.titel) {
-                        KartenZeilen(k) { z -> oeffne(k.copy(ziel = z.ziel ?: k.ziel)) }
+                key(k.modul, k.ziel) {
+                    Column {
+                        KartenKopf(k) { oeffne(k) }
+                        if (k.zeilen.isNotEmpty()) KartenZeilen(k) { z -> oeffne(k.copy(ziel = z.ziel ?: k.ziel)) }
                     }
                 }
-                HorizontalDivider(color = Farben.Linie)
             }
+            if (kalenderAn) KalenderHeuteMorgen(kalenderOeffnen)
         }
     }
 }
 
+/** Überschrift einer Karte, führt ins Modul: Titel, daneben klein der Stand, darunter ein Hinweis. */
 @Composable
-private fun ModulVorschau(farbe: Color, titel: String, text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.padding(top = 5.dp).size(12.dp).clip(CircleShape).background(farbe))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(titel, style = MaterialTheme.typography.titleMedium)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
+private fun KartenKopf(k: HeuteKarte, oeffnen: () -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Öffnen", onClick = oeffnen), verticalArrangement = Arrangement.Center) {
+        Row {
+            Text(k.titel, style = MaterialTheme.typography.titleLarge, modifier = Modifier.alignByBaseline().semantics { heading() })
+            if (k.stand.isNotEmpty()) {
+                Text(k.stand, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise, modifier = Modifier.padding(start = 9.dp).alignByBaseline())
+            }
         }
+        if (k.text.isNotEmpty()) Text(k.text, style = MaterialTheme.typography.bodyMedium, color = Farben.TextLeise)
     }
 }
 
 private val zeilenHoehe = 52.dp
 
 /**
- * Die Zeilen einer Karte mit Häkchen. Abgehakte bleiben kurz durchgestrichen stehen, mit „Rückgängig“.
+ * Die Zeilen einer Karte zum Abhaken. Abgehakte bleiben kurz durchgestrichen stehen, mit „Rückgängig“.
  * Ab [HeuteZeilenLogik.SICHTBAR] Zeilen ist die Liste in sich scrollbar.
  */
 @Composable
@@ -122,7 +124,7 @@ private fun KartenZeilen(karte: HeuteKarte, oeffne: (KartenZeile) -> Unit) {
     val liste = if (zeilen.size > HeuteZeilenLogik.SICHTBAR) {
         Modifier.heightIn(max = zeilenHoehe * HeuteZeilenLogik.SICHTBAR).verticalScroll(rememberScrollState())
     } else Modifier
-    Column(liste.padding(start = 26.dp)) {
+    Column(liste) {
         zeilen.forEachIndexed { i, z ->
             val eben = kuerzlich.firstOrNull { it.zeile.id == z.id }
             val erledigt = z.erledigt || eben != null
@@ -131,41 +133,27 @@ private fun KartenZeilen(karte: HeuteKarte, oeffne: (KartenZeile) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val abhaken = z.abhaken
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .then(
-                            if (abhaken != null && eben == null) Modifier.clickable(
-                                onClickLabel = if (erledigt) "Nicht erledigt" else "Erledigt",
-                                role = Role.Checkbox,
-                            ) {
-                                abhaken(!erledigt)
-                                if (!erledigt) {
-                                    val neu = Kuerzlich(i, z.copy(erledigt = true))
-                                    kuerzlich += neu
-                                    scope.launch { delay(HeuteZeilenLogik.STEHEN_MS); kuerzlich -= neu }
-                                }
-                            } else Modifier,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .border(2.dp, karte.farbe, CircleShape)
-                            .background(if (erledigt) Farben.Auswahl else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (erledigt) Text("✓", color = Farben.Tinte, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+                AbhakKreis(
+                    z.id,
+                    erledigt,
+                    // Der Kreis sitzt am Rand des Texts, der Finger trifft trotzdem 48 dp.
+                    Modifier.offset(x = (-9).dp).clip(CircleShape).then(
+                        if (abhaken != null && eben == null) Modifier.toggleable(erledigt, role = Role.Checkbox) {
+                            abhaken(!erledigt)
+                            if (!erledigt) {
+                                val neu = Kuerzlich(i, z.copy(erledigt = true))
+                                kuerzlich += neu
+                                scope.launch { delay(HeuteZeilenLogik.STEHEN_MS); kuerzlich -= neu }
+                            }
+                        } else Modifier,
+                    ).semantics { contentDescription = "${z.text} erledigt" },
+                )
                 Column(
-                    Modifier.weight(1f).clickable { oeffne(z) }.padding(vertical = 6.dp).padding(start = 6.dp),
+                    Modifier.weight(1f).clickable { oeffne(z) }.padding(vertical = 6.dp).padding(start = 8.dp),
                 ) {
                     Text(
                         z.text,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = if (erledigt) Farben.TextLeise else Farben.Tinte,
                         textDecoration = if (erledigt) TextDecoration.LineThrough else null,
                         maxLines = 2,

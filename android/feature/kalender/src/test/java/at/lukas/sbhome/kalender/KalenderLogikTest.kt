@@ -50,17 +50,17 @@ class KalenderLogikTest {
     }
 
     @Test
-    fun grussNachTageszeit() {
-        assertEquals("Guten Morgen", KalenderLogik.gruss(LocalTime.of(7, 0)))
-        assertEquals("Guten Tag", KalenderLogik.gruss(LocalTime.of(13, 0)))
-        assertEquals("Guten Abend", KalenderLogik.gruss(LocalTime.of(19, 0)))
-    }
-
-    @Test
-    fun ganztagsAusUtcBehaeltDasDatum() {
-        // 12.12.2026 00:00 UTC
-        val millis = 1797033600000L
-        val z = KalenderLogik.zeitpunkt(millis, ganztags = true, zone = ZoneId.of("America/New_York"))
-        assertEquals(heute, z.toLocalDate())
+    fun standSagtWasDerTagNochLaesst() {
+        val frueh = termin(1, um(9), um(10))
+        val abend = termin(2, um(18), um(19))
+        val ganz = termin(3, um(0), um(0, tag = heute.plusDays(1)), ganztags = true)
+        assertEquals("Frei bis 18:00" to "noch 4 Stunden", KalenderLogik.stand(listOf(abend, frueh, ganz), um(14, 10)))
+        assertEquals("Frei bis 18:00" to "noch 1 Minute", KalenderLogik.stand(listOf(abend), um(17, 59)))
+        assertEquals("T2" to "bis 19:00", KalenderLogik.stand(listOf(abend, frueh), um(18, 30)))
+        assertEquals("Ab jetzt frei" to "keine Termine mehr", KalenderLogik.stand(listOf(frueh), um(12)))
+        assertEquals("Heute frei" to "keine Termine", KalenderLogik.stand(listOf(ganz), um(12)))
+        // Gestern Abend bis Mitternacht zählt heute nicht mehr.
+        val gestern = termin(4, um(22, tag = heute.minusDays(1)), um(0))
+        assertEquals("Heute frei" to "keine Termine", KalenderLogik.stand(listOf(gestern), um(12)))
     }
 }

@@ -99,16 +99,16 @@ object SammelLogik {
         }
     }
 
-    fun heuteText(zeilen: List<MeinTagZeile>, vorschlaege: List<Vorschlag>): String? {
-        val fertig = zeilen.count { it.aufgabe.erledigt }
-        val ueberfaellig = vorschlaege.firstOrNull { it.grund == Grund.Ueberfaellig }
-        val teile = buildList {
-            if (zeilen.isNotEmpty()) add(if (fertig == zeilen.size) "Alles erledigt (${zeilen.size})" else "$fertig von ${zeilen.size} erledigt")
-            if (ueberfaellig != null) add("„${ueberfaellig.aufgabe.titel}“ ist überfällig")
-            else if (zeilen.isEmpty() && vorschlaege.isNotEmpty()) {
-                add(if (vorschlaege.size == 1) "1 Vorschlag für heute" else "${vorschlaege.size} Vorschläge für heute")
-            }
-        }
-        return teile.takeIf { it.isNotEmpty() }?.joinToString(". ", postfix = ".")
+    /** Überschrift der Aufgaben auf „Heute“: Titel, kleiner Stand daneben und, wenn nötig, ein Hinweis darunter. */
+    data class HeuteKopf(val titel: String, val stand: String, val hinweis: String)
+
+    fun heuteKopf(zeilen: List<MeinTagZeile>, vorschlaege: List<Vorschlag>): HeuteKopf? = when {
+        zeilen.isNotEmpty() -> HeuteKopf(
+            titel = "Wann es passt",
+            stand = "${zeilen.count { it.aufgabe.erledigt }} von ${zeilen.size}",
+            hinweis = vorschlaege.firstOrNull { it.grund == Grund.Ueberfaellig }?.let { "„${it.aufgabe.titel}“ ist überfällig" }.orEmpty(),
+        )
+        vorschlaege.isNotEmpty() -> HeuteKopf("Passt heute etwas davon?", "", "")
+        else -> null
     }
 }
