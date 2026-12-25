@@ -14,7 +14,7 @@ der PocketBase am Pi und startet den Container neu. PocketBase führt neue Migra
 | `pb_migrations/1798200000_pinnwand.js` | Sammlung `pinnwand`: gemeinsame Verweise auf angeheftete Einträge, ohne Inhalte |
 | `pb_migrations/1798210000_sammlungen.js` | Sammlung `sammlungen`: gespeicherte Suchen an der Pinnwand, privat oder geteilt |
 | `pb_migrations/1798300000_google_zugang.js` | Sammlung `google_zugang`: Zugang zum Google Kalender je Person, verschlüsselt und nur für die Hooks |
-| `pb_hooks/google_kalender.pb.js`, `pb_hooks/google_kalender.js` | Anmeldung bei Google und Lesen der Termine für die Web-App (`/api/kalender/…`) |
+| `pb_hooks/google_kalender.pb.js`, `pb_hooks/google_kalender.js` | Anmeldung bei Google, Lesen und Schreiben der Termine für die Web-App (`/api/kalender/…`) |
 | `pb_hooks/pinnwand.pb.js` | Besitzer einer offline angelegten Sammlung setzen |
 | `pb_hooks/notizen.pb.js` | Besitzer setzen, bei gleichzeitiger Änderung die ältere Fassung als „… (andere Fassung)“ aufheben, Papierkorb nach 30 Tagen leeren |
 | `pb_hooks/todo.pb.js` | Besitzer einer offline angelegten Liste bzw. eines Mein-Tag-Eintrags setzen, nächtliches Aufräumen erledigter Aufgaben und alter Mein-Tag-Einträge |
