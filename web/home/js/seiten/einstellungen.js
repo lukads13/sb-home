@@ -21,6 +21,7 @@ export const EinstellungenRechts = ({ module }) => html`
   <${Kopf} titel="Mit der Tastatur" unter="Alles geht auch mit der Maus" />
   <div class="tasten">
     ${module.map((m, i) => html`<kbd>${i + 1}</kbd><span>${m.name} öffnen</span>`)}
+    <kbd>/</kbd><span>Überall suchen</span>
     <kbd>N</kbd><span>Neu eintragen</span>
     <kbd>Esc</kbd><span>Eintrag schließen</span>
   </div>`;

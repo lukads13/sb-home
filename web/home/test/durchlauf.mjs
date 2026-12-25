@@ -237,7 +237,7 @@ try {
   const notiz = async (titel, wer) => (await notizen(wer)).find((n) => n.titel === titel);
   await satz('juliane', 'notizen', { titel: 'Nur für mich', text: 'Geschenkidee', erstellt_am: jetzt, geaendert_am: jetzt });
   const liste = await satz('juliane', 'notizen', { titel: 'Einkauf Silvester', text: '- [x] Sekt\n- [ ] **Raclettekäse**', geteilt: true, erstellt_am: jetzt, geaendert_am: jetzt });
-  await p.keyboard.press('4');
+  await p.keyboard.press('5');
   await zeile('Einkauf Silvester').waitFor();
   assert.equal(await p.getByText('Nur für mich').count(), 0);
   await p.keyboard.press('n');
@@ -396,7 +396,7 @@ try {
 
   // --- Termine bearbeiten ---
   const beiGoogle = (t) => Object.values(google.termine).flat().find((x) => x.summary === t);
-  await p.keyboard.press('3');
+  await p.keyboard.press('4');
   await p.keyboard.press('n');
   await p.locator('dialog input:focus').waitFor();
   await p.keyboard.type('Friseur morgen 15 Uhr');
@@ -478,7 +478,7 @@ try {
   await dazu({ url: 'https://example.com/reise', titel: 'Wandern im Winter', seite: 'example.com', art: 'Artikel', kategorie: 'Reisen & Draußen', status: 'Gelesen' });
   const film = await dazu({ url: 'https://www.youtube.com/watch?v=4BOTvaRaDjI', titel: 'Vanillekipferl Schritt für Schritt', seite: 'youtube.com', art: 'Video' });
   await satz('juliane', 'lese_eintraege', { url: 'https://example.com/j', titel: 'Nur Juliane', art: 'Artikel', status: 'Neu', besitzer: ids.juliane });
-  await p.keyboard.press('5');
+  await p.keyboard.press('6');
   await zeile('Sauerteig').waitFor();
   assert.equal(await zeile('Nur Juliane').count() + await zeile('Wandern im Winter').count(), 0);
   await p.getByLabel('In der Bibliothek suchen').fill('winter');
@@ -527,10 +527,82 @@ try {
   await zeile('Kuchen ohne Backen').waitFor();
   schritt('Link hinzufügen, Titel kommt nach, fällige Wiedervorlage steht auf Heute');
 
+  // --- Pinnwand und Suche ---
+  const pins = async () => (await api('/api/collections/pinnwand/records', undefined, token.juliane, 'GET')).items;
+  const sammlung = async (wer) => (await api('/api/collections/sammlungen/records', undefined, token[wer], 'GET')).items[0];
+  const nadel = p.getByRole('button', { name: 'An die Pinnwand', exact: true });
+  google.termine['lukas@example.com'].push({ id: 'konzert', summary: 'Konzert in Linz', start: { dateTime: um(plusTage(heute, 60), '19:00') }, end: { dateTime: um(plusTage(heute, 60), '21:00') }, location: 'Brucknerhaus' });
+  for (const titel of ['Fotos sortieren', 'Keller ausräumen']) await satz('lukas', 'todo_aufgaben', { liste: eigen.id, titel, erstellt_am: jetzt });
+  await satz('juliane', 'notizen', { titel: 'Kuchen für Lukas', text: 'Überraschung', erstellt_am: jetzt, geaendert_am: jetzt });
+  await satz('juliane', 'notizen', { titel: 'Kuchenform', text: 'Liegt bei Oma', geteilt: true, erstellt_am: jetzt, geaendert_am: jetzt });
+  await p.keyboard.press('2');
+  const irgendwann = p.locator('.pin', { hasText: 'Irgendwann' });
+  await irgendwann.getByRole('button', { name: 'Keller ausräumen abhaken' }).click();
+  await bis(async () => (await finde('Keller ausräumen')).erledigt);
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await bis(async () => !(await finde('Keller ausräumen')).erledigt);
+  await p.keyboard.press('/');
+  await p.keyboard.type('brucknerhaus');
+  await p.locator('dialog .t', { hasText: 'Konzert in Linz' }).click();
+  await p.locator('.re').getByText('Brucknerhaus').waitFor();
+  await nadel.click();
+  await p.locator('.pin', { hasText: /60\s*Tage bis\s*Konzert in Linz/ }).waitFor();
+  await bis(async () => (await pins()).some((x) => x.modul === 'kalender' && x.eintrag === 's:konzert'));
+  schritt('Suche findet Termine weit voraus, angeheftet zählen sie die Tage, Irgendwann lässt sich abhaken');
+
+  await p.keyboard.press('5');
+  await zeile('Kuchenform').locator('.t').click();
+  await nadel.click();
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await bis(async () => (await pins()).length === 1);
+  // Hat Juliane denselben Eintrag eben angeheftet, ist das kein Fehler
+  const form = await notiz('Kuchenform');
+  await p.route('**/api/realtime', (r) => r.abort());
+  await satz('juliane', 'pinnwand', { modul: 'notizen', eintrag: form.id, angelegt: jetzt });
+  if (await nadel.getAttribute('aria-pressed') === 'false') await nadel.click();
+  await p.locator('.nadel[aria-pressed=true]').waitFor();
+  await p.unroute('**/api/realtime');
+  assert.equal((await pins()).length, 2);
+  await p.getByRole('button', { name: 'Suchen', exact: true }).click();
+  await p.getByLabel('In allen Modulen suchen').fill('kuchen');
+  await p.locator('dialog .z', { hasText: 'Kuchenform' }).waitFor();
+  await p.locator('dialog .z', { hasText: 'Kuchen ohne Backen' }).waitFor();
+  assert.equal(await p.locator('dialog', { hasText: 'Kuchen für Lukas' }).count(), 0);
+  await bild('suche');
+  await p.getByRole('button', { name: 'Als Sammlung an die Pinnwand' }).click();
+  await p.getByLabel('Name der Sammlung').fill('Backen');
+  await p.keyboard.press('Enter');
+  await bis(async () => (await sammlung('lukas'))?.name === 'Backen');
+  assert.equal(await sammlung('juliane'), undefined);
+  await p.getByLabel('Auch für Juliane').check();
+  await bis(async () => (await sammlung('juliane'))?.frage === 'kuchen');
+  await p.getByRole('button', { name: 'Kuchen ohne Backen aus der Sammlung nehmen' }).click();
+  await bis(async () => (await sammlung('lukas')).aus?.[0] === `leseliste/${neuer.id}`);
+  await p.locator('.re .z', { hasText: 'Kuchen ohne Backen' }).waitFor({ state: 'detached' });
+  await bild('sammlung');
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await p.locator('.re .z', { hasText: 'Kuchen ohne Backen' }).waitFor();
+  await p.keyboard.press('2');
+  await p.locator('.pin', { hasText: 'Backen' }).getByText('2 Einträge').waitFor();
+  await p.locator('.pin', { hasText: 'Kuchenform' }).last().waitFor();
+  await bild('pinnwand');
+  await p.keyboard.press('/');
+  await p.keyboard.type('Kuchen');
+  await p.getByRole('button', { name: 'Sammlung „Backen“ öffnen' }).click();
+  await p.locator('.re').getByRole('button', { name: 'Von der Pinnwand nehmen', exact: true }).click();
+  await bis(async () => !(await sammlung('lukas')));
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await bis(async () => (await sammlung('lukas'))?.geteilt);
+  await p.keyboard.press('2');
+  await p.locator('.pin', { hasText: 'Kuchenform' }).last().hover();
+  await p.getByRole('button', { name: 'Kuchenform von der Pinnwand nehmen' }).click();
+  await bis(async () => (await pins()).length === 1);
+  schritt('Anheften, Sammlung aufhängen, teilen, herausnehmen, abnehmen; Privates von Juliane bleibt unsichtbar');
+
   await p.keyboard.press('1');
   await p.getByRole('button', { name: 'Einstellungen' }).click();
   await p.getByRole('button', { name: 'Dunkel' }).click();
-  await p.keyboard.press('4');
+  await p.keyboard.press('5');
   await zeile('Einkauf Silvester').first().locator('.t').click();
   await p.locator('iframe.editor.da').waitFor();
   await p.waitForTimeout(200);
@@ -561,6 +633,10 @@ try {
   await p.getByLabel('Titel').waitFor();
   assert.equal(await p.locator('.li').isVisible(), false);
   await bild('schmal-eintrag');
+  await p.goBack();
+  await p.getByRole('button', { name: /^Pinnwand/ }).click();
+  await p.locator('.pin').first().waitFor();
+  await bild('schmal-pinnwand');
   await p.goBack();
   await p.setViewportSize({ width: 1366, height: 850 });
   schritt('Schmales Fenster zeigt ein Blatt');

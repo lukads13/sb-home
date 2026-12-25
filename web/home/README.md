@@ -19,6 +19,7 @@ direkt aus PocketBase am Heimserver, mit denselben Konten und Regeln. Kein eigen
 | `js/heimserver.js`, `js/kiste.js` | Zugriff auf PocketBase, letzter Stand im Browser |
 | `js/aussehen.js`, `js/weg.js` | Theme und Umschlag je Person, Adressen der Ansichten |
 | `js/kalender.js` | Termine aus Google über den Heimserver, monatsweise geladen (Einrichtung: `server/pocketbase/README.md`) |
+| `js/pinnwand.js`, `js/logik/suche.js` | Anheften und Sammlungen (dieselben Verweise wie in der App), Suche über alle Module |
 | `js/schreiber.js` | Titel und Text offener Notizen: speichern, Entwürfe, andere Fassungen |
 | `editor/` | Editor der Notizen, gebaut aus `web/notiz-editor` (dort `npm run bauen`), derselbe wie in der App |
 | `sw.js` | Vorrat, damit sich die Seite auch ohne Heimserver öffnet |
@@ -27,6 +28,9 @@ direkt aus PocketBase am Heimserver, mit denselben Konten und Regeln. Kein eigen
 Kommt eine Datei dazu, gehört sie auch in die Liste in `sw.js`. Ein Test prüft das.
 
 ## Regeln, die App und Web-App gemeinsam haben
+
+An der Pinnwand hängen nur Verweise: `modul` heißt wie in der App (die Bibliothek also `leseliste`), Termine
+stehen als `s:` und die Kennung bei Google, bei Serien die der Serie. Termine mit `l:` gibt es nur am Handy.
 
 Wiederholungen rechnen beide selbst. Die Fälle in
 `android/feature/todo/src/test/resources/faelle/wiederholung.json` prüfen beide Seiten. Ändert sich eine

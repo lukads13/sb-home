@@ -1,6 +1,7 @@
 import { html, useEffect, useRef, useState } from '../ansicht.js';
 import { TAGE_KURZ, lesen, plusMonate, plusTage, tagImMonat, tagVon, wochentag } from '../logik/datum.js';
 import * as L from '../logik/kalender.js';
+import { terminPin } from '../logik/suche.js';
 import * as T from '../logik/termin.js';
 import { verstehen } from '../logik/neu.js';
 import { Blatt, EintragKopf, Kopf, Leer, Reiter, Symbol, farbe } from '../teile.js';
@@ -244,9 +245,14 @@ export function TerminFormular({ k, termin, tag, stunde, text = '', fertig, abbr
 export function TerminSeite({ k, id }) {
   const { kalender } = k;
   const [modus, setModus] = useState('');
-  const t = kalender.termine().find((x) => L.schluessel(x) === id);
-  const kopf = html`<${EintragKopf} modul="kalender" name="Kalender" schliessen=${k.schliessen} />`;
-  if (!t) return html`${kopf}<${Leer}>${kalender.unterwegs.size || !kalender.stand ? 'Der Termin wird geladen …' : 'Diesen Termin gibt es nicht mehr.'}<//>`;
+  // Aus Suche oder Pinnwand kann ein Termin weit weg liegen: Das Jahr weiß seinen Tag, der Monat den Rest
+  const fern = kalender.jahrTermine().find((x) => L.schluessel(x) === id);
+  const t = useTermine(k, fern?.tagVon || k.heute, fern?.tagVon || k.heute).find((x) => L.schluessel(x) === id);
+  useEffect(() => {
+    if (!t) kalender.jahrBrauchen();
+  }, [id, !t, kalender.verbunden]);
+  const kopf = html`<${EintragKopf} modul="kalender" name="Kalender" schliessen=${k.schliessen} nadel=${t && k.nadel('kalender', terminPin(t))} />`;
+  if (!t) return html`${kopf}<${Leer}>${kalender.unterwegs.size || kalender.jahrHolt || !kalender.stand || (fern && !k.daten.offline) ? 'Der Termin wird geladen …' : 'Diesen Termin gibt es nicht mehr.'}<//>`;
   if (modus === 'aendern') return html`${kopf}<h1>Termin bearbeiten</h1><${TerminFormular} k=${k} termin=${t} fertig=${() => setModus('')} abbrechen=${() => setModus('')} />`;
   const loeschen = () => k.tun(async () => {
     await kalender.loeschen(t);

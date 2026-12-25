@@ -89,7 +89,7 @@ export function EintragSeite({ k, id }) {
   const loeschen = async () => (await k.tun(() => bibliothek.loeschen(k.daten, id))) && k.schliessen();
   const notiz = k.stand.lese_notizen.find((n) => n.eintrag === id);
   return html`
-    <${EintragKopf} modul="bib" name=${bereich} schliessen=${k.schliessen} />
+    <${EintragKopf} modul="bib" name=${bereich} schliessen=${k.schliessen} nadel=${k.nadel('bib', id)} />
     <h1>${L.anzeigeTitel(e)}</h1>
     <p class="leise">${[e.seite, L.datumText(e.gespeichert) && `gespeichert ${L.datumText(e.gespeichert)}`].filter(Boolean).join(', ')}</p>
     <div class="knr" style=${farbe('bib')}>

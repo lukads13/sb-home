@@ -22,7 +22,7 @@ function Offen({ k, n, e }) {
   const lage = logik.ort(v, jetzt) === 'archiv' ? 'Archiviert' : v.merker_bis ? `Merker, ${logik.merkerText(v.merker_bis, jetzt)}` : v.nachschlagen ? 'Nachschlagen' : null;
   const zeile = [logik.teilText(v, k.ich, k.partner) || 'Nur du siehst sie', lage, ...logik.labelsVon(v, k.stand.labels).map((l) => l.name)].filter(Boolean).join(' · ');
   return html`
-    <${EintragKopf} modul="notizen" name="Notiz" schliessen=${k.schliessen}>${n && !k.daten.offline && html`<${Menue} k=${k} n=${n} jetzt=${jetzt} labels=${() => setLabels(true)} />`}</${EintragKopf}>
+    <${EintragKopf} modul="notizen" name="Notiz" schliessen=${k.schliessen} nadel=${n && k.nadel('notizen', n.id)}>${n && !k.daten.offline && html`<${Menue} k=${k} n=${n} jetzt=${jetzt} labels=${() => setLabels(true)} />`}</${EintragKopf}>
     <p class="leise">${zeile}</p>
     ${(v.quelle_url || v.quelle_titel) && html`<p class="leise">Quelle: ${/^https?:/i.test(v.quelle_url) ? html`<a href=${v.quelle_url} target="_blank" rel="noopener noreferrer">${v.quelle_titel || v.quelle_url}</a>` : v.quelle_titel || v.quelle_url}</p>`}
     ${e.wartet && k.daten.offline && html`<p class="off" role="status">Noch nicht gespeichert. Das passiert, sobald der Heimserver wieder da ist.</p>`}

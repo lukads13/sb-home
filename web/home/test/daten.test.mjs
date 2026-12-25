@@ -111,3 +111,9 @@ test('der Vorrat für offline nennt jede Datei der Seite', () => {
   const genannt = [...readFileSync(new URL('sw.js', wurzel), 'utf8').matchAll(/^ {2}'([^']+)',$/gm)].map((m) => m[1]).filter((d) => d !== './');
   assert.deepEqual(genannt.sort(), da.sort());
 });
+
+test('eine noch nicht eingerichtete Sammlung hält die übrigen nicht auf', async () => {
+  const { d } = aufbau({ alle: async (s) => { if (s === 'pinnwand') throw new HeimserverFehler('fehlt', 404); return [{ id: s }]; } });
+  await d.laden();
+  assert.deepEqual([d.stand.pinnwand, d.stand.notizen[0].id, d.offline], [[], 'notizen', false]);
+});

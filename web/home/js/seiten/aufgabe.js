@@ -26,7 +26,7 @@ export function AufgabeSeite({ k, id }) {
   const faelligSetzen = (tag) => tag !== (faellig || '') && setzen({ faellig: tag }, tag ? `Fällig: ${faelligLang(tag, heute)}` : 'Ohne Datum');
 
   return html`
-    <${EintragKopf} modul="todo" name="To-do" schliessen=${k.schliessen}>
+    <${EintragKopf} modul="todo" name="To-do" schliessen=${k.schliessen} nadel=${k.nadel('todo', id)}>
       <button class="rund stern" aria-label="Wichtig" aria-pressed=${String(!!a.wichtig)} onClick=${() => still({ wichtig: !a.wichtig })}>${a.wichtig ? '★' : '☆'}</button>
     </${EintragKopf}>
     <div class="titelzeile"><${Haken} aufgabe=${a} klebt=${k.klebt === id} umschalten=${k.umschalten} />
