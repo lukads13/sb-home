@@ -116,16 +116,18 @@ export class Schreiber {
     e.warten = null;
     // Vor dem ersten Laden ist nicht klar, ob es die Notiz noch gibt
     if (!e.wartet || e.sendet || this.daten.offline || !this.daten.frisch) return;
+    const da = !!this.daten.satz(S, e.id);
+    // Der Umzug ändert den Titel, darum vor dem Festhalten
+    if (!da && !e.neu && !e.leer) this.umziehen(e);
     const { titel, text } = e;
     const jetzt = new Date().toISOString();
     e.sendet = true;
     let antwort = null;
     try {
-      if (this.daten.satz(S, e.id)) {
+      if (da) {
         antwort = await this.daten.aendern(S, e.id, { titel, text, geaendert_am: jetzt }, { basis: e.basis, geraet: e.geraet });
       } else if (!e.leer) {
-        if (!e.neu) this.umziehen(e);
-        antwort = await this.daten.anlegen(S, { ...e.vorlage, titel: e.titel, text, geaendert_am: jetzt, geraet: e.geraet });
+        antwort = await this.daten.anlegen(S, { ...e.vorlage, titel, text, geaendert_am: jetzt, geraet: e.geraet });
       }
     } catch (f) {
       e.sendet = false;

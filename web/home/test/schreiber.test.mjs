@@ -106,7 +106,8 @@ test('woanders gelöscht: der eigene Text lebt als eigene private Notiz weiter',
   await x.s.sichern(e);
   const f = x.gesendet[0][1];
   assert.deepEqual([x.gesendet[0][0], f.titel, f.text, f.geteilt, f.id === umgezogen, f.id !== 'a'], ['anlegen', 'Plan (andere Fassung)', 'wichtig', false, true, true]);
-  assert.equal(e.wartet, false);
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual([e.wartet, x.gesendet.length], [false, 1]);
   aufraeumen(x);
 });
 
