@@ -1,5 +1,6 @@
 package at.lukas.sbhome.todo.ui
 
+import at.lukas.sbhome.todo.Wann
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
@@ -40,7 +41,8 @@ data class TodoAnsicht(
     /** Der Pi lehnt das gespeicherte Passwort ab; die Hülle fragt neu. */
     val passwortFalsch: Boolean = false,
     val profil: Profil? = null,
-    val offeneListe: String? = null,
+    /** Liste, Sammelansicht oder null für den Reiter „Listen“. */
+    val offeneListe: String? = Sammel.MEIN_TAG,
     /** Aufgabe, deren Detailseite offen ist. */
     val offeneAufgabe: String? = null,
     val ich: String? = null,
@@ -158,16 +160,6 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { aenderungen.ausMeinTag(eintrag) }
     }
 
-    /** Neue Aufgabe direkt in Mein Tag; sie landet in der ersten eigenen Liste. */
-    fun aufgabeFuerHeute(titel: String) {
-        if (titel.isBlank()) return
-        val liste = TodoLogik.uebersicht(zustand.value.stand.listen).meine.firstOrNull() ?: return
-        viewModelScope.launch {
-            val a = aenderungen.aufgabeAnlegen(liste.id, titel)
-            aenderungen.zuMeinTag(a.id, LocalDate.now())
-        }
-    }
-
     fun aufgabeOeffnen(id: String?) = ansicht.update { it.copy(offeneAufgabe = id, zuletztErledigt = null) }
 
     /** Änderung aus der Detailseite; geht immer vom gespeicherten Stand aus. */
@@ -195,10 +187,14 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun aufgabeAnlegen(titel: String) {
-        val liste = ansicht.value.offeneListe ?: return
+    /** Neue Aufgabe aus „Neu“. Für heute heißt Mein Tag, die anderen Tage werden zur Fälligkeit. */
+    fun aufgabeAnlegen(titel: String, liste: String, wann: Wann) {
         if (titel.isBlank()) return
-        viewModelScope.launch { aenderungen.aufgabeAnlegen(liste, titel) }
+        val heute = LocalDate.now()
+        viewModelScope.launch {
+            val a = aenderungen.aufgabeAnlegen(liste, titel, faellig = wann.faellig(heute))
+            if (wann == Wann.Heute) aenderungen.zuMeinTag(a.id, heute)
+        }
     }
 
     fun abhaken(a: Aufgabe) {

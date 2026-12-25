@@ -1,0 +1,3 @@
+Jedes Modul hat jetzt oben Reiter und daneben einen kurzen Stand, den du antippen kannst. „Neu“ ist überall der runde Knopf rechts unten.
+Mein Tag zeigt gleich darunter, was heute noch dazu passt.
+In der Bibliothek kannst du einen Link auch von Hand eintragen.

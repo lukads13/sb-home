@@ -39,6 +39,12 @@ object NotizLogik {
                     .thenBy { it.id },
             )
 
+    /** Was ich teile und was mit mir geteilt ist, Nachschlagen inbegriffen; Reihenfolge wie in der Übersicht. */
+    fun geteilt(alle: List<Notiz>, jetzt: Instant): List<Notiz> = (uebersicht(alle, false, jetzt) + uebersicht(alle, true, jetzt)).filter { it.geteilt }
+
+    /** Die zuletzt geschriebene Notiz, für den Stand im Kopf. */
+    fun zuletzt(alle: List<Notiz>, jetzt: Instant): Notiz? = alle.filter { ort(it, jetzt) == Ort.Uebersicht }.maxByOrNull { it.geaendertAm }
+
     fun archiv(alle: List<Notiz>, jetzt: Instant): List<Notiz> =
         alle.filter { ort(it, jetzt) == Ort.Archiv }.sortedByDescending { it.archiviertAm ?: it.merkerBis }
 

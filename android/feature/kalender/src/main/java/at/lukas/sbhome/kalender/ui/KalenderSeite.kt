@@ -1,9 +1,13 @@
 package at.lukas.sbhome.kalender.ui
 
+import androidx.compose.material3.TextButton
+import androidx.lifecycle.viewmodel.compose.viewModel
+import at.lukas.sbhome.kalender.KalenderLogik
+import at.lukas.sbhome.kalender.KalenderHeuteViewModel
+import at.lukas.sbhome.core.ui.Stand
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,12 +19,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +44,6 @@ import at.lukas.sbhome.core.ui.Reiter
 import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.core.daten.ZeitEintrag
 import at.lukas.sbhome.kalender.Ansicht
-import at.lukas.sbhome.kalender.KalenderRaster
 import at.lukas.sbhome.kalender.KalenderViewModel
 import at.lukas.sbhome.kalender.Termin
 
@@ -73,16 +74,12 @@ internal fun KalenderSeite(
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.neuLaden() }
     Box(modifier.fillMaxSize().background(Farben.Weiss)) {
         Column(Modifier.fillMaxSize()) {
-            Kopf("Kalender", unter = "${KalenderRaster.monat(z.datum)} ${z.datum.year}", menue = eintraege) {
-                OutlinedButton(
-                    onClick = vm::heute,
-                    border = BorderStroke(1.5.dp, Farben.Linie),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Farben.Tinte),
-                    modifier = Modifier.padding(end = 4.dp),
-                ) { Text("Heute") }
-            }
+            Kopf("Kalender", menue = eintraege, stand = { NaechsterTermin(oeffneTermin) })
             Reiter(Ansicht.entries, z.ansicht, Farben.KalenderHell, text = { it.text }, waehlen = vm::ansicht)
-            Periode(z.titel, zurueck = { vm.blaettern(-1) }, vor = { vm.blaettern(1) })
+            Periode(
+                z.titel, zurueck = { vm.blaettern(-1) }, vor = { vm.blaettern(1) },
+                heute = if (z.jetzt.toLocalDate() in z.tage && z.gewaehlt == z.jetzt.toLocalDate()) null else vm::heute,
+            )
             HorizontalDivider(color = Farben.Linie)
             if (!z.erlaubt && !z.laedt) {
                 KeineErlaubnis { erlaubnis.launch(KALENDER_RECHTE) }
@@ -114,10 +111,20 @@ internal fun KalenderSeite(
     }
 }
 
+/** Kurzer Stand im Kopf: was als Nächstes kommt, sonst dass nichts mehr ansteht. */
+@Composable
+private fun NaechsterTermin(oeffneTermin: (Termin) -> Unit, vm: KalenderHeuteViewModel = viewModel()) {
+    val z by vm.zustand.collectAsStateWithLifecycle()
+    if (!z.erlaubt) return
+    val naechster = KalenderLogik.naechster(z.termine, z.jetzt)
+    if (naechster == null) Stand("Nichts geplant", "in den nächsten Tagen", Farben.KalenderHell)
+    else Stand(naechster.titel, KalenderLogik.wannText(naechster, z.jetzt), Farben.KalenderHell) { oeffneTermin(naechster) }
+}
+
 internal val KALENDER_RECHTE = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
 
 @Composable
-private fun Periode(titel: String, zurueck: () -> Unit, vor: () -> Unit) {
+private fun Periode(titel: String, zurueck: () -> Unit, vor: () -> Unit, heute: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -131,6 +138,8 @@ private fun Periode(titel: String, zurueck: () -> Unit, vor: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = vor) { Icon(Symbole.Zurueck, contentDescription = "Weiter", tint = Farben.Tinte, modifier = Modifier.rotate(180f)) }
+        // Nur, wenn man weggeblättert hat
+        if (heute != null) TextButton(onClick = heute) { Text("Heute", color = Farben.Kalender) }
     }
 }
 
@@ -144,15 +153,4 @@ private fun KeineErlaubnis(freigeben: () -> Unit) {
         )
         Button(onClick = freigeben, colors = ButtonDefaults.buttonColors(containerColor = Farben.Tinte)) { Text("Kalender freigeben") }
     }
-}
-
-/** Runder Plus-Knopf rechts unten für einen neuen Termin am gewählten Tag. */
-@Composable
-internal fun BoxScope.NeuKnopf(neu: () -> Unit) {
-    FloatingActionButton(
-        onClick = neu,
-        containerColor = Farben.KalenderHell,
-        contentColor = Farben.Tinte,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-    ) { Icon(KalenderSymbole.Plus, contentDescription = "Neuer Termin") }
 }

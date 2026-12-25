@@ -63,4 +63,19 @@ class KalenderLogikTest {
         val gestern = termin(4, um(22, tag = heute.minusDays(1)), um(0))
         assertEquals("Heute frei" to "keine Termine", KalenderLogik.stand(listOf(gestern), um(12)))
     }
+
+    @Test
+    fun naechsterTerminUndWann() {
+        val jetzt = um(12)
+        val laeuft = termin(1, um(11), um(13))
+        val spaeter = termin(2, um(14, 30), um(15))
+        val morgen = termin(3, um(9, tag = heute.plusDays(1)), um(10, tag = heute.plusDays(1)))
+        val ganz = termin(4, um(0, tag = heute.plusDays(1)), um(0, tag = heute.plusDays(2)), ganztags = true)
+        assertEquals(2L, KalenderLogik.naechster(listOf(morgen, ganz, laeuft, spaeter), jetzt)?.id)
+        assertEquals(3L, KalenderLogik.naechster(listOf(ganz, laeuft, morgen), jetzt)?.id)
+        assertEquals(null, KalenderLogik.naechster(listOf(laeuft, ganz), jetzt))
+        assertEquals("in 3 Stunden", KalenderLogik.wannText(spaeter, jetzt))
+        assertEquals("in 20 Minuten", KalenderLogik.wannText(spaeter, um(14, 10)))
+        assertEquals("morgen, 09:00", KalenderLogik.wannText(morgen, jetzt))
+    }
 }

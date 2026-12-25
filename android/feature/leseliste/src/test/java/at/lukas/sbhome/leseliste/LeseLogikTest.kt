@@ -295,4 +295,32 @@ class LeseLogikTest {
         assertEquals(listOf("2"), LeseLogik.faellig(listOf(alt, artikel), heute).map { it.id })
         assertEquals("Neu", LeseLogik.anzeigeStatus(alt))
     }
+
+    @Test
+    fun merktDenTagAnDemEtwasFertigWurde() {
+        val heute = LocalDate.of(2026, 12, 25)
+        val neu = e("1", status = "Neu")
+        val gelesen = LeseLogik.mitFertigTag(neu.copy(status = "Gelesen"), neu, heute)
+        assertEquals("2026-12-25", gelesen.fertigAm)
+        // Später weiterverwenden oder ein Abgleich ohne das Feld ändern den Tag nicht
+        val morgen = heute.plusDays(1)
+        assertEquals("2026-12-25", LeseLogik.mitFertigTag(gelesen.copy(status = "Weiterverwenden"), gelesen, morgen).fertigAm)
+        assertEquals("2026-12-25", LeseLogik.mitFertigTag(gelesen.copy(fertigAm = ""), gelesen, morgen).fertigAm)
+        // Zurück auf „Neu“ vergisst ihn, „Rückgängig“ bringt den alten wieder
+        val zurueck = LeseLogik.mitFertigTag(gelesen.copy(status = "Neu"), gelesen, morgen)
+        assertEquals("", zurueck.fertigAm)
+        assertEquals("2026-12-25", LeseLogik.mitFertigTag(gelesen, zurueck, morgen).fertigAm)
+        // Schon fertig vom Heimserver gekommen, oder vor dieser Fassung gelesen: Tag unbekannt
+        assertEquals("", LeseLogik.mitFertigTag(e("2", status = "Gelesen"), null, heute).fertigAm)
+        assertEquals("", LeseLogik.mitFertigTag(e("2", status = "Gelesen"), e("2", status = "Gelesen"), heute).fertigAm)
+    }
+
+    @Test
+    fun angefangenesFuerDenKopf() {
+        val a = e("1", status = "Neu").copy(gespeichert = "2026-12-01")
+        val b = e("2", status = "Neu").copy(gespeichert = "2026-12-02")
+        val infos = mapOf("1" to ArtikelInfo(500, 0.4f), "2" to ArtikelInfo(500, 0f))
+        assertEquals("1", LeseLogik.angefangen(listOf(a, b), infos, emptyMap())?.id)
+        assertEquals(null, LeseLogik.angefangen(listOf(a.copy(status = "Gelesen"), b), infos, emptyMap()))
+    }
 }

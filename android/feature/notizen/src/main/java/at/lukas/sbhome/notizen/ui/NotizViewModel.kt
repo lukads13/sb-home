@@ -34,7 +34,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 
 /** Was außer dem Editor zu sehen ist. */
-enum class Bereich { Notizen, Nachschlagen, Archiv, Papierkorb, Labels }
+enum class Bereich(val text: String) {
+    Notizen("Notizen"), Nachschlagen("Nachschlagen"), Geteilt("Geteilt"),
+    Archiv("Archiv"), Papierkorb("Papierkorb"), Labels("Labels");
+
+    companion object {
+        /** Die Ansichten unter dem Kopf; der Rest liegt eine Ebene tiefer im Menü. */
+        val REITER = listOf(Notizen, Nachschlagen, Geteilt)
+    }
+}
 
 /** Eine Meldung unten, mit „Rückgängig“, wenn [vorher] gesetzt ist. */
 data class Hinweis(val text: String, val vorher: Notiz? = null)
@@ -180,6 +188,7 @@ class NotizViewModel(app: Application) : AndroidViewModel(app) {
         val n = Notiz(
             id = AbgleichLogik.neueId(), erstelltAm = jetzt, geaendertAm = jetzt,
             nachschlagen = ansicht.value.bereich == Bereich.Nachschlagen,
+            geteilt = ansicht.value.bereich == Bereich.Geteilt,
             // Aus einer gefilterten Liste heraus gehört die neue Notiz dorthin
             labels = listOfNotNull(ansicht.value.labelFilter),
         )

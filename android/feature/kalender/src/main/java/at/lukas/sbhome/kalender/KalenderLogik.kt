@@ -1,5 +1,6 @@
 package at.lukas.sbhome.kalender
 
+import java.time.temporal.ChronoUnit
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -72,6 +73,19 @@ object KalenderLogik {
             ?: return if (heute.isEmpty()) "Heute frei" to "keine Termine" else "Ab jetzt frei" to "keine Termine mehr"
         return "Frei bis ${uhr(naechster.beginn)}" to dauer(Duration.between(jetzt, naechster.beginn).toMinutes())
     }
+
+    /** Der nächste Termin mit Uhrzeit, der noch nicht begonnen hat. */
+    fun naechster(termine: List<Termin>, jetzt: ZonedDateTime): Termin? =
+        termine.filter { !it.ganztags && it.beginn.isAfter(jetzt) }.minByOrNull { it.beginn }
+
+    /** „in 2 Stunden“, „morgen, 12:00“ oder „Mo, 18:30“. */
+    fun wannText(t: Termin, jetzt: ZonedDateTime): String = when (val tage = ChronoUnit.DAYS.between(jetzt.toLocalDate(), t.beginn.toLocalDate())) {
+        0L -> dauer(Duration.between(jetzt, t.beginn).toMinutes()).replace("noch ", "in ")
+        1L -> "morgen, ${uhr(t.beginn)}"
+        else -> if (tage < 7) "${KURZTAGE[t.beginn.dayOfWeek.value - 1]}, ${uhr(t.beginn)}" else "${t.beginn.dayOfMonth}.${t.beginn.monthValue}., ${uhr(t.beginn)}"
+    }
+
+    private val KURZTAGE = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
     private fun uhr(z: ZonedDateTime) = "%02d:%02d".format(z.hour, z.minute)
 

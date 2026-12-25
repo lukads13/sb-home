@@ -49,6 +49,8 @@ import at.lukas.sbhome.core.daten.Warteschlange
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.LocalAnmelden
 import at.lukas.sbhome.core.ui.LocalSticker
+import at.lukas.sbhome.core.ui.LocalSuche
+import at.lukas.sbhome.core.ui.SucheZugang
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -142,7 +144,9 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
             }
             return@SbHomeTheme
         }
+        val suche = remember { SucheZugang() }
         CompositionLocalProvider(
+            LocalSuche provides suche,
             LocalSticker provides sticker,
             LocalAnmelden provides { seite = ANMELDEN },
             LocalModulOeffnen provides { id, stelle -> if (module.any { it.id == id }) oeffnen(id, stelle) },
@@ -159,6 +163,7 @@ fun SbHomeApp(ziel: Ziel? = null, zielErledigt: () -> Unit = {}) {
                 waehlen = { oeffnen(it, null) },
                 // Im Modul dessen Einstellungen, sonst die der App.
                 einstellungen = { if (seite == null && modul?.hatEinstellungen == true) modulEinstellungen = true else seite = seite ?: EINSTELLUNGEN },
+                suche = suche.oeffnen,
             ) {
                 BackHandler(enabled = seite != null, onBack = schliessen)
                 when {

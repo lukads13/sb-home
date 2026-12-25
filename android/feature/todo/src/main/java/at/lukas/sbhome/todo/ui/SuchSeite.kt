@@ -1,6 +1,5 @@
 package at.lukas.sbhome.todo.ui
 
-import at.lukas.sbhome.core.ui.Kopf
 import at.lukas.sbhome.core.ui.SuchKopf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,8 +13,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,16 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import at.lukas.sbhome.core.ui.Farben
-import at.lukas.sbhome.core.ui.Symbole
 import at.lukas.sbhome.todo.Aufgabe
 import at.lukas.sbhome.todo.SuchLogik
 import java.time.LocalDate
-
-/** Knopf im Kopf, der die Suche öffnet. */
-@Composable
-internal fun SuchKnopf(vm: TodoViewModel) {
-    IconButton(onClick = vm::sucheOeffnen) { Icon(Symbole.Lupe, contentDescription = "In allen Listen suchen") }
-}
 
 /** Suche über alle Listen: Titel, Schritte und Beschreibung; Erledigte zuschaltbar. */
 @Composable

@@ -29,6 +29,8 @@ data class Eintrag(
     @Transient val offen: Boolean = false,
     /** Nur am Handy: Titel kam vom Teilen, der Heimserver soll ihn selbst holen. */
     @Transient val titelVorlaeufig: Boolean = false,
+    /** Nur am Handy: Tag, an dem der Eintrag fertig wurde („2026-12-25“). Leer = nicht fertig oder unbekannt. */
+    @Transient val fertigAm: String = "",
 )
 
 /** Notiz zu einem Eintrag: markierte Stellen und eigene Gedanken. */
@@ -195,6 +197,27 @@ object LeseLogik {
         val status = umgerechnet(e.status, ziel)
         return e.copy(art = art, status = status, wiedervorlage = if (status == Status.Wiedervorlage.text) e.wiedervorlage else "")
     }
+
+    private val fertig = setOf(Status.Gelesen.text, Status.Gesehen.text, Status.Weiterverwenden.text)
+
+    /**
+     * Setzt den Tag, an dem ein Eintrag fertig wurde. [alt] ist der bisherige Stand am Handy. Ein bekannter Tag
+     * bleibt, auch beim Wechsel zwischen „Gelesen“ und „Weiterverwenden“. Kommt ein Eintrag schon fertig vom
+     * Heimserver, ist der Tag unbekannt und bleibt leer, statt einen falschen zu behaupten.
+     */
+    fun mitFertigTag(neu: Eintrag, alt: Eintrag?, heute: LocalDate): Eintrag = when {
+        neu.status !in fertig -> neu.copy(fertigAm = "")
+        alt != null && alt.status in fertig -> neu.copy(fertigAm = alt.fertigAm)
+        neu.fertigAm.isNotEmpty() -> neu
+        alt == null -> neu
+        else -> neu.copy(fertigAm = heute.toString())
+    }
+
+    /** Was man zuletzt angefangen hat und noch nicht fertig ist: für den Stand im Kopf. */
+    fun angefangen(eintraege: List<Eintrag>, infos: Map<String, ArtikelInfo>, videos: Map<String, VideoStand>): Eintrag? = eintraege
+        .filter { it.status !in fertig }
+        .filter { (if (bereichVon(it) == Bereich.Videos) videos[it.id]?.anteil ?: 0f else infos[it.id]?.fortschritt ?: 0f) in 0.02f..0.97f }
+        .maxByOrNull { it.gespeichert }
 
     /** Öffnen eines Videos: aus „Neu“ wird „Angefangen“, sonst bleibt alles. */
     fun beimOeffnen(e: Eintrag): Eintrag =

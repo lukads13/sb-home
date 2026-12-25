@@ -1,5 +1,12 @@
 package at.lukas.sbhome.todo.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import at.lukas.sbhome.todo.SammelLogik
+import at.lukas.sbhome.core.ui.SucheAnbieten
+import at.lukas.sbhome.core.ui.Stand
+import at.lukas.sbhome.core.ui.Reiter
+import at.lukas.sbhome.core.ui.NeuKnopfPlatz
 import at.lukas.sbhome.core.ui.MenueEintrag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,11 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,13 +75,15 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
     val a = z.ansicht
     val offen = a.offeneListe?.let { id -> z.stand.listen.firstOrNull { it.id == id } }
     val aufgabe = a.offeneAufgabe?.let { id -> z.stand.aufgaben.firstOrNull { it.id == id } }
-    BackHandler(enabled = a.offeneListe != null) {
+    // Die Reiter liegen nebeneinander; „Zurück“ gibt es nur für das, was darüber aufgeht.
+    BackHandler(enabled = a.offeneAufgabe != null || REITER.none { it.first == a.offeneListe }) {
         when {
             a.offeneAufgabe != null -> vm.aufgabeOeffnen(null)
             a.offeneListe == Sammel.SUCHE -> vm.sucheSchliessen()
             else -> vm.listeOeffnen(null)
         }
     }
+    if (a.angemeldet && aufgabe == null && a.offeneListe != Sammel.SUCHE && z.stand.aufgaben.isNotEmpty()) SucheAnbieten(vm::sucheOeffnen)
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
         when {
             !a.kontoGeprueft -> Kopf("To-do")
@@ -115,11 +119,8 @@ private fun Uebersicht(z: TodoZustand, vm: TodoViewModel) {
     var neu by rememberSaveable { mutableStateOf(false) }
     if (neu) NeueListeDialog(partner(z.ansicht.profil), fertig = { name, geteilt -> neu = false; vm.listeAnlegen(name, geteilt) }, abbrechen = { neu = false })
     val u = TodoLogik.uebersicht(z.stand.listen)
-    val offenGesamt = z.stand.aufgaben.count { !it.erledigt }
-    Kopf("To-do", if (z.stand.listen.isEmpty()) null else if (offenGesamt == 1) "1 offene Aufgabe" else "$offenGesamt offene Aufgaben") {
-        if (z.stand.aufgaben.isNotEmpty()) SuchKnopf(vm)
-    }
-    Leiste(z, vm)
+    ReiterKopf(z, vm)
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize()) {
         item { SammelZeilen(z, vm) }
         item { Abschnitt("Meine Listen", "nur für dich") }
@@ -133,7 +134,23 @@ private fun Uebersicht(z: TodoZustand, vm: TodoViewModel) {
                 Text("+ Neue Liste", color = Farben.Todo, style = MaterialTheme.typography.titleMedium)
             }
         }
+        item { Spacer(Modifier.height(NeuKnopfPlatz)) }
     }
+    NeueAufgabeKnopf(z, vm)
+    }
+}
+
+private val REITER = listOf(Sammel.MEIN_TAG to "Mein Tag", null to "Listen", Sammel.GEPLANT to "Geplant")
+
+/** Kopf der drei Ansichten: Stand für heute, darunter die Reiter. */
+@Composable
+internal fun ReiterKopf(z: TodoZustand, vm: TodoViewModel) {
+    val offen = SammelLogik.meinTag(z.stand.meinTag, z.stand.aufgaben, LocalDate.now()).count { !it.aufgabe.erledigt }
+    Kopf("To-do", stand = {
+        Stand(if (offen == 0) "Nichts offen" else "$offen offen", "für heute", Farben.TodoHell) { vm.listeOeffnen(Sammel.MEIN_TAG) }
+    })
+    Reiter(REITER, REITER.first { it.first == z.ansicht.offeneListe }, Farben.TodoHell, text = { it.second }, waehlen = { vm.listeOeffnen(it.first) })
+    Leiste(z, vm)
 }
 
 internal fun partner(ich: Profil?): String = Profil.entries.firstOrNull { it != ich }?.anzeige ?: "dem Haushalt"
@@ -248,12 +265,12 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
             if (darfTeilen) MenueEintrag(if (l.geteilt) "Nicht mehr teilen" else "Mit $partner teilen") { vm.listeAendern(l.copy(geteilt = !l.geteilt)) } else null,
             MenueEintrag("Liste löschen") { loeschen = true },
         ),
-    ) { SuchKnopf(vm) }
+    )
     Leiste(z, vm)
     if (offen.size > 1) SortierZeile(sortierung) { sortierenOffen = true }
     Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
-            if (offen.isEmpty()) item { Leer("Alles erledigt. Neue Aufgaben kommen unten dazu.") }
+            if (offen.isEmpty()) item { Leer("Alles erledigt. Mit „+“ kommt etwas dazu.") }
             items(offen, key = { it.id }) { a ->
                 AufgabeZeile(a, heute, { vm.aufgabeOeffnen(a.id) }, { vm.abhaken(a) }, { aktionenFuer = a }, langDruck = "Verschieben oder löschen")
             }
@@ -265,11 +282,12 @@ private fun ColumnScope.ListeSeite(z: TodoZustand, l: Liste, vm: TodoViewModel) 
                 }
                 if (zeigeErledigt) items(erledigt, key = { it.id }) { a -> AufgabeZeile(a, heute, { vm.aufgabeOeffnen(a.id) }, { vm.abhaken(a) }, { aufgabeLoeschen = a }) }
             }
+            item { Spacer(Modifier.height(NeuKnopfPlatz)) }
         }
+        NeueAufgabeKnopf(z, vm)
     }
     z.ansicht.zuletztErledigt?.let { ErledigtLeiste(it, vm::rueckgaengig, vm::hinweisWeg) }
     z.ansicht.verschoben?.let { VerschobenLeiste(it.text, vm::verschiebenRueckgaengig, vm::verschobenWeg) }
-    NeueAufgabe(vm::aufgabeAnlegen)
 }
 
 @Composable
@@ -344,30 +362,5 @@ internal fun ErledigtLeiste(a: Aufgabe, rueckgaengig: () -> Unit, weg: () -> Uni
     Row(Modifier.fillMaxWidth().background(Farben.Tinte).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("„${a.titel}“ erledigt", color = Farben.Weiss, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TextButton(onClick = rueckgaengig) { Text("Rückgängig", color = Farben.TodoHell) }
-    }
-}
-
-@Composable
-private fun NeueAufgabe(anlegen: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val senden = {
-        anlegen(text)
-        text = ""
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = { Text("Aufgabe hinzufügen") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { senden() }),
-            modifier = Modifier.weight(1f),
-        )
-        Button(onClick = senden, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Farben.TodoHell, contentColor = Farben.Tinte)) { Text("Dazu") }
     }
 }

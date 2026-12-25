@@ -2,6 +2,18 @@ package at.lukas.sbhome.todo
 
 import java.time.LocalDate
 
+/** Tagesauswahl beim Anlegen einer Aufgabe. */
+enum class Wann(val text: String) {
+    Heute("Für heute"), Morgen("Morgen"), Woche("In einer Woche"), Offen("Ohne Tag");
+
+    /** Für heute kommt sie in Mein Tag, dafür braucht es keine Frist. */
+    fun faellig(heute: LocalDate): LocalDate? = when (this) {
+        Heute, Offen -> null
+        Morgen -> heute.plusDays(1)
+        Woche -> heute.plusWeeks(1)
+    }
+}
+
 /** Reine Logik für Mein Tag, Wichtig und Geplant (ohne Android, für Unit-Tests). */
 object SammelLogik {
 
@@ -50,6 +62,12 @@ object SammelLogik {
         }
         return offen.mapNotNull { a -> grund(a)?.let { Vorschlag(a, it) } }
             .sortedWith(compareBy<Vorschlag> { it.grund.ordinal }.thenBy { it.aufgabe.faellig }.thenBy { it.aufgabe.erstelltAm })
+    }
+
+    /** Liste, die „Neu“ vorschlägt: die gerade offene, sonst die erste eigene, sonst die erste geteilte. */
+    fun vorgeschlageneListe(listen: List<Liste>, offen: String?): Liste? {
+        val u = TodoLogik.uebersicht(listen)
+        return listen.firstOrNull { it.id == offen } ?: u.meine.firstOrNull() ?: u.geteilt.firstOrNull()
     }
 
     /** Alle offenen Aufgaben mit Stern, nach Listenname und dann wie in der Liste. */

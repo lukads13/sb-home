@@ -84,6 +84,8 @@ fun Kopf(
     /** Nur für Seiten mit eigenem Grund, z. B. Video oder dunkles Lesen. */
     grund: Color = Farben.Weiss,
     schrift: Color = Farben.Tinte,
+    /** Kurzer Stand des Moduls ([Stand]); er bekommt den Platz, den der Name übrig lässt. */
+    stand: (@Composable () -> Unit)? = null,
     // Zuletzt, damit Module sie als nachgestellten Block schreiben können.
     aktionen: @Composable RowScope.() -> Unit = {},
 ) {
@@ -100,7 +102,7 @@ fun Kopf(
             if (zurueck != null) {
                 IconButton(onClick = zurueck) { Icon(Symbole.Zurueck, contentDescription = "Zurück") }
             }
-            Column(Modifier.weight(1f)) {
+            Column(if (stand == null) Modifier.weight(1f) else Modifier) {
                 Text(
                     titel,
                     style = MaterialTheme.typography.headlineLarge.let { if (zurueck != null) it.copy(fontSize = 22.sp, lineHeight = 26.sp) else it },
@@ -118,6 +120,7 @@ fun Kopf(
                     )
                 }
             }
+            if (stand != null) Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterEnd) { stand() }
             aktionen()
             if (menue.isNotEmpty()) KopfMenue(menue)
         }
@@ -186,7 +189,7 @@ fun Stand(text: String, unter: String, farbe: Color, oeffnen: (() -> Unit)? = nu
     Row(
         Modifier
             .padding(end = 12.dp)
-            .widthIn(max = 168.dp)
+            .widthIn(max = 176.dp)
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 14.dp, bottomEnd = 14.dp))
             .background(Farben.Nebel)

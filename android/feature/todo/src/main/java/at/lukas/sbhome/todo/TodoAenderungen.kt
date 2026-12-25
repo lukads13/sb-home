@@ -46,8 +46,8 @@ class TodoAenderungen(private val context: Context) {
         HeimserverAbgleich.aendern(context, Sammlung.LISTEN, l.id, Art.Loeschen)
     }
 
-    suspend fun aufgabeAnlegen(liste: String, titel: String, jetzt: Instant = Instant.now()): Aufgabe {
-        val a = Aufgabe(id = AbgleichLogik.neueId(), liste = liste, titel = titel.trim(), erstelltAm = jetzt)
+    suspend fun aufgabeAnlegen(liste: String, titel: String, jetzt: Instant = Instant.now(), faellig: LocalDate? = null): Aufgabe {
+        val a = Aufgabe(id = AbgleichLogik.neueId(), liste = liste, titel = titel.trim(), erstelltAm = jetzt, faellig = faellig)
         anlegen(a)
         return a
     }

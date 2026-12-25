@@ -43,8 +43,6 @@ import at.lukas.sbhome.leseliste.Eintrag
 import at.lukas.sbhome.leseliste.LeseLogik
 import at.lukas.sbhome.leseliste.LeseAbgleich
 import at.lukas.sbhome.leseliste.LeseSpeicher
-import at.lukas.sbhome.leseliste.Status
-import java.time.LocalDate
 
 /** „Teilen → Bibliothek“: nimmt einen Link aus jeder App auf, auch ohne Verbindung zum Pi. Videos erkennt sie an der Adresse. */
 class TeilenActivity : ComponentActivity() {
@@ -132,26 +130,7 @@ class TeilenActivity : ComponentActivity() {
             return
         }
         LaunchedEffect(url, "speichern") {
-            val heute = LocalDate.now()
-            // Der Vorschlag folgt Umbenennungen; gibt es die Kategorie nicht mehr, bleibt sie leer.
-            val speicher = LeseSpeicher.von(applicationContext)
-            val vorhanden = LeseLogik.kategorien(LeseLogik.listeLesen(speicher.meta(KATEGORIEN_LISTE)), speicher.eintraege())
-            val umbenannt = LeseLogik.umbenanntLesen(speicher.meta(KATEGORIEN_UMBENANNT))
-            val kategorie = LeseLogik.vorschlagFolgen(LeseLogik.kategorieVorschlag(url, titel), umbenannt, vorhanden)
-            val e = Eintrag(
-                id = LeseLogik.neueId(),
-                url = url,
-                titel = titel,
-                seite = LeseLogik.seiteAusUrl(url),
-                art = if (LeseLogik.istVideo(url)) "Video" else "Artikel",
-                kategorie = kategorie.orEmpty(),
-                status = Status.Neu.text,
-                gespeichert = LeseLogik.pbDatum(heute),
-                neu = true,
-                titelVorlaeufig = true,
-            )
-            LeseAbgleich.eintragAendern(applicationContext, e)
-            gespeichert = e
+            gespeichert = LeseAbgleich.linkAufnehmen(applicationContext, url, titel)
         }
     }
 

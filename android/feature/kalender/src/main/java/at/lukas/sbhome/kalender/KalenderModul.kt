@@ -21,7 +21,7 @@ import at.lukas.sbhome.kalender.ui.EinstellungenSeite
 import at.lukas.sbhome.kalender.ui.KALENDER_RECHTE
 import at.lukas.sbhome.kalender.ui.KalenderSeite
 import at.lukas.sbhome.kalender.ui.LoeschenFrage
-import at.lukas.sbhome.kalender.ui.NeuKnopf
+import at.lukas.sbhome.core.ui.NeuKnopf
 import at.lukas.sbhome.kalender.ui.TerminFormular
 import at.lukas.sbhome.kalender.ui.TerminSeite
 
@@ -96,7 +96,7 @@ object KalenderModul : SbModul {
                 })
             }
             else -> KalenderSeite(modifier, vm, oeffneTermin = vm::oeffnen, unten = {
-                NeuKnopf { mitSchreibrecht(vm::neu) }
+                NeuKnopf("Neuer Termin", flaeche) { mitSchreibrecht(vm::neu) }
             })
         }
         loeschFrage?.let { d ->
