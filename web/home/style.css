@@ -171,6 +171,10 @@ input[type=checkbox]{width:22px;height:22px;margin:0;flex:none;accent-color:var(
 .menue div button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:0 14px;border-radius:10px;font-weight:500}
 .menue div button:hover{background:var(--flat)}
 
+blockquote{margin:0 0 10px;padding:2px 0 2px 14px;border-left:4px solid var(--bib);color:var(--mut);overflow-wrap:anywhere}
+a.kn{text-decoration:none}
+a{color:inherit}
+
 /* Schichten */
 .blase{border:0;margin:11vh auto auto;width:min(640px,calc(100% - 28px));max-height:80%;overflow:auto;background:var(--bg);color:var(--ink);border-radius:24px;padding:20px 26px 24px;box-shadow:0 30px 70px #0b122466}
 .blase::backdrop{background:#120c2699}

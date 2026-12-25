@@ -3,6 +3,7 @@ import * as aufgaben from '../aufgaben.js';
 import { plusTage } from '../logik/datum.js';
 import { verstehen } from '../logik/neu.js';
 import { faelligText, uebersicht, vorgeschlageneListe } from '../logik/todo.js';
+import { LinkFormular } from './bibliothek.js';
 import { Blatt, Symbol, farbe } from '../teile.js';
 
 export const WANN = { heute: 'Für heute', morgen: 'Morgen', woche: 'In einer Woche', offen: 'Ohne Tag' };
@@ -15,7 +16,7 @@ export const ListenWahl = ({ stand, wert, waehlen, name = 'Liste' }) => {
 };
 
 /** Eine Zeile zum Eintragen. Liste und Tag sind vorgeschlagen und gleich dort änderbar. */
-export function NeueAufgabe({ k, liste, wann = 'offen', fokus, fertig }) {
+export function NeueAufgabe({ k, liste, wann = 'offen', fokus, fertig, alsLink }) {
   const [text, setText] = useState('');
   const [wahl, setWahl] = useState({});
   const [laeuft, setLaeuft] = useState(false);
@@ -59,22 +60,25 @@ export function NeueAufgabe({ k, liste, wann = 'offen', fokus, fertig }) {
       </select>
       <span class="leise">${ziel.geteilt ? `${k.partner} sieht sie auch` : 'Nur du siehst sie'}</span>
       <button class="kn s" disabled=${laeuft}>Eintragen</button>
+      ${n.url && alsLink && html`<button type="button" class="kn" onClick=${() => alsLink(n.url)}>Lieber in die Bibliothek</button>`}
     </div>`}
   </form>`;
 }
 
-/** „Neu“ von überall: eine Aufgabe gleich hier, eine Notiz im Editor. */
-export function NeuBlatt({ k, schliessen }) {
-  const [art, setArt] = useState('todo');
+/** „Neu“ von überall: eine Aufgabe oder ein Link gleich hier, eine Notiz im Editor. */
+export function NeuBlatt({ k, art: vorgabe = 'todo', schliessen }) {
+  const [art, setArt] = useState(vorgabe);
+  const [link, setLink] = useState('');
   const notiz = (v) => {
     v.preventDefault();
     k.neueNotiz({ titel: v.target.elements.titel.value.trim() });
     schliessen();
   };
   return html`<${Blatt} titel="Was gibt es Neues?" schliessen=${schliessen}>
-    <div class="knr" role="group" aria-label="Was es wird">${[['todo', 'Aufgabe'], ['notizen', 'Notiz']].map(([id, name]) => html`<button class="kn" key=${id} style=${farbe(id)} aria-pressed=${String(art === id)} onClick=${() => setArt(id)}><${Symbol} n=${id} />${name}</button>`)}</div>
+    <div class="knr" role="group" aria-label="Was es wird">${[['todo', 'Aufgabe'], ['notizen', 'Notiz'], ['bib', 'Link']].map(([id, name]) => html`<button class="kn" key=${id} style=${farbe(id)} aria-pressed=${String(art === id)} onClick=${() => setArt(id)}><${Symbol} n=${id} />${name}</button>`)}</div>
     ${art === 'todo'
-      ? html`<${NeueAufgabe} k=${k} wann="heute" fokus fertig=${schliessen} />`
+      ? html`<${NeueAufgabe} k=${k} wann="heute" fokus fertig=${schliessen} alsLink=${(url) => { setLink(url); setArt('bib'); }} />`
+      : art === 'bib' ? html`<${LinkFormular} k=${k} url=${link} fertig=${schliessen} />`
       : html`<form onSubmit=${notiz}><div class="feld"><${Symbol} n="notizen" /><input name="titel" maxlength="300" placeholder="Titel, dann Enter zum Schreiben" aria-label="Titel der Notiz" autocomplete="off" ref=${(e) => e && !e.dataset.da && ((e.dataset.da = 1), e.focus())} /></div>
           <div class="neuwahl"><span class="leise">Nur du siehst sie</span><button class="kn s">Schreiben</button></div></form>`}
   </${Blatt}>`;

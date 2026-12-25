@@ -55,6 +55,17 @@ try {
     ids[n] = (await api('/api/collections/users/records', { email: konto, password: PASSWORT, passwordConfirm: PASSWORT, verified: true }, chef)).id;
     token[n] = (await api('/api/collections/users/auth-with-password', { identity: konto, password: PASSWORT })).token;
   }
+  // Die Sammlungen der Bibliothek entstanden am Pi von Hand, darum hier ein Nachbau
+  const nurEigene = 'besitzer = @request.auth.id';
+  const regeln = Object.fromEntries(['listRule', 'viewRule', 'updateRule', 'deleteRule', 'createRule'].map((n) => [n, nurEigene]));
+  const users = await api('/api/collections/users', undefined, chef, 'GET');
+  const besitzer = { type: 'relation', name: 'besitzer', collectionId: users.id, maxSelect: 1 };
+  const wahl = (name, values) => ({ type: 'select', name, maxSelect: 1, values });
+  const eintraege = await api('/api/collections', { type: 'base', name: 'lese_eintraege', ...regeln, fields: [
+    { type: 'url', name: 'url' }, ...['titel', 'seite', 'kategorie'].map((name) => ({ type: 'text', name })), wahl('art', ['Artikel', 'Rezept', 'Video']),
+    wahl('status', ['Neu', 'Wiedervorlage', 'Angefangen', 'Weiterverwenden', 'Gelesen', 'Gesehen']), { type: 'date', name: 'wiedervorlage' }, { type: 'date', name: 'gespeichert' }, besitzer] }, chef);
+  await api('/api/collections', { type: 'base', name: 'lese_notizen', ...regeln, fields: [
+    { type: 'relation', name: 'eintrag', collectionId: eintraege.id, maxSelect: 1, cascadeDelete: true }, { type: 'json', name: 'zitate' }, { type: 'text', name: 'gedanke' }, besitzer] }, chef);
   const satz = (wer, s, felder) => api(`/api/collections/${s}/records`, felder, token[wer]);
   const jetzt = new Date().toISOString();
   const eigen = await satz('lukas', 'todo_listen', { name: 'Lukas', geteilt: false, reihenfolge: 0 });
@@ -302,6 +313,63 @@ try {
   await p.locator('.re').getByRole('button', { name: 'Zurückholen' }).click();
   await ed.locator('.ProseMirror', { hasText: '170 Grad' }).waitFor();
   schritt('Papierkorb und Zurückholen, Fremdes lässt sich nicht löschen');
+
+  // --- Bibliothek ---
+  const buch = async () => (await api('/api/collections/lese_eintraege/records?perPage=200', undefined, token.lukas, 'GET')).items;
+  const buchVon = async (titel) => (await buch()).find((e) => e.titel === titel);
+  const dazu = (felder) => satz('lukas', 'lese_eintraege', { besitzer: ids.lukas, status: 'Neu', gespeichert: jetzt, ...felder });
+  await dazu({ url: 'https://example.com/brot', titel: 'Sauerteig für Anfänger', seite: 'example.com', art: 'Artikel', kategorie: 'Kochen & Brot' });
+  await dazu({ url: 'https://example.com/reise', titel: 'Wandern im Winter', seite: 'example.com', art: 'Artikel', kategorie: 'Reisen & Draußen', status: 'Gelesen' });
+  const film = await dazu({ url: 'https://www.youtube.com/watch?v=4BOTvaRaDjI', titel: 'Vanillekipferl Schritt für Schritt', seite: 'youtube.com', art: 'Video' });
+  await satz('juliane', 'lese_eintraege', { url: 'https://example.com/j', titel: 'Nur Juliane', art: 'Artikel', status: 'Neu', besitzer: ids.juliane });
+  await p.keyboard.press('4');
+  await zeile('Sauerteig').waitFor();
+  assert.equal(await zeile('Nur Juliane').count() + await zeile('Wandern im Winter').count(), 0);
+  await p.getByLabel('In der Bibliothek suchen').fill('winter');
+  await zeile('Wandern im Winter').waitFor();
+  await p.getByLabel('In der Bibliothek suchen').fill('');
+  await zeile('Sauerteig').locator('.t').click();
+  await p.getByLabel('Notiz zum Eintrag').fill('Mit Roggen probieren');
+  await p.locator('.re').getByRole('button', { name: 'Wiedervorlage' }).click();
+  await p.getByRole('button', { name: 'In 1 Woche' }).click();
+  await bis(async () => (await buchVon('Sauerteig für Anfänger')).wiedervorlage.slice(0, 10) === plusTage(heute, 7));
+  await bis(async () => (await api('/api/collections/lese_notizen/records', undefined, token.lukas, 'GET')).items[0]?.gedanke === 'Mit Roggen probieren');
+  await bild('bibliothek');
+  schritt('Bibliothek: suchen, Notiz, Wiedervorlage, Fremdes bleibt unsichtbar');
+
+  await p.getByRole('navigation', { name: 'Ansichten' }).getByText('Videos').click();
+  await zeile('Vanillekipferl Schritt').locator('.t').click();
+  await kontext.route(/youtube\.com/, (r) => r.fulfill({ contentType: 'text/html', body: 'Video' }));
+  const [neuerTab] = await Promise.all([kontext.waitForEvent('page'), p.getByText('Im Original ansehen').click()]);
+  await neuerTab.close();
+  await bis(async () => (await buchVon(film.titel)).status === 'Angefangen');
+  await p.getByLabel('Notiz zum Eintrag').fill('Teig ab 4:30');
+  assert.match(await p.getByRole('link', { name: '4:30' }).getAttribute('href'), /t=270s/);
+  await bild('bibliothek-video');
+  await p.getByRole('button', { name: 'Zu Lesen verschieben' }).click();
+  await bis(async () => (await buchVon(film.titel)).art === 'Artikel');
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await bis(async () => (await buchVon(film.titel)).art === 'Video' && (await buchVon(film.titel)).status === 'Angefangen');
+  await p.getByRole('button', { name: 'Eintrag löschen' }).click();
+  await p.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await bis(async () => !(await buchVon(film.titel)));
+  schritt('Video: öffnen heißt angefangen, Sprungmarken, verschieben, löschen');
+
+  await p.keyboard.press('1');
+  await p.keyboard.press('n');
+  await p.locator('dialog input').fill('https://www.example.com/rezept-kuchen');
+  await p.getByRole('button', { name: 'Lieber in die Bibliothek' }).click();
+  await p.getByText('Kategorie Kochen & Brot').waitFor();
+  await bild('neu-link');
+  await p.keyboard.press('Enter');
+  await p.locator('.re h1', { hasText: 'example.com' }).waitFor();
+  const neuer = (await buch()).find((e) => e.url.endsWith('kuchen'));
+  await api(`/api/collections/lese_eintraege/records/${neuer.id}`, { titel: 'Kuchen ohne Backen', status: 'Wiedervorlage', wiedervorlage: `${heute} 00:00:00.000Z` }, token.lukas, 'PATCH');
+  await p.locator('.re h1', { hasText: 'Kuchen ohne Backen' }).waitFor();
+  await p.keyboard.press('1');
+  await p.getByText('Wieder ansehen').waitFor();
+  await zeile('Kuchen ohne Backen').waitFor();
+  schritt('Link hinzufügen, Titel kommt nach, fällige Wiedervorlage steht auf Heute');
 
   await p.keyboard.press('1');
   await p.getByRole('button', { name: 'Einstellungen' }).click();

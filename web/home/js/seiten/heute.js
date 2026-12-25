@@ -1,11 +1,15 @@
 import { html } from '../ansicht.js';
 import { TAGE_KURZ, TAGE_LANG, datumLang, plusTage, tagImMonat, wochentag } from '../logik/datum.js';
 import { heuteAufgaben, tage } from '../logik/todo.js';
+import { faellig } from '../logik/bibliothek.js';
+import { EintragZeile } from './bibliothek.js';
 import { AufgabenZeile, Kopf } from '../teile.js';
 
 const NAECHSTE_TAGE = 5;
 
-export function HeuteLinks({ k: { stand, geladen, heute, profil, zeile } }) {
+export function HeuteLinks({ k }) {
+  const { stand, geladen, heute, profil, zeile } = k;
+  const wieder = faellig(stand.lese_eintraege, heute);
   const a = heuteAufgaben(stand, heute, profil);
   return html`
     <${Kopf} titel=${TAGE_LANG[wochentag(heute) - 1]} unter=${datumLang(heute)} />
@@ -13,7 +17,8 @@ export function HeuteLinks({ k: { stand, geladen, heute, profil, zeile } }) {
       <h2>${a.titel}${a.stand && html`<small>${a.stand}</small>`}</h2>
       ${a.hinweis && html`<p class="leise">${a.hinweis}</p>`}
       ${a.zeilen.map((z) => html`<${AufgabenZeile} key=${z.aufgabe.id} ...${zeile(z.aufgabe)} unter=${z.unter} />`)}`}
-    ${!a && html`<p class="leer">${geladen ? 'Für heute ist nichts offen. Genieß den Tag.' : 'Das Heft wird aufgeschlagen …'}</p>`}`;
+    ${wieder.length > 0 && html`<h2>Wieder ansehen<small>aus der Bibliothek</small></h2>${wieder.map((e) => html`<${EintragZeile} key=${e.id} k=${k} e=${e} />`)}`}
+    ${!a && !wieder.length && html`<p class="leer">${geladen ? 'Für heute ist nichts offen. Genieß den Tag.' : 'Das Heft wird aufgeschlagen …'}</p>`}`;
 }
 
 export function HeuteRechts({ k: { stand, heute, zeile } }) {
