@@ -3,7 +3,7 @@ import * as aufgaben from '../aufgaben.js';
 import { plusTage } from '../logik/datum.js';
 import { verstehen } from '../logik/neu.js';
 import { faelligText, uebersicht, vorgeschlageneListe } from '../logik/todo.js';
-import { Symbol, farbe } from '../teile.js';
+import { Blatt, Symbol, farbe } from '../teile.js';
 
 export const WANN = { heute: 'Für heute', morgen: 'Morgen', woche: 'In einer Woche', offen: 'Ohne Tag' };
 
@@ -63,14 +63,19 @@ export function NeueAufgabe({ k, liste, wann = 'offen', fokus, fertig }) {
   </form>`;
 }
 
-/** „Neu“ von überall: dasselbe Feld in einem Blatt über der Seite. */
+/** „Neu“ von überall: eine Aufgabe gleich hier, eine Notiz im Editor. */
 export function NeuBlatt({ k, schliessen }) {
-  const blatt = useRef(null);
-  useEffect(() => {
-    blatt.current.showModal();
-  }, []);
-  return html`<dialog class="blase" ref=${blatt} aria-label="Neu" onClose=${schliessen} onClick=${(v) => v.target === blatt.current && blatt.current.close()}>
-    <div class="zu"><h2>Was gibt es Neues?</h2><button class="rund" aria-label="Schließen" onClick=${() => blatt.current.close()}><${Symbol} n="zu" /></button></div>
-    <${NeueAufgabe} k=${k} wann="heute" fokus fertig=${() => blatt.current?.close()} />
-  </dialog>`;
+  const [art, setArt] = useState('todo');
+  const notiz = (v) => {
+    v.preventDefault();
+    k.neueNotiz({ titel: v.target.elements.titel.value.trim() });
+    schliessen();
+  };
+  return html`<${Blatt} titel="Was gibt es Neues?" schliessen=${schliessen}>
+    <div class="knr" role="group" aria-label="Was es wird">${[['todo', 'Aufgabe'], ['notizen', 'Notiz']].map(([id, name]) => html`<button class="kn" key=${id} style=${farbe(id)} aria-pressed=${String(art === id)} onClick=${() => setArt(id)}><${Symbol} n=${id} />${name}</button>`)}</div>
+    ${art === 'todo'
+      ? html`<${NeueAufgabe} k=${k} wann="heute" fokus fertig=${schliessen} />`
+      : html`<form onSubmit=${notiz}><div class="feld"><${Symbol} n="notizen" /><input name="titel" maxlength="300" placeholder="Titel, dann Enter zum Schreiben" aria-label="Titel der Notiz" autocomplete="off" ref=${(e) => e && !e.dataset.da && ((e.dataset.da = 1), e.focus())} /></div>
+          <div class="neuwahl"><span class="leise">Nur du siehst sie</span><button class="kn s">Schreiben</button></div></form>`}
+  </${Blatt}>`;
 }

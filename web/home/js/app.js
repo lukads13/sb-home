@@ -6,23 +6,27 @@ import { Daten } from './daten.js';
 import { Heimserver, PROFILE } from './heimserver.js';
 import { kiste } from './kiste.js';
 import { tagVon } from './logik/datum.js';
+import { Schreiber } from './schreiber.js';
 import { Anmelden } from './seiten/anmelden.js';
 import { AufgabeSeite } from './seiten/aufgabe.js';
 import { EinstellungenLinks, EinstellungenRechts } from './seiten/einstellungen.js';
 import { HeuteLinks, HeuteRechts } from './seiten/heute.js';
 import { NeuBlatt } from './seiten/neu.js';
+import { NotizSeite } from './seiten/notiz.js';
+import { NotizenLinks, NotizenRechts } from './seiten/notizen.js';
 import { TodoLinks, TodoRechts, offenHeute } from './seiten/todo.js';
 import { Symbol, farbe } from './teile.js';
 import { entwuerfeLeeren } from './textfeld.js';
 import * as weg from './weg.js';
 
-const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }];
+const MODULE = [{ id: 'heute', name: 'Heute' }, { id: 'todo', name: 'To-do' }, { id: 'notizen', name: 'Notizen' }];
 const HINWEIS_MS = 6000;
 const VERSTECKT_MS = 60000;
 
 const wurzel = document.getElementById('app');
 const server = new Heimserver();
 const daten = new Daten(server, kiste);
+const schreiber = new Schreiber(daten);
 const uhr = new Intl.DateTimeFormat('de-AT', { hour: 'numeric', minute: '2-digit' });
 const tagUhr = new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
@@ -70,6 +74,7 @@ function Heft({ profil, look, setLook, abmelden }) {
   const [klebt, setKlebt] = useState(null);
   const [neuOffen, setNeuOffen] = useState(false);
   const rechts = useRef(null);
+  const neuRef = useRef(null);
   const { stand } = daten;
 
   useEffect(() => weg.starten(setOrt), []);
@@ -83,7 +88,7 @@ function Heft({ profil, look, setLook, abmelden }) {
       if (v.key === 'Escape') weg.schliessen();
       if (v.key.toLowerCase() === 'n') {
         v.preventDefault();
-        setNeuOffen(true);
+        neuRef.current();
       }
       const m = MODULE[Number(v.key) - 1];
       if (m) weg.gehe(m.id);
@@ -127,20 +132,35 @@ function Heft({ profil, look, setLook, abmelden }) {
     ich: server.nutzer?.id,
     partner: PROFILE.find((p) => p.name !== profil)?.name,
     geladen: !!daten.geladenAm || daten.offline,
+    schreiber,
+    klassen: aussehen.klassen(look),
+    offen: ort.eintrag,
     gehe: weg.gehe,
+    oeffnen: weg.oeffnen,
+    ersetzen: weg.ersetzen,
+    neueNotiz: (felder) => weg.oeffnen('notizen', schreiber.neu(felder).id),
     schliessen: weg.schliessen,
   };
-  const seite = ['todo', 'einstellungen'].includes(ort.seite) ? ort.seite : 'heute';
+  const seite = [...MODULE.map((m) => m.id), 'einstellungen'].includes(ort.seite) ? ort.seite : 'heute';
   const links = {
     heute: () => html`<${HeuteLinks} k=${k} />`,
     todo: () => html`<${TodoLinks} k=${k} ort=${ort} />`,
+    notizen: () => html`<${NotizenLinks} k=${k} ort=${ort} />`,
     einstellungen: () => html`<${EinstellungenLinks} profil=${profil} aussehen=${look} aendern=${(a) => setLook({ ...look, ...a })} abmelden=${abmelden} />`,
   }[seite]();
-  const rechteSeite = ort.eintrag?.modul === 'todo' ? html`<${AufgabeSeite} key=${ort.eintrag.id} k=${k} id=${ort.eintrag.id} />` : {
+  const Eintrag = { todo: AufgabeSeite, notizen: NotizSeite }[ort.eintrag?.modul];
+  const rechteSeite = Eintrag ? html`<${Eintrag} key=${ort.eintrag.id} k=${k} id=${ort.eintrag.id} />` : {
     heute: () => html`<${HeuteRechts} k=${k} />`,
     todo: () => html`<${TodoRechts} k=${k} ort=${ort} />`,
+    notizen: () => html`<${NotizenRechts} />`,
     einstellungen: () => html`<${EinstellungenRechts} module=${MODULE} />`,
   }[seite]();
+  // „Neu“ meint auf der Seite der Notizen gleich eine Notiz
+  neuRef.current = () => {
+    if (daten.offline) return;
+    if (seite === 'notizen') k.neueNotiz({ nachschlagen: ort.sicht === 'nachschlagen', geteilt: ort.sicht === 'geteilt' });
+    else setNeuOffen(true);
+  };
   const zahlen = { todo: offenHeute(stand, heute) };
 
   return html`<div class="heft">
@@ -149,7 +169,7 @@ function Heft({ profil, look, setLook, abmelden }) {
         ${daten.offline && html`<p class="off" role="status">${standText(daten.geladenAm, heute)}</p>`}
         ${links}
       </section>
-      <section class="seite re" ref=${rechts}>${rechteSeite}</section>
+      <section class=${`seite re${ort.eintrag?.modul === 'notizen' ? ' schreiben' : ''}`} ref=${rechts}>${rechteSeite}</section>
     </main>
     <nav class="rand" aria-label="Einstellungen und Module">
       <div class="oben">
@@ -160,7 +180,7 @@ function Heft({ profil, look, setLook, abmelden }) {
       </div>
       <button class="klapp" aria-label=${look.eng ? 'Namen zeigen' : 'Nur Symbole'} onClick=${() => setLook({ ...look, eng: !look.eng })}><${Symbol} n="weit" /><span>Schmaler</span></button>
     </nav>
-    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe('todo')} aria-label="Neu" onClick=${() => setNeuOffen(true)}><${Symbol} n="plus" /><span>Neu</span></button>`}
+    ${seite !== 'einstellungen' && !daten.offline && html`<button class="neu" style=${farbe(seite === 'notizen' ? 'notizen' : 'todo')} aria-label="Neu" onClick=${() => neuRef.current()}><${Symbol} n="plus" /><span>Neu</span></button>`}
     ${neuOffen && html`<${NeuBlatt} k=${k} schliessen=${() => setNeuOffen(false)} />`}
     ${hinweis && html`<${Hinweis} hinweis=${hinweis} schliessen=${() => setHinweis(null)} />`}
   </div>`;
@@ -188,11 +208,15 @@ function App() {
     // Beim Abmelden verschwindet auch der gemerkte Stand aus diesem Browser
     server.aufAbgemeldet = () => {
       daten.zuruecksetzen();
+      schreiber.zuruecksetzen();
       kiste.leeren();
       entwuerfeLeeren();
       setProfil(null);
     };
-    if (server.angemeldet) daten.starten();
+    if (server.angemeldet) {
+      schreiber.starten();
+      daten.starten();
+    }
     // Ein vergessener Tab im Hintergrund soll den Heimserver nicht beschäftigen
     let schlaf;
     document.addEventListener('visibilitychange', () => {
@@ -206,7 +230,7 @@ function App() {
   }, []);
 
   if (!profil) return html`<${Anmelden} server=${server} fertig=${angemeldet} />`;
-  return html`<${Heft} key=${profil} profil=${profil} look=${look} setLook=${setLook} abmelden=${() => server.abmelden()} />`;
+  return html`<${Heft} key=${profil} profil=${profil} look=${look} setLook=${setLook} abmelden=${() => schreiber.alles().then(() => server.abmelden())} />`;
 }
 
 wurzel.className = aussehen.klassen(aussehen.lesen(server.profil));

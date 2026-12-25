@@ -17,9 +17,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .u-beere{--um:#8b2154}
 .u-meer{--um:#0c5a6d}
 .u-wald{--um:#23593a}
-#app{--tisch:color-mix(in srgb,var(--um) 17%,#fff);--bg:#fff;--ink:#231a45;--mut:#5f5880;--flat:#f4f0fb;--line:#e3dcf1;--sel:#e4daf7;--todo:#f7c65b;--kalender:#f59e6b;--notizen:#4fdcc4;--bib:#b98cf2;--fotos:#f592b5;--heute:#e0e0e0;--wand:#e0e0e0;--falz:#231a4522;--auf:#231a45}
-#app.dunkel{color-scheme:dark;--tisch:color-mix(in srgb,var(--um) 26%,#08060f);--bg:#1d1733;--ink:#f4f0ff;--mut:#b8afd6;--flat:#2a2247;--line:#3d3361;--sel:#392f5c;--heute:#d9cff5;--wand:#d9cff5;--falz:#0008}
-#app.grau{--um:#2b2b2b;--ink:#000;--mut:#4d4d4d;--flat:#f2f2f2;--line:#cfcfcf;--sel:#dedede;--todo:#d6d6d6;--kalender:#a3a3a3;--notizen:#bdbdbd;--bib:#8f8f8f;--fotos:#c9c9c9;--auf:#000}
+#app{--tisch:color-mix(in srgb,var(--um) 17%,#fff);--bg:#fff;--ink:#231a45;--mut:#5f5880;--flat:#f4f0fb;--line:#e3dcf1;--sel:#e4daf7;--todo:#f7c65b;--kalender:#f59e6b;--notizen:#4fdcc4;--bib:#b98cf2;--fotos:#f592b5;--heute:#e0e0e0;--wand:#e0e0e0;--falz:#231a4522;--auf:#231a45;--notiztext:#0b6b5e}
+#app.dunkel{color-scheme:dark;--tisch:color-mix(in srgb,var(--um) 26%,#08060f);--bg:#1d1733;--ink:#f4f0ff;--mut:#b8afd6;--flat:#2a2247;--line:#3d3361;--sel:#392f5c;--heute:#d9cff5;--wand:#d9cff5;--falz:#0008;--notiztext:var(--notizen)}
+#app.grau{--um:#2b2b2b;--ink:#000;--mut:#4d4d4d;--flat:#f2f2f2;--line:#cfcfcf;--sel:#dedede;--todo:#d6d6d6;--kalender:#a3a3a3;--notizen:#bdbdbd;--bib:#8f8f8f;--fotos:#c9c9c9;--auf:#000;--notiztext:#000}
 
 /* Heft */
 .heft{position:absolute;inset:0;margin:auto;width:min(1180px,calc(100% - 40px));height:min(720px,calc(100% - 32px));display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--um);border-radius:22px;padding:10px 0 10px 10px;box-shadow:0 2px 0 #0002,0 22px 50px -14px #120c2673}
@@ -158,6 +158,18 @@ input[type=checkbox]{width:22px;height:22px;margin:0;flex:none;accent-color:var(
 .ziel b{flex:1;font-weight:600}
 .ziel[aria-current]{background:var(--sel)}
 .ziel.drauf{box-shadow:inset 0 0 0 3px var(--todo)}
+.merk{color:var(--notiztext)!important;font-weight:600}
+.seite.re.schreiben{display:flex;flex-direction:column;padding-bottom:0}
+.schreiben>*{flex:none}
+.editor{border:0;display:block;flex:1 0 320px;width:calc(100% + 40px);margin:6px -20px 0;opacity:0}
+.editor.da{opacity:1}
+.gelesen{margin:16px 0}
+.menue{position:relative;margin-left:auto}
+.menue summary{list-style:none;cursor:pointer}
+.menue summary::-webkit-details-marker{display:none}
+.menue>div{position:absolute;right:0;top:48px;z-index:4;width:270px;background:var(--bg);border-radius:16px;padding:8px;box-shadow:0 0 0 1px var(--line),0 14px 40px #0b122440}
+.menue div button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:0 14px;border-radius:10px;font-weight:500}
+.menue div button:hover{background:var(--flat)}
 
 /* Schichten */
 .blase{border:0;margin:11vh auto auto;width:min(640px,calc(100% - 28px));max-height:80%;overflow:auto;background:var(--bg);color:var(--ink);border-radius:24px;padding:20px 26px 24px;box-shadow:0 30px 70px #0b122466}

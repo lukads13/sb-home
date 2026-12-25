@@ -2,7 +2,7 @@
 // Heimserver. Lehnt er ab oder ist er weg, kommt der alte Stand zurück und der Aufrufer erfährt es.
 import { HeimserverFehler } from './heimserver.js';
 
-export const SAMMLUNGEN = ['todo_listen', 'todo_aufgaben', 'todo_mein_tag'];
+export const SAMMLUNGEN = ['todo_listen', 'todo_aufgaben', 'todo_mein_tag', 'notizen', 'labels'];
 const ZEICHEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const NEU_VERSUCHEN_MS = 20000;
 
@@ -34,6 +34,8 @@ export class Daten {
     this.stand = leer();
     this.offline = false;
     this.geladenAm = null;
+    /** Seit dem Öffnen der Seite einmal vom Heimserver geladen. */
+    this.frisch = false;
     this.unterwegs = new Map();
     this.schlange = new Map();
     this.bewegung = 0;
@@ -119,6 +121,7 @@ export class Daten {
         if (lauf !== this.lauf) return;
       }
       this.offline = false;
+      this.frisch = true;
       this.geladenAm = new Date().toISOString();
       this.merken();
       this.melden();
@@ -213,19 +216,19 @@ export class Daten {
   }
 
   anlegen(s, felder) {
-    const satz = { ...felder, id: neueId() };
+    const satz = { ...felder, id: felder.id || neueId() };
     this.setzen(s, satz);
     return this.senden(satz.id, () => this.server.anlegen(s, satz), () => this.weg(s, satz.id));
   }
 
-  /** Schickt nur, was sich geändert hat. So gewinnt je Feld die letzte Änderung, wie in der App. */
-  async aendern(s, id, felder) {
+  /** Schickt nur, was sich geändert hat. So gewinnt je Feld die letzte Änderung, wie in der App. `dazu` reist nur mit. */
+  async aendern(s, id, felder, dazu) {
     const alt = this.satz(s, id);
     if (!alt) return null;
     const neu = Object.fromEntries(Object.entries(felder).filter(([k, v]) => !gleich(alt[k] ?? null, v)));
     if (!Object.keys(neu).length) return alt;
     this.setzen(s, { ...alt, ...neu });
-    return this.senden(id, () => this.server.aendern(s, id, neu), () => {
+    return this.senden(id, () => this.server.aendern(s, id, { ...neu, ...dazu }), () => {
       const jetzt = this.satz(s, id);
       if (!jetzt) return;
       const zurueck = { ...jetzt };
