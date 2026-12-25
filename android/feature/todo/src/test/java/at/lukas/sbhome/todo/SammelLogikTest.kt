@@ -63,15 +63,16 @@ class SammelLogikTest {
     }
 
     @Test
-    fun heuteText() {
+    fun heuteKopf() {
         val zeilen = listOf(
             SammelLogik.MeinTagZeile(a("x", erledigt = true), e("1", "x", heute)),
             SammelLogik.MeinTagZeile(a("y"), e("2", "y", heute)),
         )
         val alt = SammelLogik.Vorschlag(a("s").copy(titel = "Strom zahlen"), Grund.Ueberfaellig)
-        assertEquals("1 von 2 erledigt. „Strom zahlen“ ist überfällig.", SammelLogik.heuteText(zeilen, listOf(alt)))
-        assertEquals("3 Vorschläge für heute.", SammelLogik.heuteText(emptyList(), List(3) { SammelLogik.Vorschlag(a("v$it"), Grund.Zugewiesen) }))
-        assertNull(SammelLogik.heuteText(emptyList(), emptyList()))
+        assertEquals(SammelLogik.HeuteKopf("Wann es passt", "1 von 2", "„Strom zahlen“ ist überfällig"), SammelLogik.heuteKopf(zeilen, listOf(alt)))
+        assertEquals("", SammelLogik.heuteKopf(zeilen, emptyList())?.hinweis)
+        assertEquals("Passt heute etwas davon?", SammelLogik.heuteKopf(emptyList(), List(3) { SammelLogik.Vorschlag(a("v$it"), Grund.Zugewiesen) })?.titel)
+        assertNull(SammelLogik.heuteKopf(emptyList(), emptyList()))
     }
 
     @Test

@@ -4,7 +4,6 @@ import at.lukas.sbhome.core.ui.MenueEintrag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.lukas.sbhome.core.daten.HeimserverZustand
 import at.lukas.sbhome.core.daten.Profil
+import at.lukas.sbhome.core.ui.AbhakKreis
 import at.lukas.sbhome.core.ui.Farben
 import at.lukas.sbhome.core.ui.HeimserverLeiste
 import at.lukas.sbhome.core.ui.Kopf
@@ -302,12 +301,7 @@ internal fun AufgabeZeile(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = abhaken) {
-            Box(
-                Modifier.size(26.dp).border(2.dp, Farben.Todo, CircleShape).background(if (a.erledigt) Farben.TodoHell else Farben.Weiss, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (a.erledigt) Text("✓", color = Farben.Tinte, style = MaterialTheme.typography.labelLarge)
-            }
+            AbhakKreis(a.id, a.erledigt)
         }
         Column(Modifier.weight(1f).padding(start = 6.dp)) {
             Text(

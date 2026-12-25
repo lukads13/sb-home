@@ -131,10 +131,12 @@ class KalenderRasterTest {
     }
 
     @Test
-    fun heuteListeVergangenesAmEnde() {
-        val liste = listOf(t(1, um(8), um(12)), t(2, um(18), um(19)), t(3, do17.atStartOfDay(zone), do17.plusDays(1).atStartOfDay(zone), true))
-        assertEquals(listOf(3L, 2L, 1L), KalenderRaster.heuteListe(liste, do17, um(15)).map { it.id })
-        assertEquals(listOf(3L, 1L, 2L), KalenderRaster.heuteListe(liste, do17, um(15, tag = do17.minusDays(1))).map { it.id })
+    fun tagesblattTeiltAmJetzt() {
+        val liste = listOf(t(1, um(8), um(12)), t(2, um(14), um(16)), t(3, do17.atStartOfDay(zone), do17.plusDays(1).atStartOfDay(zone), true), t(4, um(18), um(19)))
+        val b = KalenderRaster.tagesblatt(liste, um(15))
+        assertEquals(listOf(3L), b.ganztags.map { it.id })
+        assertEquals(listOf(1L), b.vorbei.map { it.id })
+        assertEquals(listOf(2L, 4L), b.kommt.map { it.id })
     }
 
     @Test

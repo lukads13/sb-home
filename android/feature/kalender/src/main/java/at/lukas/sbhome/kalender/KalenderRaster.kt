@@ -201,18 +201,19 @@ object KalenderRaster {
     }
 
     /**
-     * Liste für „Heute“: ganztägige zuerst, dann die kommenden. Am heutigen Tag rutschen vergangene Termine ans Ende,
-     * damit oben steht, was als Nächstes kommt.
+     * Der heutige Tag für „Heute“: ganztägige Termine, die vorbei sind und was noch kommt oder gerade läuft.
+     * Zwischen den letzten beiden steht die Sonne mit der Uhrzeit.
      */
-    fun heuteListe(termine: List<Termin>, tag: LocalDate, jetzt: ZonedDateTime): List<Termin> {
-        val am = termineAm(termine, tag)
-        if (tag != jetzt.toLocalDate()) return am
-        val (vorbei, offen) = am.partition { !it.ganztags && !it.ende.isAfter(jetzt) }
-        return offen + vorbei
+    data class Tagesblatt(val ganztags: List<Termin>, val vorbei: List<Termin>, val kommt: List<Termin>)
+
+    fun tagesblatt(termine: List<Termin>, jetzt: ZonedDateTime): Tagesblatt {
+        val (ganz, mitZeit) = termineAm(termine, jetzt.toLocalDate()).partition { it.ganztags }
+        val (vorbei, kommt) = mitZeit.partition { !it.ende.isAfter(jetzt) }
+        return Tagesblatt(ganz, vorbei, kommt)
     }
 
     /**
-     * „Als Nächstes“ auf „Heute“: geht von jetzt aus. Vom heutigen Tag nur, was noch nicht vorbei ist
+     * Was als Nächstes kommt: geht von jetzt aus. Vom heutigen Tag nur, was noch nicht vorbei ist
      * (ganztägige bleiben), dazu alle Termine von morgen. Ergebnis: heute und morgen, je mit Liste.
      */
     fun alsNaechstesAb(termine: List<Termin>, jetzt: ZonedDateTime): List<Pair<LocalDate, List<Termin>>> {

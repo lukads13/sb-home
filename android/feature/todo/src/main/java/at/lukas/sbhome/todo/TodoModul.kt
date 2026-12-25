@@ -53,7 +53,7 @@ object TodoModul : SbModul {
         val heute = LocalDate.now()
         val meinTag = SammelLogik.meinTag(z.stand.meinTag, z.stand.aufgaben, heute)
         val vorschlaege = SammelLogik.vorschlaege(z.stand.meinTag, z.stand.aufgaben, heute, z.ansicht.profil?.anzeige)
-        val text = SammelLogik.heuteText(meinTag, vorschlaege) ?: return emptyList()
+        val kopf = SammelLogik.heuteKopf(meinTag, vorschlaege) ?: return emptyList()
         val zeilen = SammelLogik.heuteZeilen(z.stand.meinTag, z.stand.aufgaben, z.stand.listen, heute, z.ansicht.profil?.anzeige).map { r ->
             KartenZeile(
                 id = r.aufgabe.id,
@@ -64,7 +64,7 @@ object TodoModul : SbModul {
                 abhaken = { erledigt -> vm.erledigtSetzen(r.aufgabe.id, erledigt) },
             )
         }
-        return listOf(HeuteKarte(modul = id, farbe = farbe, titel = "Mein Tag", text = text, ziel = MEIN_TAG, zeilen = zeilen))
+        return listOf(HeuteKarte(modul = id, farbe = farbe, titel = kopf.titel, text = kopf.hinweis, ziel = MEIN_TAG, zeilen = zeilen, stand = kopf.stand))
     }
 
     /** Offenes aus „Mein Tag“. */

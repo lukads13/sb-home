@@ -1,5 +1,6 @@
 package at.lukas.sbhome.kalender
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -59,11 +60,26 @@ object KalenderLogik {
         return if (tag == heute) uhrzeit else "${wochentag(tag)} $uhrzeit"
     }
 
-    /** Gruß nach Tageszeit. */
-    fun gruss(zeit: LocalTime): String = when (zeit.hour) {
-        in 5..10 -> "Guten Morgen"
-        in 11..17 -> "Guten Tag"
-        else -> "Guten Abend"
+    /**
+     * Der Tag in zwei kurzen Zeilen für den Kopf von „Heute“, z. B. „Frei bis 14:30“ und „noch 4 Stunden“.
+     * Ganztägige Termine belegen den Tag nicht.
+     */
+    fun stand(termine: List<Termin>, jetzt: ZonedDateTime): Pair<String, String> {
+        val heute = termine.filter { !it.ganztags && it.beginn.toLocalDate() <= jetzt.toLocalDate() && it.ende.isAfter(jetzt.toLocalDate().atStartOfDay(jetzt.zone)) }
+        val laeuft = heute.filter { !it.beginn.isAfter(jetzt) && it.ende.isAfter(jetzt) }.minByOrNull { it.ende }
+        if (laeuft != null) return laeuft.titel to "bis ${uhr(laeuft.ende)}"
+        val naechster = heute.filter { it.beginn.isAfter(jetzt) }.minByOrNull { it.beginn }
+            ?: return if (heute.isEmpty()) "Heute frei" to "keine Termine" else "Ab jetzt frei" to "keine Termine mehr"
+        return "Frei bis ${uhr(naechster.beginn)}" to dauer(Duration.between(jetzt, naechster.beginn).toMinutes())
+    }
+
+    private fun uhr(z: ZonedDateTime) = "%02d:%02d".format(z.hour, z.minute)
+
+    private fun dauer(minuten: Long): String {
+        if (minuten < 1) return "gleich"
+        if (minuten < 60) return if (minuten == 1L) "noch 1 Minute" else "noch $minuten Minuten"
+        val stunden = (minuten + 30) / 60
+        return if (stunden == 1L) "noch 1 Stunde" else "noch $stunden Stunden"
     }
 
     private fun wochentag(tag: LocalDate): String =

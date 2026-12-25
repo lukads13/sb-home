@@ -24,15 +24,18 @@ data class KartenZeile(
 
 /**
  * Eine Karte, die ein Modul auf „Heute“ zeigt. `ziel` geht beim Antippen an die Seite des Moduls.
+ * [stand] steht klein neben dem Titel, z. B. „1 von 3“.
  * Mit [zeilen] zeigt die Hülle darunter eine Liste (ab 5 Zeilen scrollbar); ohne bleibt es bei Titel und Text.
  */
 data class HeuteKarte(
     val modul: String,
     val farbe: Color,
     val titel: String,
+    /** Leise Zeile unter dem Titel, leer lässt sie weg. */
     val text: String,
     val ziel: String? = null,
     val zeilen: List<KartenZeile> = emptyList(),
+    val stand: String = "",
 )
 
 /**

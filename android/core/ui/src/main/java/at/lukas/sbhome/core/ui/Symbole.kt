@@ -26,6 +26,7 @@ object Symbole {
     /** Heute. */
     val Sonne = strich("Sonne", "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M5.6 18.4l1.3-1.3M17.1 6.9l1.3-1.3")
     val Regler = strich("Regler", "M4 8h9M19 8h1M4 16h1M11 16h9", "M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0")
+    val Ok = strich("Ok", "M5 12.5l4.5 4.5L19 7.5")
     val Lupe = strich("Lupe", "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0", "M16 16l4.5 4.5")
     val Haus = strich("Haus", "M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z")
     val Bild = strich("Bild", "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M7 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M21 16l-5-5-8 8")

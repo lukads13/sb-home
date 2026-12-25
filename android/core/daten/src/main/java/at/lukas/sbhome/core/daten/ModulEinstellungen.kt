@@ -1,6 +1,7 @@
 package at.lukas.sbhome.core.daten
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +55,15 @@ class ModulEinstellungen(private val context: Context) {
             it[ausSchluessel(profil)] = auswahl.aus.sorted().joinToString(",")
         }
     }
+
+    /** Klebt beim Abhaken ein Sticker? Ohne Einstellung ja. */
+    fun sticker(profil: Profil): Flow<Boolean> = context.sbhomeEinstellungen.data.map { it[stickerSchluessel(profil)] != false }
+
+    suspend fun stickerSetzen(profil: Profil, an: Boolean) {
+        context.sbhomeEinstellungen.edit { it[stickerSchluessel(profil)] = an }
+    }
+
+    private fun stickerSchluessel(p: Profil) = booleanPreferencesKey("sticker_${p.name}")
 
     /** Heißt noch nach der früheren unteren Leiste, damit alte Einstellungen gelten. */
     private fun reiheSchluessel(p: Profil) = stringPreferencesKey("leiste_${p.name}")
