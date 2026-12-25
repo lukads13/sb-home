@@ -1,5 +1,7 @@
 package at.lukas.sbhome.kalender
 
+import kotlinx.coroutines.flow.flow
+import at.lukas.sbhome.core.ui.NeuText
 import android.app.Application
 import android.database.ContentObserver
 import android.os.Handler
@@ -170,12 +172,31 @@ class KalenderViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Termine für die gemeinsame Suche; geladen nur, solange jemand sucht. */
+    val suchbar: StateFlow<List<TerminFund>> = flow { emit(quelle.fuerSuche(LocalDate.now())) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     fun darfSchreiben(): Boolean = quelle.darfSchreiben()
 
     /** Formular für einen neuen Termin am gewählten Tag. */
     fun neu() {
         val z = _zustand.value
         _formular.value = Formular(TerminEingabe.neu(z.gewaehlt, ZonedDateTime.now(), standardKalender()), id = null)
+    }
+
+    /** Formular aus dem gemeinsamen „Neu“; ohne Uhrzeit, aber mit Tag gilt der Termin ganztags. */
+    fun neu(text: NeuText) {
+        schliessen()
+        val jetzt = ZonedDateTime.now()
+        val leer = TerminEingabe.neu(text.tag ?: jetzt.toLocalDate(), jetzt, standardKalender())
+        val beginn = text.zeit?.let { leer.beginn.toLocalDate().atTime(it) }
+        _formular.value = Formular(
+            leer.copy(
+                titel = text.titel, beginn = beginn ?: leer.beginn, ende = beginn?.plusHours(1) ?: leer.ende,
+                ganztags = text.tag != null && text.zeit == null,
+            ),
+            id = null,
+        )
     }
 
     fun bearbeiten(d: TerminDetails) {

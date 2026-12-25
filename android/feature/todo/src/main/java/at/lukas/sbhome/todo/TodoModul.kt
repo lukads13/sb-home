@@ -1,5 +1,12 @@
 package at.lukas.sbhome.todo
 
+import at.lukas.sbhome.core.ui.NeuErgebnis
+import at.lukas.sbhome.core.ui.NeuOrt
+import at.lukas.sbhome.core.ui.NeuArt
+import at.lukas.sbhome.core.ui.ZIEL_SUCHE
+import at.lukas.sbhome.core.ui.SuchTreffer
+import at.lukas.sbhome.core.ui.SprungZurueck
+import androidx.compose.runtime.remember
 import at.lukas.sbhome.core.ui.PinnZettel
 import at.lukas.sbhome.core.ui.PinnZeile
 import at.lukas.sbhome.core.ui.PinnKarte
@@ -36,11 +43,19 @@ object TodoModul : SbModul {
         val vm: TodoViewModel = viewModel()
         LaunchedEffect(ziel) {
             when {
+                ziel?.startsWith(ZIEL_SUCHE) == true -> vm.sucheOeffnen(ziel.removePrefix(ZIEL_SUCHE))
                 ziel == MEIN_TAG -> vm.listeOeffnen(Sammel.MEIN_TAG)
                 ziel == LISTEN -> vm.listeOeffnen(null)
                 TodoZeit.aufgabeAusZiel(ziel) != null -> vm.aufgabeOeffnen(TodoZeit.aufgabeAusZiel(ziel))
             }
         }
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        val a = z.ansicht
+        SprungZurueck(
+            ziel?.takeIf { it.startsWith(ZIEL_SUCHE) || TodoZeit.aufgabeAusZiel(it) != null },
+            offen = a.offeneAufgabe != null || a.offeneListe == Sammel.SUCHE,
+            bleiben = a.zuletztErledigt != null || a.verschoben != null, zurueck = zurueck,
+        )
         TodoSeite(modifier, vm, zurueck)
     }
 
@@ -92,6 +107,37 @@ object TodoModul : SbModul {
             val text = listOfNotNull(liste?.name, a.faellig?.let { TodoLogik.faelligText(it, heute) }).joinToString(", ")
             PinnZettel(a.id, a.titel, text, TodoZeit.ZIEL_AUFGABE + a.id, geteilt = liste?.geteilt == true)
         }
+    }
+
+    override val hatSuche = true
+
+    /** Offene Aufgaben aus allen Listen; Erledigte zeigt die eigene Suche. */
+    @Composable
+    override fun suchen(frage: String): List<SuchTreffer> {
+        val vm: TodoViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet) return emptyList()
+        return remember(z.stand.aufgaben, z.stand.listen, frage) {
+            SuchLogik.suchen(z.stand.aufgaben, z.stand.listen, frage, mitErledigten = false).flatMap { g ->
+                g.treffer.map { t -> SuchTreffer(t.aufgabe.id, t.aufgabe.titel, t.fund ?: g.liste.name, TodoZeit.ZIEL_AUFGABE + t.aufgabe.id, g.liste.geteilt) }
+            }
+        }
+    }
+
+    @Composable
+    override fun neuArt(): NeuArt? {
+        val vm: TodoViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet) return null
+        val vorschlag = SammelLogik.vorgeschlageneListe(z.stand.listen, null) ?: return null
+        val u = TodoLogik.uebersicht(z.stand.listen)
+        return NeuArt(
+            name = "Aufgabe",
+            passt = { 1 },
+            orte = (listOf(vorschlag) + (u.meine + u.geteilt).filter { it.id != vorschlag.id }).map { NeuOrt(it.id, it.name, it.geteilt) },
+            mitTag = true,
+            anlegen = { text, ort -> vm.aufgabeAnlegen(text.titelMitZeit, ort?.id ?: vorschlag.id, text.tag); NeuErgebnis() },
+        )
     }
 
     /** Offenes aus „Mein Tag“. */

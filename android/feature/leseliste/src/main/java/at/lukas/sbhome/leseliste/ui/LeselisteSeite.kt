@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxScope
 import at.lukas.sbhome.core.ui.Wahl
-import at.lukas.sbhome.core.ui.SucheAnbieten
 import at.lukas.sbhome.core.ui.Stand
 import at.lukas.sbhome.core.ui.Reiter
 import at.lukas.sbhome.core.ui.NeuKnopfPlatz
@@ -288,7 +287,6 @@ private fun LeseKopf(z: LeseZustand, vm: LeselisteViewModel) {
         },
     )
     Reiter(REITER, if (notizen) null else z.bereich, Farben.LeselisteHell, text = { it?.text ?: "Notizen" }, waehlen = vm::blatt)
-    if (z.eintraege.isNotEmpty()) SucheAnbieten(vm::sucheOeffnen)
 }
 
 /** „Neu“ in der Bibliothek: ein Link von Hand. Meist kommt er über „Teilen“ aus einer anderen App. */

@@ -1,5 +1,6 @@
 package at.lukas.sbhome.ui
 
+import at.lukas.sbhome.core.ui.NeuKnopfPlatz
 import androidx.compose.foundation.layout.offset
 import at.lukas.sbhome.kalender.ui.KalenderHeuteTag
 import at.lukas.sbhome.kalender.ui.KalenderHeuteStand
@@ -80,7 +81,7 @@ fun HeuteSeite(
 
     Column(modifier.fillMaxSize().background(Farben.Weiss).verticalScroll(rememberScrollState())) {
         Kopf(wochentag.format(jetzt), unter = datum.format(jetzt), stand = if (kalenderAn) ({ KalenderHeuteStand(kalenderOeffnen) }) else null)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = NeuKnopfPlatz), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             hinweis()
             if (kalenderAn) KalenderHeuteTag(kalenderOeffnen)
             karten.forEach { k ->

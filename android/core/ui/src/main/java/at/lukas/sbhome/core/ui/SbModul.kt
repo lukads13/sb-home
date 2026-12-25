@@ -85,6 +85,20 @@ interface SbModul {
     @Composable
     fun pinnZettel(eintraege: Set<String>): List<PinnZettel> = emptyList()
 
+    /**
+     * Optional: Treffer für die gemeinsame Suche und die Sammlungen, die besten zuerst. Nur, was die Person auch
+     * sonst sieht. [frage] ist nie leer.
+     */
+    @Composable
+    fun suchen(frage: String): List<SuchTreffer> = emptyList()
+
+    /** true = das Modul hat dazu eine eigene, ausführliche Suche ([ZIEL_SUCHE]). */
+    val hatSuche: Boolean get() = false
+
+    /** Optional: der Eintrag, den das gemeinsame „Neu“ hier anlegen kann; null, solange es nicht geht. */
+    @Composable
+    fun neuArt(): NeuArt? = null
+
     /** Optional: kleine Zahl an der Lasche für das, was heute noch offen ist. 0 = keine. */
     @Composable
     fun laschenZahl(): Int = 0

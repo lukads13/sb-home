@@ -3,7 +3,6 @@ package at.lukas.sbhome.todo.ui
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import at.lukas.sbhome.todo.SammelLogik
-import at.lukas.sbhome.core.ui.SucheAnbieten
 import at.lukas.sbhome.core.ui.Stand
 import at.lukas.sbhome.core.ui.Reiter
 import at.lukas.sbhome.core.ui.NeuKnopfPlatz
@@ -83,7 +82,6 @@ fun TodoSeite(modifier: Modifier, vm: TodoViewModel, zurueck: () -> Unit) {
             else -> vm.listeOeffnen(null)
         }
     }
-    if (a.angemeldet && aufgabe == null && a.offeneListe != Sammel.SUCHE && z.stand.aufgaben.isNotEmpty()) SucheAnbieten(vm::sucheOeffnen)
     Column(modifier.fillMaxSize().background(Farben.Weiss).imePadding()) {
         when {
             !a.kontoGeprueft -> Kopf("To-do")

@@ -1,5 +1,12 @@
 package at.lukas.sbhome.leseliste
 
+import at.lukas.sbhome.core.ui.NeuErgebnis
+import at.lukas.sbhome.core.ui.NeuArt
+import at.lukas.sbhome.core.ui.ZIEL_SUCHE
+import at.lukas.sbhome.core.ui.SuchTreffer
+import at.lukas.sbhome.core.ui.SprungZurueck
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import at.lukas.sbhome.core.ui.PinnZettel
 import at.lukas.sbhome.core.ui.PinnZeile
 import at.lukas.sbhome.core.ui.PinnKarte
@@ -50,7 +57,13 @@ object LeselisteModul : SbModul {
         LaunchedEffect(ziel) {
             if (ziel == WIEDERVORLAGE) vm.zeigeWiedervorlage()
             if (ziel?.startsWith(ZIEL_EINTRAG) == true) vm.zeigeEintrag(ziel.removePrefix(ZIEL_EINTRAG))
+            if (ziel?.startsWith(ZIEL_SUCHE) == true) vm.sucheOeffnen(ziel.removePrefix(ZIEL_SUCHE))
         }
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        SprungZurueck(
+            ziel?.takeIf { it != WIEDERVORLAGE }, offen = z.offenerEintrag != null || z.offenesVideo != null || z.suche != null,
+            bleiben = z.rueckgaengig != null || z.fertigFrage != null, zurueck = zurueck,
+        )
         LeselisteSeite(modifier, vm, zurueck)
     }
 
@@ -72,6 +85,30 @@ object LeselisteModul : SbModul {
         return z.eintraege.filter { it.id in eintraege }.map { e ->
             PinnZettel(e.id, LeseLogik.anzeigeTitel(e), LeseLogik.leseHinweis(z.artikelInfos[e.id]) ?: e.seite, ZIEL_EINTRAG + e.id)
         }
+    }
+
+    override val hatSuche = true
+
+    @Composable
+    override fun suchen(frage: String): List<SuchTreffer> {
+        val vm: LeselisteViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (z.profil == null) return emptyList()
+        // Der Text gespeicherter Artikel liegt nur in der Datenbank.
+        val imArtikel by produceState(emptySet<String>(), frage) { value = if (frage.length >= 3) vm.artikelMit(frage) else emptySet() }
+        return remember(z.eintraege, z.notizen, imArtikel, frage) {
+            LeseLogik.suchen(z.eintraege, z.notizen, imArtikel, frage).map { t ->
+                SuchTreffer(t.eintrag.id, LeseLogik.anzeigeTitel(t.eintrag), t.notizAusschnitt ?: if (t.imArtikel) "Im Artikel, ${t.eintrag.seite}" else t.eintrag.seite, ZIEL_EINTRAG + t.eintrag.id)
+            }
+        }
+    }
+
+    @Composable
+    override fun neuArt(): NeuArt? {
+        val vm: LeselisteViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (z.profil == null) return null
+        return NeuArt(name = "Link", passt = { if (it.url != null) 5 else 0 }, nurLink = true, anlegen = { text, _ -> NeuErgebnis(text.url?.let { vm.linkSpeichern(it).id }) })
     }
 
     @Composable

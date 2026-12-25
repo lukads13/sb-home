@@ -1,5 +1,6 @@
 package at.lukas.sbhome
 
+import at.lukas.sbhome.core.daten.SammlungAbgleicher
 import at.lukas.sbhome.core.daten.PinnwandAbgleicher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +49,7 @@ fun alleAbgleicher(context: Context): List<Abgleicher> = listOf(
     TodoAbgleicher(context),
     NotizAbgleicher(context),
     PinnwandAbgleicher(context),
+    SammlungAbgleicher(context),
 )
 
 /**

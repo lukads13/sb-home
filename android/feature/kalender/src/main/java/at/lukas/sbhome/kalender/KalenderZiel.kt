@@ -10,7 +10,9 @@ data class TerminAuswahl(val id: Long, val beginnMs: Long, val endeMs: Long)
  * Ohne sie steht der Titel mit im Schlüssel, damit am anderen Handy kein fremder Termin mit derselben Id erscheint.
  */
 object TerminPin {
-    fun schluessel(d: TerminDetails): String = d.syncId?.takeIf { it.isNotBlank() }?.let { "s:$it" } ?: "l:${d.termin.id}:${d.termin.titel.hashCode()}"
+    fun schluessel(d: TerminDetails): String = schluessel(d.termin, d.syncId)
+
+    fun schluessel(t: Termin, syncId: String?): String = syncId?.takeIf { it.isNotBlank() }?.let { "s:$it" } ?: "l:${t.id}:${t.titel.hashCode()}"
 
     fun syncId(schluessel: String): String? = schluessel.takeIf { it.startsWith("s:") }?.removePrefix("s:")
 

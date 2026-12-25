@@ -1,5 +1,12 @@
 package at.lukas.sbhome.notizen
 
+import at.lukas.sbhome.core.ui.NeuErgebnis
+import at.lukas.sbhome.core.ui.NeuArt
+import at.lukas.sbhome.core.ui.ZIEL_SUCHE
+import at.lukas.sbhome.core.ui.SuchTreffer
+import at.lukas.sbhome.core.ui.SprungZurueck
+import java.time.Instant
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import at.lukas.sbhome.core.ui.PinnZettel
@@ -35,7 +42,10 @@ object NotizModul : SbModul {
         val vm: NotizViewModel = viewModel()
         LaunchedEffect(ziel) {
             if (ziel?.startsWith(ZIEL_NOTIZ) == true) vm.oeffnen(ziel.removePrefix(ZIEL_NOTIZ))
+            if (ziel?.startsWith(ZIEL_SUCHE) == true) vm.sucheOeffnen(ziel.removePrefix(ZIEL_SUCHE))
         }
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        SprungZurueck(ziel, offen = z.ansicht.editor != null || z.ansicht.suche != null, bleiben = z.ansicht.hinweis != null, zurueck = zurueck)
         NotizSeite(modifier, vm, zurueck)
     }
 
@@ -52,6 +62,29 @@ object NotizModul : SbModul {
         return z.stand.notizen.filter { it.id in eintraege && it.geloeschtAm == null }.map { n ->
             PinnZettel(n.id, NotizLogik.anzeigeTitel(n), NotizLogik.vorschau(n, 120), ZIEL_NOTIZ + n.id, geteilt = n.geteilt)
         }
+    }
+
+    override val hatSuche = true
+
+    /** Alles außer Archiv und Papierkorb; das Archiv zeigt die eigene Suche. */
+    @Composable
+    override fun suchen(frage: String): List<SuchTreffer> {
+        val vm: NotizViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet) return emptyList()
+        return remember(z.stand.notizen, z.stand.labels, frage) {
+            SuchLogik.suchen(z.stand.notizen, z.stand.labels, frage, Instant.now()).aktuell.map { t ->
+                SuchTreffer(t.notiz.id, NotizLogik.anzeigeTitel(t.notiz), t.fund ?: NotizLogik.vorschau(t.notiz, 100), ZIEL_NOTIZ + t.notiz.id, t.notiz.geteilt)
+            }
+        }
+    }
+
+    @Composable
+    override fun neuArt(): NeuArt? {
+        val vm: NotizViewModel = viewModel()
+        val z by vm.zustand.collectAsStateWithLifecycle()
+        if (!z.ansicht.angemeldet) return null
+        return NeuArt(name = "Notiz", passt = { if ('\n' in it.roh || it.roh.length > 80) 4 else 0 }, anlegen = { text, _ -> NeuErgebnis(vm.anlegen(text.roh)) })
     }
 
     const val ZIEL_NOTIZ = "notiz/"

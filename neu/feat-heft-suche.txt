@@ -1,0 +1,3 @@
+Die Lupe sucht jetzt in allen Modulen auf einmal. Ein Suchergebnis kannst du als Sammlung an die Pinnwand hängen, sie ergänzt sich selbst.
+Auf Heute und an der Pinnwand gibt es unten rechts „Neu“: einfach lostippen, auch „Zahnarzt morgen um 15 Uhr“.
+„Zurück“ führt nach einem Sprung immer dorthin, wo du vorher warst.

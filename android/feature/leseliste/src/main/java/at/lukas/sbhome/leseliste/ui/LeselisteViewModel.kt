@@ -207,11 +207,14 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun linkAufnehmen(url: String) {
         viewModelScope.launch {
-            val e = speicher.eintragNachUrl(url) ?: LeseAbgleich.linkAufnehmen(getApplication(), url, "")
+            val e = linkSpeichern(url)
             blatt(LeseLogik.bereichVon(e))
             _zustand.update { it.copy(kategorie = null, status = it.bereich.reiter.firstOrNull { s -> s.text == LeseLogik.anzeigeStatus(e) } ?: Status.Neu) }
         }
     }
+
+    /** Nimmt einen Link auf; gibt es ihn schon, kommt der vorhandene Eintrag. */
+    suspend fun linkSpeichern(url: String): Eintrag = speicher.eintragNachUrl(url) ?: LeseAbgleich.linkAufnehmen(getApplication(), url, "")
 
     /** Ziel von außen, etwa die Heute-Karte: Wiedervorlage gibt es nur unter Lesen. */
     fun zeigeWiedervorlage() {
@@ -236,7 +239,14 @@ class LeselisteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun kategorie(kategorie: String?) = _zustand.update { it.copy(kategorie = kategorie, auswahl = null) }
 
-    fun sucheOeffnen() = _zustand.update { it.copy(suche = "", artikelTreffer = emptySet()) }
+    /** Die Suche mit einem Text aus der gemeinsamen Suche. */
+    fun sucheOeffnen(text: String) {
+        videoSchliessen()
+        lesenSchliessen()
+        suchen(text)
+    }
+
+    suspend fun artikelMit(frage: String): Set<String> = speicher.artikelSuchen(frage)
 
     fun sucheSchliessen() = _zustand.update { it.copy(suche = null, artikelTreffer = emptySet()) }
 
