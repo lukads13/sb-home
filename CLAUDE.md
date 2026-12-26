@@ -27,8 +27,7 @@ Darum wird gebündelt gearbeitet, und mehrere gemergte Pakete gehen in einem Rel
 1. **Ideen sammeln** in `docs/IDEEN.md`. Ist eine Idee PR-reif (Ziel, Umfang, Entscheidungen,
    Tests), kommt sie dort ins **Push-Backlog**.
 2. **Paket schnüren:** mehrere PR-reife Einträge zu einem zusammenhängenden Paket (grob 5–6 PRs,
-   Reihenfolge festgelegt). Anfangs ist jede Etappe ein Paket
-   (Paket 1: Grundgerüst und Kalender, Paket 2: Microsoft To Do, danach Leseliste).
+   Reihenfolge festgelegt). Ist ein Paket fertig, wandert sein Text nach `docs/ARCHIV.md`.
 3. **Hinweis:** Erst wenn ein Paket voll ist, sagt Claude: „Es gibt jetzt ein Paket zum Pushen."
    Vorher kein Push, kein PR (Ausnahme: Dringendes wie ein defekter Build, nur nach OK).
 4. **Umsetzen:** Claude arbeitet im Repo (Cloud-Sitzung oder Claude Code am PC), der Besitzer
@@ -51,9 +50,15 @@ Darum wird gebündelt gearbeitet, und mehrere gemergte Pakete gehen in einem Rel
 - Neue Module: Eintrag in `android/settings.gradle.kts` und `app/.../Module.kt`.
 - Plan: https://claude.ai/artifact/2jm5bSgs7MZihoDtWnRMnv
 
+## Design
+- `docs/DESIGN.md` ist verbindlich: zwölf Prinzipien für jedes Modul und jede Änderung, dazu das Konzept
+  „Heft“ (von Lukas am 25.12.2026 gewählt). Vor jeder sichtbaren Änderung lesen, die Checkliste dort abarbeiten.
+- Heft hat Entwurf D abgelöst (PR 59 bis 65, gemergt am 25.12.2026). Alte Entwürfe stehen in `docs/ARCHIV.md`.
+
 ## Technik
-- Kotlin, Jetpack Compose, Material 3 (feste Farben aus Entwurf D, Schrift Atkinson Hyperlegible Next), minSdk 29. Projekt in `android/`.
-- Super-App für den Haushalt: Kern (Update, später Profil und Kopplung) plus Module.
-- Module: Heute (Startseite), Fotos (vorerst eigene App `fotoapp`), To-do (Microsoft To Do über Microsoft Graph), Kalender (Google Kalender über den Kalender-Speicher von Android), Leseliste. Musik vorerst nicht.
-- UI-Entwürfe: https://claude.ai/artifact/Q3ZTTAwN4scbHBPVMkUh8t (Entwurf D gilt).
+- Kotlin, Jetpack Compose, Material 3, minSdk 29. Farben kommen aus dem gewählten Theme (`Farben` in `core/ui`, nie in einem `val` festhalten), Schriften Gabarito und Figtree. Projekt in `android/`.
+- Super-App für den Haushalt: Kern (Update, Profil, gemeinsame Anmeldung, Offline-Abgleich) plus Module.
+- Heute (Startseite) und Pinnwand gehören zur Hülle. Module: To-do, Notizen und Bibliothek (Modul-Id `leseliste`) mit Daten in PocketBase am Heimserver, Kalender (Google Kalender über den Kalender-Speicher von Android), Fotos (vorerst eigene App `fotoapp`). Musik vorerst nicht.
+- Web-App für den Browser in `web/home/`, ohne Build-Schritt und ohne Release (`web/home/README.md`).
+- Dateien für den Heimserver in `server/pocketbase/`. Braucht eine App-Änderung eine neue Sammlung, muss sie vor dem Release am Pi sein, sonst stockt der Abgleich aller Module.
 - Heimserver nur über Tailscale: `https://heimserver.tail424033.ts.net`.

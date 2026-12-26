@@ -4,6 +4,7 @@ Web-App für ganz SB Home im Konzept Heft (`docs/DESIGN.md`). Sie zeigt dieselbe
 direkt aus PocketBase am Heimserver, mit denselben Konten und Regeln. Kein eigener Dienst, kein Build-Schritt.
 
 - Adresse: https://heimserver.tail424033.ts.net/home/ (nur über Tailscale), kurz `heimserver/home`
+- Stand 26.12.2026: gemergt, am Pi noch nicht eingerichtet. Es fehlen „Einmalig am Pi“ (unten) und der Google-Zugang.
 - Plan: https://claude.ai/artifact/2NHXqnTDv2vxzhJPGicPe5, Mockup: https://claude.ai/artifact/MvLMyBJ3WfdmLcSC6cc3hD
 
 ## Aufbau
@@ -93,4 +94,3 @@ Diese Web-App ersetzt `web/bibliothek` (Port 8004, `/bibliothek/`). Sobald sie a
 - Erinnerungen lassen sich hier setzen, die Benachrichtigung kommt am Handy.
 - Text, der beim Verbindungsabbruch gerade getippt wird, bleibt als Entwurf im Browser und wird danach gespeichert.
 - Ohne Heimserver nur ansehen. Eintragen geht wieder mit Verbindung (von Lukas am 25.12.2026 so entschieden).
-- Erinnerungen und Benachrichtigungen kommen nur am Handy.
