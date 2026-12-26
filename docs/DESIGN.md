@@ -108,7 +108,7 @@ Ein neuer Eintrag ist privat, außer er entsteht in einer geteilten Liste oder e
 
 ## Was jedes Modul mitbringt
 
-Ein neues Modul ist erst fertig, wenn alle Punkte erfüllt sind. Bestehende Module ziehen beim Umbau nach.
+Ein neues Modul ist erst fertig, wenn alle Punkte erfüllt sind. „Verknüpfbar und umwandelbar“ fehlt noch in allen Modulen (Paket B der Notizen in `IDEEN.md`).
 
 | Baustein | Anforderung | Prinzip |
 |---|---|---|
@@ -139,7 +139,8 @@ Checkliste je Änderung:
 
 ## Das Konzept Heft
 
-Löst Entwurf D ab und kommt schrittweise in die App. Bis ein Schritt gemergt ist, gilt für den Rest das bisherige Aussehen.
+Hat Entwurf D abgelöst. Der Umbau ist seit dem 25.12.2026 in `main` (PR 59 bis 65) und kommt mit dem nächsten Release auf die Handys.
+Die Web-App (`web/home`) folgt demselben Konzept.
 
 - **Blatt und Laschen:** Der Inhalt liegt auf einem Blatt. Rechts daneben ein schmaler farbiger Streifen (48 dp) mit einer Lasche je Modul, nur Symbole. Heute und Pinnwand stehen oben, darunter die Module. Die aktive Lasche geht ins Blatt über. Mit einem Pfeil klappen die Laschen ein, das Blatt füllt dann die ganze Breite.
 - **Feste Plätze:** Suche und Einstellungen oben im Streifen, „Neu“ immer unten rechts.

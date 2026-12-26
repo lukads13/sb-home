@@ -19,6 +19,12 @@ der PocketBase am Pi und startet den Container neu. PocketBase führt neue Migra
 | `pb_hooks/notizen.pb.js` | Besitzer setzen, bei gleichzeitiger Änderung die ältere Fassung als „… (andere Fassung)“ aufheben, Papierkorb nach 30 Tagen leeren |
 | `pb_hooks/todo.pb.js` | Besitzer einer offline angelegten Liste bzw. eines Mein-Tag-Eintrags setzen, nächtliches Aufräumen erledigter Aufgaben und alter Mein-Tag-Einträge |
 
+Stand am Pi, 26.12.2026: Eingespielt ist alles bis `1798000000_notizen.js` mit den Hooks `todo.pb.js` und `notizen.pb.js`.
+**Es fehlen** Pinnwand und Sammlungen (vor dem nächsten Release nötig) und der Google-Zugang (für den Kalender der Web-App).
+
+Nicht hier im Repo, nur am Pi unter `/srv/apps`: die Sammlungen `lese_eintraege` und `lese_notizen` der Bibliothek, ihre Migration
+`1797400000_bibliothek_status.js` und der Hook `lese_vorschau` für Titel und Vorschaubild.
+
 Prüfen nach dem Einspielen: mit beiden Profilen anmelden; eine eigene Liste von Lukas darf Juliane nicht sehen,
 eine geteilte schon. Einträge in `todo_mein_tag` sieht nur, wer sie angelegt hat.
 

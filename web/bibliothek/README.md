@@ -1,5 +1,8 @@
 # Bibliothek am PC
 
+> **Wird abgelöst.** Die Web-App für ganz SB Home (`web/home`) ersetzt diese Seite, sobald sie am Pi läuft.
+> Bis dahin ist diese hier in Betrieb. Neues kommt nur noch in `web/home` dazu.
+
 Kleine Web-App für die Bibliothek (Lesen und Videos) aus SB Home. Sie zeigt dieselben Daten wie
 das Handy, direkt aus PocketBase am Heimserver, ohne eigenen Server und ohne Build-Schritt.
 
