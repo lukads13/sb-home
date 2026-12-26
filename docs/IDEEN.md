@@ -14,6 +14,12 @@
 - Suche über alle Module mit Sammlung der Treffer als Notiz, je Modul gegliedert und verlinkt (ohne KI).
 - Offline-Streifen: In To-do, Bibliothek und auf Heute verschwindet er bei jedem Verbindungsversuch kurz, dabei springt die Seite. In den Notizen behoben (`fix/notizen-editor`). Empfehlung: einmal zentral in core lösen.
 - Labels nach core heben, damit auch andere Module sie nutzen. Die Sammlung `labels` am Pi ist dafür schon allgemein.
+- Kühlschrank-Modus (25.12.): Ein altes Tablet in der Küche zeigt dauerhaft den gemeinsamen Tag und die Einkaufsliste. Offen: Welches Profil läuft dort, und was ist ohne Entsperren zu sehen? Privates darf nicht erscheinen.
+- Einkaufsmodus (25.12.): eine To-do-Liste mit großer Schrift, der Bildschirm bleibt an, und beide sehen sofort, was schon im Wagen liegt. Braucht für „sofort“ häufigeres Holen oder eine offene Verbindung zum Pi, nur solange der Modus an ist (Akku).
+- Teilen aus jeder App (25.12.): ein gemeinsames Ziel „SB Home“ statt je Modul eines. Link, Text oder Bild hineinteilen, die App schlägt das passende Modul vor. Heute gibt es schon Teilen in die Bibliothek und in die Notizen, die beiden würden zusammengelegt.
+- Themenmappe (25.12.): „Silvester“ sammelt Termin, Einkauf, Rezept und Fotos auf einer Seite. Eine erste Form steckt im Konzept Heft als Sammlung an der Pinnwand (gespeicherte Suche, siehe `DESIGN.md`). Offen: auch Verknüpftes aufnehmen, das das Suchwort nicht enthält.
+- Wochenrückblick (25.12.): am Sonntag eine ruhige Seite mit Erledigtem, Fotos und dem, was nächste Woche ansteht.
+- Habit-Tracker (25.12.): zählt, wie viele Bücher Lukas gelesen hat, und vergleicht mit der Vorperiode (Monat, Quartal, Jahr). Die Bibliothek merkt sich bisher weder die Art „Buch“ noch, wann etwas auf „Gelesen“ gesetzt wurde. Empfehlung: das Datum bald mitspeichern, denn der Vergleich geht nur ab dem Tag, an dem es erfasst wird. Offen: Bücher als dritter Bereich der Bibliothek oder eigenes Modul, und ob weitere Gewohnheiten (z. B. Sport) dazukommen.
 - Eigenes Modul für Tanken und Kilometerstände.
 - Eigene Sprachaufnahme für Notizen (sehr niedrige Priorität, das Mikrofon der Tastatur reicht).
 

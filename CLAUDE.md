@@ -51,9 +51,14 @@ Darum wird gebündelt gearbeitet, und mehrere gemergte Pakete gehen in einem Rel
 - Neue Module: Eintrag in `android/settings.gradle.kts` und `app/.../Module.kt`.
 - Plan: https://claude.ai/artifact/2jm5bSgs7MZihoDtWnRMnv
 
+## Design
+- `docs/DESIGN.md` ist verbindlich: zwölf Prinzipien für jedes Modul und jede Änderung, dazu das Konzept
+  „Heft“ (von Lukas am 25.12.2026 gewählt). Vor jeder sichtbaren Änderung lesen, die Checkliste dort abarbeiten.
+- Heft löst Entwurf D schrittweise ab. Was noch nicht umgebaut ist, bleibt bis dahin wie es ist.
+
 ## Technik
-- Kotlin, Jetpack Compose, Material 3 (feste Farben aus Entwurf D, Schrift Atkinson Hyperlegible Next), minSdk 29. Projekt in `android/`.
+- Kotlin, Jetpack Compose, Material 3 (bis zum Umbau auf Heft feste Farben aus Entwurf D, Schrift Atkinson Hyperlegible Next), minSdk 29. Projekt in `android/`.
 - Super-App für den Haushalt: Kern (Update, später Profil und Kopplung) plus Module.
 - Module: Heute (Startseite), Fotos (vorerst eigene App `fotoapp`), To-do (Microsoft To Do über Microsoft Graph), Kalender (Google Kalender über den Kalender-Speicher von Android), Leseliste. Musik vorerst nicht.
-- UI-Entwürfe: https://claude.ai/artifact/Q3ZTTAwN4scbHBPVMkUh8t (Entwurf D gilt).
+- UI-Entwürfe: https://claude.ai/artifact/Q3ZTTAwN4scbHBPVMkUh8t (Entwurf D, wird von Heft abgelöst).
 - Heimserver nur über Tailscale: `https://heimserver.tail424033.ts.net`.
