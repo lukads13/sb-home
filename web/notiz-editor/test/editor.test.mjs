@@ -43,6 +43,11 @@ test("Tippen meldet Titel und Text, Laden meldet nichts", { skip }, async () => 
   assert.deepEqual(fehler, [])
 })
 
+test("vor dem Laden meldet der Editor nichts, auch nicht beim Schließen", { skip }, async () => {
+  await seite.evaluate(() => window.notiz.jetzt())
+  assert.equal(await stand(), null)
+})
+
 test("alle Formate überstehen Speichern und Laden", { skip }, async () => {
   await laden("", "", true)
   for (const [name, wort] of [["Fett", "fett"], ["Kursiv", "kursiv"], ["Unterstrichen", "unter"], ["Durchgestrichen", "durch"]]) {
